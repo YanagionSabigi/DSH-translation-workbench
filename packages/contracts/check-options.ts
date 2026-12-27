@@ -90,14 +90,50 @@ export const policies={
   },
   person:personModes,
   marks:markModes,
-  quotes:{follow:['跟随标点','引号跟随本次所选标点模式，未选标点时按模组默认。'],corner:['直角引号','用「」和『』区分外内层。'],preserve:['保留原样','保留原有引号。']},
+  quotes:{follow:['跟随标点','引号跟随本次所选标点模式。'],corner:['直角引号','用「」和『』区分外内层。'],preserve:['保留原样','保留原有引号。']},
   spacing:{mixed:['中西文间留空',mixedSpacing],compact:['中西文紧排','中西文之间不额外加空格，保留约定的词内空格。'],source:['保留原样','保留原有间距。']},
 } as const
 export type RulePolicy=keyof typeof policies
+type SpecModes={[K in RulePolicy]:keyof (typeof policies)[K] & string}
+export const translationDefaults={person:'D',marks:'full',quotes:'follow',spacing:'mixed'} as const
+type TranslationField=keyof typeof translationDefaults
+export type TranslationSpecs=Pick<SpecModes,TranslationField>
+export const translationFields=Object.keys(translationDefaults) as TranslationField[]
+
+function validMode<K extends RulePolicy>(key:K,mode:unknown):mode is SpecModes[K]{
+  return typeof mode==='string'&&Object.hasOwn(policies[key],mode)
+}
+// A book's writing preferences are independent of one-off check overrides.
+// Recover each known field separately so old and partially invalid books open.
+export function restoreTranslation(saved:unknown):TranslationSpecs{
+  const result:TranslationSpecs={...translationDefaults}
+  if(!saved||typeof saved!=='object')return result
+  const data=saved
+  function read<K extends TranslationField>(key:K){
+    if(!Object.hasOwn(data,key))return
+    const value=Reflect.get(data,key)
+    if(validMode(key,value))result[key]=value
+  }
+  translationFields.forEach(read)
+  return result
+}
+export function translationText(specs:TranslationSpecs){
+  if(translationFields.some(k=>!validMode(k,specs[k])))throw Error('请重新选择翻译规格。')
+  const {person,marks,quotes,spacing}=specs
+  const quote=quotes==='follow'?'引号跟随标点。'+followQuotes[marks]:
+    quotes==='corner'?'直角引号'+policies.quotes.corner[1]:policies.quotes.preserve[1]
+  const space=spacing==='mixed'?'中西文间留空（U+0020）。':
+    spacing==='compact'?'中西文紧排，保留约定的词内空格。':policies.spacing.source[1]
+  return '规格设定优先于模组默认，保留人工决定。人名模式 '+policies.person[person][0]+'。'+
+    '标点模式选「'+policies.marks[marks][0]+'」。'+quote+space
+}
 export type Options={
   fields:Record<Check,string[]>
   modes:Record<RulePolicy,string>
   inventory:'suspects'|'all'
+}
+export function withTranslation(options:Options,translation:TranslationSpecs):Options{
+  return {...options,modes:{...options.modes,...translation}}
 }
 export function checkFields(id:Check,layoutOnly=false){
   const items=Object.keys(details[id])
@@ -115,20 +151,16 @@ export function defaultOptions(layoutOnly=false):Options{
   fields.notes=fields.notes.filter(k=>k!=='notePosition'&&k!=='noteMarker')
   fields.epub=[]
   fields.scholar=[]
-  return {fields,modes:{person:'D',marks:'full',quotes:'follow',spacing:'mixed',
+  return {fields,modes:{...translationDefaults,
     notePosition:'source',noteMarker:'source',epubFormula:'auto',epubContents:'auto'},inventory:'suspects'}
 }
 // Only these explicitly selected settings are reused for publication. Other
 // checks (e.g. detecting missing paragraphs) are single-task instructions.
 const publicationFields={notePosition:'notes',noteMarker:'notes',epubFormula:'epub',epubContents:'epub'} as const
 type PublicationField=keyof typeof publicationFields
-type SpecMode<K extends PublicationField>=keyof (typeof policies)[K] & string
-export type PublicationSpecs={[K in PublicationField]?:SpecMode<K>}
+export type PublicationSpecs=Partial<Pick<SpecModes,PublicationField>>
 const formatKeys=Object.keys(publicationFields) as PublicationField[]
 
-function validMode<K extends PublicationField>(key:K,mode:unknown):mode is NonNullable<PublicationSpecs[K]>{
-  return typeof mode==='string'&&Object.hasOwn(policies[key],mode)
-}
 export function selectedSpecs(options:Options,epub=true){
   const result:PublicationSpecs={}
   function select<K extends PublicationField>(key:K){
@@ -174,7 +206,7 @@ export function checkTip(id:Check,field:string,layoutOnly=false){
   if(layoutOnly&&field==='citations')return '对照原件核对引文、说明性注释和书目中的署名、题名、版次、标识符及位置。'
   return details[id][field][1]
 }
-export function checkText(id:Check,options:Options,layoutOnly=false){
+export function checkText(id:Check,options:Options,layoutOnly=false,bookMarks:TranslationSpecs['marks']=translationDefaults.marks){
   const items=checkFields(id,layoutOnly).filter(k=>options.fields[id]?.includes(k))
   if(!items.length)throw Error('请勾选需要核查的细项。')
   const texts=items.map(key=>{
@@ -189,8 +221,9 @@ export function checkText(id:Check,options:Options,layoutOnly=false){
     if(key==='person')rule='人名模式 '+value+'。'+rule
     if(key==='marks'&&value!=='source')rule=markScope+rule+markDashes+texDashes
     if(key==='quotes'&&value==='follow'){
-      if(items.includes('marks'))rule=followQuotes[options.modes.marks as keyof typeof followQuotes]
-      else if(layoutOnly)rule=followQuotes.source
+      const marks=items.includes('marks')?options.modes.marks:layoutOnly?'source':bookMarks
+      if(!validMode('marks',marks))throw Error('请重新选择核查模式。')
+      rule=followQuotes[marks]
     }
     return prefix+rule+text
   })

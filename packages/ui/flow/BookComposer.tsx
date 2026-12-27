@@ -3,10 +3,11 @@ import {classics,domains,roseLabel,isClassic,type Classic,type DraftSelection,ty
 import {canDelegate,defaultDelegation,composeBookPrompt,copyName,draftOutputs,matchDraftOutput,failureLocation,formats,needsDomain,needsOutput,usesGlossary,stages,
   type Stage,type Choice,type Format} from '../../contracts/compose-book.ts'
 import type {Material} from '../../contracts/book-material.ts'
-import {active,checkIds,defaultOptions,publicationSpecs,restoreSpecs,selectedSpecs,type Options} from '../../contracts/check-options.ts'
+import {active,checkIds,defaultOptions,publicationSpecs,restoreSpecs,selectedSpecs,restoreTranslation,translationDefaults,
+  withTranslation,type TranslationSpecs,type Options} from '../../contracts/check-options.ts'
 import {pageDefaults,typography,type Typography} from '../../contracts/typography.ts'
 import {PagePreview,CoverGallery} from './PagePreview.tsx'
-import {CheckOptions} from './CheckOptions.tsx'
+import {CheckOptions,TranslationSettings} from './CheckOptions.tsx'
 import {mathTranslationsLogo} from './mathtranslations-logo.ts'
 import {Mini,FileState,Refresh} from './Materials.tsx'
 import {fileDate,shortName,useLibrary} from './library.ts'
@@ -51,6 +52,10 @@ function settings(key:string):Preferences{
 function savedChecks(key:string,layoutOnly:boolean){
   try{return restoreSpecs(JSON.parse(localStorage.getItem(key)??'null'),layoutOnly)}
   catch{return defaultOptions(layoutOnly)}
+}
+function savedTranslation(key?:string){
+  try{return key?restoreTranslation(JSON.parse(localStorage.getItem(key)??'null')):translationDefaults}
+  catch{return translationDefaults}
 }
 function samples(key:string){
   const out:Record<string,Typography>={}
@@ -98,6 +103,8 @@ const layoutTabs=tabs.filter(([id])=>id==='layout'||id==='checks')
 export function BookComposer({source,mode,onRescan,scan,session,initial,disabled,failure,range,suggested,uncertain,archive,termArchive,onContextChange}:Props){
   const layoutOnly=mode==='reflow'
   const key='dwt:book-prompt:'+source.id
+  const translationKey=!layoutOnly&&session.bookRootKey?key+':translation:'+session.bookRootKey:undefined
+  const [translation,setTranslation]=useState<TranslationSpecs>(()=>savedTranslation(translationKey))
   const refsKey=key+':refs'
   const [prefs,save]=useState(()=>{
     const last=settings(key)
@@ -109,7 +116,10 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
   const [page,view]=useState<'tasks'|'versions'|'lexicon'|'readReview'|'visuals'>('tasks')
   const [visualFile,inspectVisual]=useState<Material>()
   const [visualVersion,rescan]=useState(0)
-  const [checksForBook,pick]=useState(()=>savedChecks(key+':specs',layoutOnly))
+  const [checksForBook,pick]=useState(()=>{
+    const previous=savedChecks(key+':specs',layoutOnly)
+    return layoutOnly?previous:withTranslation(previous,translation)
+  })
   const [inventoryOnly,inspectInventory]=useState<Options>()
   const options=stage==='checks'&&inventoryOnly?inventoryOnly:checksForBook
   const [delegated,delegate]=useState<Partial<Record<Stage,boolean>>>({})
@@ -233,6 +243,12 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
     }catch{/* Session-only settings. */}
   }
   function task(s:Stage){status();inspectInventory(undefined);choose(s);view('tasks');library.clear()}
+  function changeTranslation(next:TranslationSpecs){
+    status()
+    setTranslation(next)
+    pick(current=>withTranslation(current,next))
+    try{if(translationKey)localStorage.setItem(translationKey,JSON.stringify(next))}catch{/* Session only. */}
+  }
   function changeChecks(next:Options){
     status()
     if(inventoryOnly){inspectInventory(next);return}
@@ -285,7 +301,7 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
         lexicon:usesGlossary({stage:which,checks,options,layoutOnly})?lexicon?.key:undefined,attachment:which==='review'?attachment?.key:undefined,
         cover:needsOutput(which)?cover?.key:undefined})
       if(!mounted.current||!panel.current?.isConnected||draftVersion.current!==version)return
-      const choice:Choice={...prefs,stage:which,layoutOnly,template,failure,checks,pages,uncertain,options,style,scan,
+      const choice:Choice={...prefs,stage:which,layoutOnly,template,failure,checks,pages,uncertain,options,style,scan,translation,
         delegate:useAgents(which),review:review.source,reading:review.reading,allNotes:review.allNotes}
       const text=composeBookPrompt(choice,files)
       // An older host without a per-task edition cannot safely identify a return.
@@ -438,6 +454,7 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
         onChange={e=>update({domain:e.target.value as Domain})}>
         {Object.entries(domains).map(([id,name])=><option key={id} value={id}>{name}</option>)}
       </select></label>}
+      {group==='quick'&&<TranslationSettings value={translation} change={changeTranslation}/>}
       {stage==='trial'&&!range&&<small role="alert">旧稿缺少可靠页码。请重新打开原 PDF 试译，或切换为整书翻译。</small>}
       {stage==='trial'&&range&&<div>
         <small>PDF 物理页码，含封面{range?' · '+range.first+'–'+range.last:''}</small>
@@ -498,7 +515,8 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
           <small>临时检查图文清单，不改本书的排版规格。</small>
           <button className="quiet" type="button" onClick={()=>task('checks')}>返回本书规格</button>
         </div>}
-        <CheckOptions layoutOnly={layoutOnly} value={options} change={changeChecks} temporary={!!inventoryOnly}/>
+        <CheckOptions layoutOnly={layoutOnly} value={options} change={changeChecks} temporary={!!inventoryOnly}
+          translation={layoutOnly||inventoryOnly?undefined:translation}/>
       </>}
       {stage==='review'&&<ReviewPanel library={library} value={review} change={v=>{status();feedback(v)}}/>}
       {canDelegate(stage)&&<div className="q-delegate">

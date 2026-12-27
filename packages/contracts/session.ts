@@ -13,6 +13,8 @@ export type CreatorMode={
   load:(expected:Exclude<CreatorRoute,'manual'>,prompt:string,signal:AbortSignal)=>Promise<CreatorOutcome>
 }
 export type SessionAccess={
+  /** Stable browser preference namespace for this book root. Never an authorization. */
+  readonly bookRootKey?:string
   creator?:CreatorMode
   weReadSkill?:(signal:AbortSignal)=>Promise<WeReadSkillState>
   info:()=>Promise<SessionInfo>

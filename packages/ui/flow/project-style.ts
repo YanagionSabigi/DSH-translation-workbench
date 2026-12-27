@@ -44,6 +44,21 @@ export const projectStyles=`
 .dwt .q-compose .q-fold>summary:after{content:'';width:7px;height:7px;border:solid var(--mute);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:-4px 6px 0 2px}
 .dwt .q-compose .q-fold[open]>summary:after{transform:rotate(225deg);margin-top:4px}
 .dwt .q-compose .q-fold[open]>summary{color:var(--pine);font-weight:600}
+.dwt .q-translation-specs>summary{cursor:pointer}
+.dwt .q-writing-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
+.dwt .q-compose .q-writing-fields label{display:grid;gap:4px;min-width:0}
+.dwt .q-compose .q-writing-fields select{width:100%;margin:0}
+.dwt .q-writing-sample{display:grid;gap:4px;padding:10px 12px;background:var(--soft);border-radius:var(--round);line-height:1.6}
+.dwt .q-writing-sample span{font-size:16px;color:var(--ink)}
+.dwt .q-compose .q-translation-specs button.quiet{min-height:28px;padding:3px 6px;font-size:12px;color:var(--pine)}
+@container composer (min-width:650px){
+  .dwt .q-writing-fields{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@container composer (max-width:375px){
+  .dwt .q-writing-fields{grid-template-columns:minmax(0,1fr)}
+  .dwt .q-compose .q-writing-fields label{grid-template-columns:6em minmax(0,1fr);align-items:center;font-size:13px}
+  .dwt .q-writing-fields select{font-size:13px;padding-inline:5px}
+}
 .dwt .q-rules,.dwt .q-editions,.dwt .q-term-list,.dwt .q-archive{border-top:1px solid var(--line)}
 .dwt .q-archive{padding-top:12px}
 .dwt .q-archive>summary{cursor:pointer;font-size:13px;color:var(--mute);padding-block:4px}

@@ -1,9 +1,50 @@
 import React,{useRef} from 'react'
 import {personScope,nameDecision,nameSystems,nameFallback,namedTerms,markScope,markDashes,texDashes,followQuotes,mixedSpacing,mathPunctuation} from '../../contracts/check-guidance.ts'
-import {active,checkIds,checkFields,checkGroups,checkTip,checklist,details,policies,allFields,type RulePolicy,type Options,type Check,type PublicationSpecs} from '../../contracts/check-options.ts'
+import {active,checkIds,checkFields,checkGroups,checkTip,checklist,details,policies,allFields,restoreTranslation,
+  translationDefaults,translationFields,withTranslation,type TranslationSpecs,type RulePolicy,type Options,type Check,type PublicationSpecs} from '../../contracts/check-options.ts'
 
-const modeLabels:Partial<Record<RulePolicy,string>>={
+const modeLabels:Record<keyof TranslationSpecs,string>={
   person:'人名模式',marks:'标点模式',quotes:'引号样式',spacing:'中西文间距',
+}
+function ModeSelect({field,label,value,disabled,change}:{
+  field:RulePolicy,label:string,value:string,disabled?:boolean,change:(value:string)=>void
+}){
+  return <select aria-label={label} value={value} disabled={disabled} onChange={e=>change(e.target.value)}>
+    {Object.entries(policies[field]).map(([id,[name]])=><option key={id} value={id}>{name}</option>)}
+  </select>
+}
+
+function writingSample({marks,quotes,spacing}:TranslationSpecs){
+  // Illustrate the choices on a fixed sentence, never on manuscript text.
+  const half=marks==='half'
+  const [open,close]=quotes==='corner'?['「','」']:quotes==='follow'&&half?['"','"']:['“','”']
+  const text=spacing==='compact'?'共30页':'共 30 页'
+  return '她说'+(half?': ':'：')+open+text+(half?'.':'。')+close
+}
+
+export function TranslationSettings({value,change}:{value:TranslationSpecs,change:(value:TranslationSpecs)=>void}){
+  const {person,marks}=value
+  const changed=translationFields.some(key=>value[key]!==translationDefaults[key])
+  return <details className="q-fold q-translation-specs">
+    <summary><span>规格设定</span><small>人名 {person} · {policies.marks[marks][0]}标点</small></summary>
+    <div className="q-rule-inner">
+      <div className="q-writing-fields">
+        {translationFields.map(key=><label key={key}>{modeLabels[key]}
+          <ModeSelect field={key} label={modeLabels[key]} value={value[key]}
+            change={mode=>change(restoreTranslation({...value,[key]:mode}))}/>
+        </label>)}
+      </div>
+      <div className="q-writing-sample" aria-live="polite">
+        <span><small>示例　</small>{writingSample(value)}</span>
+        <small>{person==='D'?'汉字姓名用原有汉字，拉丁体系保留原拼写，其余用已核实的拉丁转写。':policies.person[person][1].replace(/（[^）]+）/,'')}
+          缺少依据时暂留原文，标为待核实。</small>
+      </div>
+      <div className="row spread wrapRow">
+        <small>当前浏览器按书保存，规格检查沿用这些选择。</small>
+        {changed&&<button type="button" className="quiet" onClick={()=>change(translationDefaults)}>恢复默认规格</button>}
+      </div>
+    </div>
+  </details>
 }
 export function NoteSample({marker}:{marker:PublicationSpecs['noteMarker']}){
   // The built-in sample uses a circled numeral until a style is specified.
@@ -81,10 +122,9 @@ function RuleGroup({id,value,change,temporary,layoutOnly}:CheckProps&{id:Check})
               aria-controls={explaining===field?panel:undefined} aria-expanded={explaining===field}
               onClick={()=>explain(explaining===field?'':field)}>说明<span aria-hidden="true">{explaining===field?'−':'＋'}</span></button>}
             </div>
-            {Object.hasOwn(policies,field)&&<select aria-label={modeLabels[policy]??label} value={value.modes[policy]} disabled={!picked.includes(field)}
-              onChange={e=>change({...value,modes:{...value.modes,[field]:e.target.value}})}>
-              {Object.entries(options(policy)).map(([k,[nm]])=><option key={k} value={k}>{nm}</option>)}
-            </select>}
+            {Object.hasOwn(policies,field)&&<ModeSelect field={policy} label={field==='person'?modeLabels.person:label}
+              value={value.modes[policy]} disabled={!picked.includes(field)}
+              change={mode=>change({...value,modes:{...value.modes,[field]:mode}})}/>}
             {explaining===field&&<div className="q-check-info" id={panel}>
               <CheckHelp field={field} tip={tip} mode={picked.includes(field)?value.modes[policy]:''}/>
             </div>}
@@ -99,12 +139,13 @@ function RuleGroup({id,value,change,temporary,layoutOnly}:CheckProps&{id:Check})
   </div>
 }
 
-export function CheckOptions({value,change,temporary,layoutOnly=false}:CheckProps){
+export function CheckOptions({value,change,temporary,layoutOnly=false,translation}:CheckProps&{translation?:TranslationSpecs}){
   const groups=checkGroups(layoutOnly)
   const totalPicked=groups.reduce((n,id)=>n+value.fields[id].length,0)
   const all=groups.every(id=>value.fields[id].length===checkFields(id,layoutOnly).length)
   const none=totalPicked===0
   const chosen=active(value)
+  const overridden=translation&&translationFields.some(key=>value.modes[key]!==translation[key])
   function selectAll(){
     change({...value,fields:allFields(layoutOnly)})
   }
@@ -114,6 +155,10 @@ export function CheckOptions({value,change,temporary,layoutOnly=false}:CheckProp
     change({...value,fields:empty})
   }
   return <div className="stack q-check-options">
+    {translation&&<div className="q-stage-guide row spread wrapRow">
+      <small>{overridden?'人名、标点、引号或间距有临时调整，仅用于检查。':'人名、标点、引号和间距沿用「翻译」中的规格设定。'}</small>
+      {overridden&&<button type="button" className="quiet" onClick={()=>change(withTranslation(value,translation))}>沿用本书规格</button>}
+    </div>}
     <div className="row spread">
       <b>检查项目（已选 {totalPicked} 项）</b>
       <div className="row">

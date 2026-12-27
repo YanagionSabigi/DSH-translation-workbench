@@ -1,6 +1,6 @@
 # 安装与验证
 
-本页对应 [v0.2.0-dev.1](https://github.com/YanagionSabigi/DSH-translation-workbench/releases/tag/v0.2.0-dev.1)。按目标选一种安装方式。安装不需要提供模型密钥、打开真实书稿或修改系统环境变量。只在用户允许的位置写入。遇到已有文件、版本不兼容或安装权限不足时，保留现状，说明差异。
+本页对应 [v0.2.1](https://github.com/YanagionSabigi/DSH-translation-workbench/releases/tag/v0.2.1)。按目标选一种安装方式。安装不需要提供模型密钥、打开真实书稿或修改系统环境变量。只在用户允许的位置写入。遇到已有文件、版本不兼容或安装权限不足时，保留现状，说明差异。
 
 ## DSH 插件
 
@@ -10,6 +10,7 @@
 
 | 宿主 | 配套 Better Sidebar | 验证范围 |
 | --- | --- | --- |
+| Web 0.4.0-rc.1 | 0.36.0 | Windows 隔离配置，Node 24.22.3，pnpm 12.4.2，官方 CLI 安装插件包。0.4 只放行此 RC |
 | Web 0.3.0-rc.5 | 0.36.0 | Windows 隔离配置，Node 24.22.3，pnpm 12.4.2，官方 CLI 安装插件包 |
 | Web 0.2.2-rc.5 | 0.32.1 | 仓库锁定的开发宿主，Node 24.12.0，npm 11.6.2 |
 | 桌面版 | 先核对内置 DSH 版本和[侧栏适配表](https://github.com/omdsh-dev/DSH-better-sidebar/blob/main/docs/dsh-version-adaptation.md) | 桌面配置独立，尚未验收原生拖放和会话。下述 Web 测试结论仅适用于 Web |
@@ -18,12 +19,12 @@
 
 ### 2. 下载并验证
 
-从同一发行页下载 `dsh-translation-workbench-0.2.0-dev.1.tgz` 和 `SHA256SUMS` 到新的、可长期保留的目录。GitHub 自动生成的源码 ZIP 用于开发。PowerShell 可执行下列命令，校验失败时停止。
+从同一发行页下载 `dsh-translation-workbench-0.2.1.tgz` 和 `SHA256SUMS` 到新的、可长期保留的目录。GitHub 自动生成的源码 ZIP 用于开发。PowerShell 可执行下列命令，校验失败时停止。
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-$base = 'https://github.com/YanagionSabigi/DSH-translation-workbench/releases/download/v0.2.0-dev.1'
-$pkg = 'dsh-translation-workbench-0.2.0-dev.1.tgz'
+$base = 'https://github.com/YanagionSabigi/DSH-translation-workbench/releases/download/v0.2.1'
+$pkg = 'dsh-translation-workbench-0.2.1.tgz'
 if ((Test-Path -LiteralPath $pkg) -or (Test-Path -LiteralPath 'SHA256SUMS')) { throw '请换用空目录' }
 Invoke-WebRequest "$base/$pkg" -OutFile $pkg
 Invoke-WebRequest "$base/SHA256SUMS" -OutFile 'SHA256SUMS'
@@ -35,14 +36,18 @@ if (-not ((Get-Content -LiteralPath 'SHA256SUMS') -ccontains "$sha  $pkg")) { th
 
 ### 3. 装进对应配置
 
-**Web**　先保存工作并退出目标实例。下面是 0.3.0-rc.5 使用的两条命令。已装匹配侧栏时跳过第一条。第二条在下载目录执行。若使用旧版开发宿主，建议直接走下方「完整源码」步骤。
+**Web**　先保存工作并退出目标实例。下面的命令适用于表中的 0.4 和 0.3。已装匹配侧栏时跳过第一条。0.2.2-rc.5 使用 `dsh-better-sidebar@0.32.1`。第二条在下载目录执行。
 
 ```sh
 dsh plugin --profile web add dsh-better-sidebar@0.36.0
-dsh plugin --profile web add ./dsh-translation-workbench-0.2.0-dev.1.tgz
+dsh plugin --profile web add ./dsh-translation-workbench-0.2.1.tgz
 ```
 
 用原来的方式启动 Web 服务，例如 `dsh web`。也可通过[宿主插件管理器](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/client/ui-plugin-manager/README.md)添加相同版本的侧栏和已核验的插件包。使用本地压缩包时请保留文件，包管理器可能在重装时引用它。
+
+安装时 pnpm 可能报告缺少同级依赖。Web 配置单独列出插件，React、Zod 和 DSH 服务由宿主提供。Better Sidebar 0.36.0 的 DSH 同级依赖声明仍指向 0.3。先确认版本并完成下方验证。若宿主报告不兼容或加载失败，保留错误信息并检查宿主，勿强制安装。
+
+第一次试用 0.4 时请备份原有配置和书稿。不同版本使用独立的 Home、Agent 目录和书稿副本。0.4 会升级工作区存储，回退时请恢复旧版备份。多目录工作区只在[主目录](WORKSPACE.md)操作。
 
 **桌面版（试用）**　优先用桌面应用自己的插件管理器添加匹配的侧栏和已核验的插件包。若使用随桌面版提供的 CLI，先启动一次桌面版初始化配置，再完全退出，核对该 CLI 支持 `desktop` 后，将上面两条命令的 `--profile web` 改为 `--profile desktop`。命令行工具指向其他 DSH 时不要混装。复开应用检查侧栏。若桌面壳没有装载 Web 插件，保留已有配置并使用 Web 路径。
 
@@ -52,11 +57,13 @@ dsh plugin --profile web add ./dsh-translation-workbench-0.2.0-dev.1.tgz
 
 若没有入口，先看当前配置的插件列表，确认侧栏和工作台都已启用，随后重启对应宿主。若按钮可见但工作区不可用，确认会话已绑定可写的本地目录。不要将源码根目录作为插件包添加到 DSH。
 
+试用新功能时可在空白测试目录导入自制短文，展开 **翻译 → 规格设定**，选择半角标点，生成提示词并核对引号和间距。切换到 **规格检查 → 标点与空格**，确认标点模式相同。无需发送或调用模型。
+
 ## 独立技能
 
 接收书稿任务只需技能和任务材料。无需安装 DSH、Node.js 或整个开发环境。先确认当前客户端实际使用的技能目录和权限范围。
 
-1. 下载[技能 ZIP](https://github.com/YanagionSabigi/DSH-translation-workbench/releases/download/v0.2.0-dev.1/dsh-translation-workbench-skill-0.2.0-dev.1.zip)，按 `SHA256SUMS` 中的同名行核对。也可直接用支持 GitHub 子目录安装的工具获取[完整目录](https://github.com/YanagionSabigi/DSH-translation-workbench/tree/v0.2.0-dev.1/skills/dsh-translation-workbench)。
+1. 下载[技能 ZIP](https://github.com/YanagionSabigi/DSH-translation-workbench/releases/download/v0.2.1/dsh-translation-workbench-skill-0.2.1.zip)，按 `SHA256SUMS` 中的同名行核对。也可直接用支持 GitHub 子目录安装的工具获取[完整目录](https://github.com/YanagionSabigi/DSH-translation-workbench/tree/v0.2.1/skills/dsh-translation-workbench)。
 2. 保持 `dsh-translation-workbench/SKILL.md`、`agents/openai.yaml` 和 `LICENSE` 的相对位置。先读技能内容，将整个同名目录交给客户端安装。已存在且有修改时停止并报告差异。没有技能加载机制的客户端可以按用户授权直接读取 `SKILL.md`。
 3. 按客户端要求刷新或重开会话，检查技能列表中的 `dsh-translation-workbench`。可请求「加载 `$dsh-translation-workbench`，只说明接手一本书需要哪些文件，不读写书稿」。客户端识别、文件落盘和实际完成翻译分别验证。
 
@@ -67,7 +74,7 @@ dsh plugin --profile web add ./dsh-translation-workbench-0.2.0-dev.1.tgz
 需要 Git、Node.js 24.12+、npm 11 和一处可写的新目录。Windows PowerShell 如遇脚本策略限制，可把 `npm` 写成 `npm.cmd`。在代码目录之外准备书稿，开发仓库本身不能用来初始化书稿。
 
 ```sh
-git clone --branch v0.2.0-dev.1 --depth 1 https://github.com/YanagionSabigi/DSH-translation-workbench.git
+git clone --branch v0.2.1 --depth 1 https://github.com/YanagionSabigi/DSH-translation-workbench.git
 cd DSH-translation-workbench
 npm ci --ignore-scripts
 npm --prefix tools/dev-host ci --ignore-scripts

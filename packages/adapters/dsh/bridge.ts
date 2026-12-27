@@ -1,3 +1,6 @@
+import {sha256} from '@noble/hashes/sha2.js'
+import {bytesToHex} from '@noble/hashes/utils.js'
+import {workspacePathKey} from './workspace.ts'
 import type {MaterialRequest} from '../../contracts/book-material.ts'
 import type {DraftRequest} from '../../contracts/book-draft.ts'
 import type {SessionAccess,SessionRequest,SessionInfo,WorkspaceBinding} from '../../contracts/session.ts'
@@ -23,6 +26,7 @@ export function createClient(run: Remote,scope?:Scope): Workbench {
   type BookRequest=FlowRequest | PublicationRequest | StudioRequest | DraftRequest | MaterialRequest | {type:'workspace.v1'|'workspace-check.v1'}
   type Workspace=SessionInfo&WorkspaceBinding
   let workspace:WorkspaceBinding|undefined,opening:Promise<Workspace>|undefined
+  let bookRootKey:string|undefined
   async function request(payload: BookRequest | ToolRequest | ApiRequest) {
     const envelope:SessionRequest|typeof payload=scope?{type:'session.v1',session:scope.id,binding:workspace?.binding,body:payload}:payload
     const reply = await run(JSON.stringify(envelope))
@@ -42,6 +46,9 @@ export function createClient(run: Remote,scope?:Scope): Workbench {
         const {workspaceId,environmentId,path,binding}=info
         workspace={workspaceId,environmentId,path,binding}
         scope.workspace?.bind(workspace)
+        // Two physical roots may index byte-identical copies under the same ID.
+        // Keep absolute paths out of localStorage and share the host's case rules.
+        if(path)bookRootKey=bytesToHex(sha256(new TextEncoder().encode(workspacePathKey(path))))
         return info
       }).finally(()=>{opening=undefined})
       const info=await opening
@@ -80,7 +87,8 @@ export function createClient(run: Remote,scope?:Scope): Workbench {
   }
   const creator=scope?.creator
   return {
-    session:scope?{info:()=>book({type:'workspace.v1'}),prepare:selection=>book({...selection,type:'book-draft.v1'}),
+    session:scope?{get bookRootKey(){return bookRootKey},
+      info:()=>book({type:'workspace.v1'}),prepare:selection=>book({...selection,type:'book-draft.v1'}),
       materials:(source,action)=>book({type:'book-material.v1',source,action}),draft,
       weReadSkill:scope.weReadSkill,creator:creator&&{
         route:creator.route,

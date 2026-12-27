@@ -89,6 +89,19 @@ test('a tab may only keep, append or replace drafts in its visible, unchanged se
   }
 })
 
+test('browser book preferences share a physical root across tabs without exposing its path',async()=>{
+  async function keyFor(path:string){
+    const {session}=panel(undefined,path)
+    assert.equal(session.bookRootKey,undefined)
+    await session.info()
+    assert.match(session.bookRootKey??'',/^[a-f0-9]{64}$/)
+    return session.bookRootKey
+  }
+  assert.equal(await keyFor('D:/Books/Main'),await keyFor('d:/books/main'))
+  assert.notEqual(await keyFor('/Books/Main'),await keyFor('/Other/Main'))
+  assert.notEqual(await keyFor('/Books/Main'),await keyFor('/books/main'))
+})
+
 test('a changed workspace cannot be adopted between opening the tab and receiving its first reply',async()=>{
   const {session,entry,resource,space,calls}=panel()
   entry.path=resource.path=space.path='/A'
