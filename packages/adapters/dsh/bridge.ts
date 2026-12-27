@@ -27,6 +27,15 @@ export function createClient(run: Remote,scope?:Scope): Workbench {
   type Workspace=SessionInfo&WorkspaceBinding
   let workspace:WorkspaceBinding|undefined,opening:Promise<Workspace>|undefined
   let bookRootKey:string|undefined
+  // A hidden tab may only release an upload it started. These receipts never
+  // replace the host's owner, session, binding and material-source checks.
+  const attachments=new Map<string,string>(),pdfs=new Set<string>()
+  function release(payload:BookRequest){
+    if(payload.type==='publication.v1'&&payload.command==='cancel')return pdfs.delete(payload.id)
+    if(payload.type==='book-material.v1'&&payload.action.command==='cancel'&&
+      attachments.get(payload.action.id)===JSON.stringify(payload.source))return attachments.delete(payload.action.id)
+    return false
+  }
   async function request(payload: BookRequest | ToolRequest | ApiRequest) {
     const envelope:SessionRequest|typeof payload=scope?{type:'session.v1',session:scope.id,binding:workspace?.binding,body:payload}:payload
     const reply = await run(JSON.stringify(envelope))
@@ -57,9 +66,28 @@ export function createClient(run: Remote,scope?:Scope): Workbench {
         return info
       }
     }
-    check()
+    if(!release(payload))check()
     const data=await request(payload)
-    check()
+    let cleanup:BookRequest|undefined
+    if(scope?.workspace){
+      if(payload.type==='book-material.v1'){
+        const {source,action}=payload
+        if(action.command==='begin'&&typeof data?.id==='string'){
+          attachments.set(data.id,JSON.stringify(source))
+          cleanup={type:payload.type,source,action:{command:'cancel',id:data.id}}
+        }else if(action.command==='finish')attachments.delete(action.id)
+      }else if(payload.type==='publication.v1'){
+        if(payload.command==='begin'&&data?.id===payload.id&&data.state==='uploading'){
+          pdfs.add(payload.id)
+          cleanup={type:payload.type,command:'cancel',id:payload.id}
+        }else if(payload.command==='inspect')pdfs.delete(payload.id)
+      }
+    }
+    try{check()}catch(error){
+      // If begin returns after unmount, the upload loop never receives its ID.
+      if(cleanup&&release(cleanup))await request(cleanup).catch(()=>{})
+      throw error
+    }
     return data
   }
   function check(){

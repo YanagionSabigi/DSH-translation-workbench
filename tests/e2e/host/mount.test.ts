@@ -89,6 +89,82 @@ test('a tab may only keep, append or replace drafts in its visible, unchanged se
   }
 })
 
+const attachment={kind:'book',id:'book',revision:4} as const
+const uploadMeta={command:'begin',size:8,sha256:'a'.repeat(64)} as const
+function uploading(){
+  let current=true
+  const calls:string[]=[]
+  const gate=Promise.withResolvers<void>()
+  const client=createClient(async raw=>{
+    const {session,binding,body}=JSON.parse(raw)
+    assert.equal(session,'original')
+    const reply=(data:unknown)=>({ok:true,value:JSON.stringify({ok:true,data})})
+    if(body.type==='workspace.v1')return reply({binding:'pinned',workspaceId:'book',path:'/book'})
+    assert.equal(binding,'pinned')
+    const action=body.action??body
+    calls.push(action.command)
+    if(body.action)assert.deepEqual(body.source,attachment)
+    if(action.command==='begin'){
+      await gate.promise
+      return reply(body.action?{id:'file'}:{id:action.id,state:'uploading'})
+    }
+    assert.equal(action.id,body.action?'file':'pdf')
+    return reply({cancelled:true})
+  },{id:'original',draft:()=>'blocked',workspace:{
+    bind:()=>{},check:()=>current,invalidate:()=>{current=false},draftRevision:()=>0,
+  }})
+  const material=client.session!.materials,pdf=client.publication!
+  return {calls,gate,hide:()=>{current=false},material,pdf,open:()=>client.session!.info(),
+    begin:(kind:string)=>kind==='attachment'?material(attachment,{...uploadMeta,kind:'txt'}):
+      pdf({...uploadMeta,id:'pdf',name:'source.pdf'})}
+}
+
+test('closing the tab during begin cleans up the acknowledged upload before rejecting its late result',async()=>{
+  for(const kind of ['attachment','pdf']){
+    const u=uploading()
+    await u.open()
+    const late=u.begin(kind)
+    assert.deepEqual(u.calls,['begin'])
+    u.hide()
+    u.gate.resolve()
+    await assert.rejects(late,/会话/)
+    assert.deepEqual(u.calls,['begin','cancel'],kind)
+  }
+})
+
+test('after switching sessions only a matching pending upload can be cancelled on its original binding',async()=>{
+  const u=uploading()
+  u.gate.resolve()
+  await u.begin('attachment')
+  await u.begin('pdf')
+  u.hide()
+  await assert.rejects(u.material({...attachment,revision:5},{command:'cancel',id:'file'}),/会话/)
+  await assert.rejects(u.material(attachment,{command:'cancel',id:'pdf'}),/会话/)
+  await assert.rejects(u.pdf({command:'cancel',id:'other'}),/会话/)
+  await assert.rejects(u.pdf({command:'append',id:'pdf',data:'YQ==',offset:0}),/会话/)
+  await assert.rejects(u.material(attachment,{command:'finish',id:'file'}),/会话/)
+  assert.deepEqual(u.calls,['begin','begin'])
+  // Deliver the cleanup, but never return a stale response to the hidden tab.
+  await assert.rejects(u.material(attachment,{command:'cancel',id:'file'}),/会话/)
+  await assert.rejects(u.pdf({command:'cancel',id:'pdf'}),/会话/)
+  await assert.rejects(u.material(attachment,{command:'cancel',id:'file'}),/会话/)
+  await assert.rejects(u.pdf({command:'cancel',id:'pdf'}),/会话/)
+  assert.deepEqual(u.calls,['begin','begin','cancel','cancel'])
+})
+
+test('completed transfers cannot be cancelled by a hidden client',async()=>{
+  const u=uploading()
+  u.gate.resolve()
+  await u.begin('attachment')
+  await u.begin('pdf')
+  await u.material(attachment,{command:'finish',id:'file'})
+  await u.pdf({command:'inspect',id:'pdf'})
+  u.hide()
+  await assert.rejects(u.material(attachment,{command:'cancel',id:'file'}),/会话/)
+  await assert.rejects(u.pdf({command:'cancel',id:'pdf'}),/会话/)
+  assert.deepEqual(u.calls,['begin','begin','finish','inspect'])
+})
+
 test('browser book preferences share a physical root across tabs without exposing its path',async()=>{
   async function keyFor(path:string){
     const {session}=panel(undefined,path)

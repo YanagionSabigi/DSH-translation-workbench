@@ -196,7 +196,11 @@ test('translation specs · set a book preset, preserve chat and audit against it
 })
 
 test('translation specs · independent books, sample updates, invalid storage and publication settings',async t=>{
-  const {page,label,click,openBook,b}=await start(t,{width:410,indexed:true})
+  const {page,label,click,openBook,b}=await start(t,{width:410,indexed:true,after(q,result){
+    // The preview serves both titles from one fixture. Give the second book
+    // its own host-verified project directory as it would have in DSH.
+    if(q.source?.kind==='indexed'&&q.action?.command==='list')result.projectKey='f'.repeat(64)
+  }})
   const fold=page.locator('.q-translation-specs summary')
   const sampleLine=page.locator('.q-writing-sample span')
   await fold.click()
@@ -211,15 +215,17 @@ test('translation specs · independent books, sample updates, invalid storage an
   assert.equal(await label('标点模式').inputValue(),'full')
   await label('标点模式').selectOption('source')
   await click('返回主页')
-  await page.evaluate(id=>{
+  const project=b.pub.materials({type:'book-material.v1',source:b.source,action:{command:'list'}}).projectKey
+  assert.match(project,/^[a-f0-9]{64}$/)
+  await page.evaluate(({id,project})=>{
     const key='dwt:book-prompt:'+id
-    const slot=Object.keys(localStorage).find(k=>k.startsWith(key+':translation:'))
+    const slot=Object.keys(localStorage).find(k=>k.startsWith('dwt:book-prompt:'+project+':translation:'))
     const specs=JSON.parse(localStorage.getItem(slot))
     specs.person='constructor'
     specs.quotes='unsafe'
     localStorage.setItem(slot,JSON.stringify(specs))
     localStorage.setItem(key+':specs',JSON.stringify({noteMarker:'bracket',epubFormula:'png'}))
-  },b.source.id)
+  },{id:b.source.id,project})
   await openBook()
   await fold.click()
   assert.equal(await label('人名模式').inputValue(),'D')
@@ -228,6 +234,44 @@ test('translation specs · independent books, sample updates, invalid storage an
   assert.equal(await label('中西文间距').inputValue(),'compact')
   await click('恢复默认规格')
   assert.match(await page.locator('.q-spec-line').innerText(),/方括号上标.*PNG/)
+})
+
+test('translation specs · never draft with defaults while the project key is pending',async t=>{
+  const gate=Promise.withResolvers()
+  let pause=false
+  const {page,label,button,click,openBook,requests}=await start(t,{before(q){
+    if(pause&&q.action?.command==='list')return gate.promise
+  }})
+  const fold=page.locator('.q-translation-specs summary')
+  await fold.click()
+  await label('人名模式').selectOption('B')
+  await click('返回主页')
+  pause=true
+  const opening=openBook()
+  try{
+    await page.getByText('正在读取本书规格…').waitFor()
+    assert.equal(await button('生成翻译提示词').count(),0)
+    assert.ok(!requests.some(q=>q.type==='book-draft.v1'))
+  }finally{gate.resolve();await opening}
+  await fold.click()
+  assert.equal(await label('人名模式').inputValue(),'B')
+})
+
+test('translation specs · failed persistence is visible and keeps the current draft usable',async t=>{
+  const {page,label,chat,click}=await start(t)
+  await page.evaluate(()=>{
+    const save=Storage.prototype.setItem
+    Storage.prototype.setItem=function(key,value){
+      if(key.includes(':translation:'))throw new DOMException('No storage','QuotaExceededError')
+      save.call(this,key,value)
+    }
+  })
+  await page.locator('.q-translation-specs summary').click()
+  await label('人名模式').selectOption('C')
+  assert.match(await page.locator('.q-translation-specs').innerText(),/未能保存.*仅本次有效/)
+  await click('生成翻译提示词')
+  await page.waitForFunction(()=>document.getElementById('chat').value.includes('人名模式 C'))
+  assert.match(await chat.inputValue(),/人名模式 C/)
 })
 
 test('translation specs · identical book ids in another workspace do not share the saved choices',async t=>{

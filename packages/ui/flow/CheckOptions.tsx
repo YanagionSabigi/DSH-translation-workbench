@@ -1,7 +1,7 @@
 import React,{useRef} from 'react'
 import {personScope,nameDecision,nameSystems,nameFallback,namedTerms,markScope,markDashes,texDashes,followQuotes,mixedSpacing,mathPunctuation} from '../../contracts/check-guidance.ts'
 import {active,checkIds,checkFields,checkGroups,checkTip,checklist,details,policies,allFields,restoreTranslation,
-  translationDefaults,translationFields,withTranslation,type TranslationSpecs,type RulePolicy,type Options,type Check,type PublicationSpecs} from '../../contracts/check-options.ts'
+  translationDefaults,translationFields,withTranslation,writingStyle,type TranslationSpecs,type RulePolicy,type Options,type Check,type PublicationSpecs} from '../../contracts/check-options.ts'
 
 const modeLabels:Record<keyof TranslationSpecs,string>={
   person:'人名模式',marks:'标点模式',quotes:'引号样式',spacing:'中西文间距',
@@ -14,15 +14,7 @@ function ModeSelect({field,label,value,disabled,change}:{
   </select>
 }
 
-function writingSample({marks,quotes,spacing}:TranslationSpecs){
-  // Illustrate the choices on a fixed sentence, never on manuscript text.
-  const half=marks==='half'
-  const [open,close]=quotes==='corner'?['「','」']:quotes==='follow'&&half?['"','"']:['“','”']
-  const text=spacing==='compact'?'共30页':'共 30 页'
-  return '她说'+(half?': ':'：')+open+text+(half?'.':'。')+close
-}
-
-export function TranslationSettings({value,change}:{value:TranslationSpecs,change:(value:TranslationSpecs)=>void}){
+export function TranslationSettings({value,change,persistent}:{value:TranslationSpecs,change:(value:TranslationSpecs)=>void,persistent:boolean}){
   const {person,marks}=value
   const changed=translationFields.some(key=>value[key]!==translationDefaults[key])
   return <details className="q-fold q-translation-specs">
@@ -35,12 +27,13 @@ export function TranslationSettings({value,change}:{value:TranslationSpecs,chang
         </label>)}
       </div>
       <div className="q-writing-sample" aria-live="polite">
-        <span><small>示例　</small>{writingSample(value)}</span>
+        <span><small>示例　</small>{writingStyle(value).example}</span>
         <small>{person==='D'?'汉字姓名用原有汉字，拉丁体系保留原拼写，其余用已核实的拉丁转写。':policies.person[person][1].replace(/（[^）]+）/,'')}
           缺少依据时暂留原文，标为待核实。</small>
       </div>
       <div className="row spread wrapRow">
-        <small>当前浏览器按书保存，规格检查沿用这些选择。</small>
+        {persistent?<small>当前浏览器按书保存，规格检查沿用这些选择。</small>:
+          <small role="status">浏览器未能保存规格，仅本次有效。规格检查仍沿用这些选择。</small>}
         {changed&&<button type="button" className="quiet" onClick={()=>change(translationDefaults)}>恢复默认规格</button>}
       </div>
     </div>

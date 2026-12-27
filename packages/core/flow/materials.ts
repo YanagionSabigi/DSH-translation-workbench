@@ -247,6 +247,9 @@ export class ProjectMaterials{
     const home=shelf.project(source,a.command==='begin'||a.command==='finish')
     if(a.command==='list'){
       if(!home)return {items:[],truncated:false}
+      // PDF extraction and reopening an external JSON change the source ID.
+      // Use the verified project directory, not the file, title or work subfolder.
+      const projectKey=fingerprint(normalize(relative(home.root,home.dir)))
       const {entries,truncated}=scan(home)
       if(this.recent.size+entries.length>15000)this.recent.clear()
       for(const row of entries)this.recent.set(row.item.key,row)
@@ -255,7 +258,7 @@ export class ProjectMaterials{
         return row.item
       })
       const visualBases=visualInputs(home).map(f=>f.item).filter(m=>!items.some(i=>i.key===m.key))
-      return visualBases.length?{items,truncated,visualBases}:{items,truncated}
+      return {items,truncated,projectKey,...(visualBases.length?{visualBases}:{})}
     }
     ensure(home,'SOURCE','请先导入本书。')
     if(a.command==='read'){

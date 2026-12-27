@@ -41,6 +41,18 @@ async function scenario(t:TestContext){
   return {send,prepare,pub,cwd,project,work,bind,source,dir,root}
 }
 
+test('preference keys follow directories and keep two imports of the same title independent',async t=>{
+  const {send,prepare,bind}=await scenario(t)
+  const first=send({command:'list'}).projectKey
+  assert.match(first??'',/^[a-f0-9]{64}$/)
+  prepare()
+  assert.equal(send({command:'list'}).projectKey,first)
+  const copy=await bind('手记')
+  const other=send({command:'list'},copy).projectKey
+  assert.match(other??'',/^[a-f0-9]{64}$/)
+  assert.notEqual(other,first)
+})
+
 test('material lists are read-only, version paths are unique and changed guides are preserved',async t=>{
   const {send,prepare,cwd,project,work}=await scenario(t)
   const before=readFileSync(join(work,'cache.json'))

@@ -117,15 +117,22 @@ export function restoreTranslation(saved:unknown):TranslationSpecs{
   translationFields.forEach(read)
   return result
 }
+// The preview and the instructions use the same rules. For "preserve",
+// the fixed source sentence is 她说：“共 30 页。” No manuscript is needed.
+export function writingStyle({marks,quotes,spacing}:TranslationSpecs){
+  const half=marks==='half'
+  const [open,close,quote]=quotes==='corner'?['「','」','直角引号'+policies.quotes.corner[1]]:
+    quotes==='preserve'?['“','”',policies.quotes.preserve[1]]:
+    [half?'"':'“',half?'"':'”','引号跟随标点。'+followQuotes[marks]]
+  const [text,space]=spacing==='compact'?['共30页','中西文紧排，保留约定的词内空格。']:
+    ['共 30 页',spacing==='mixed'?'中西文间留空（U+0020）。':policies.spacing.source[1]]
+  return {example:'她说'+(half?': ':'：')+open+text+(half?'.':'。')+close,guidance:quote+space}
+}
 export function translationText(specs:TranslationSpecs){
   if(translationFields.some(k=>!validMode(k,specs[k])))throw Error('请重新选择翻译规格。')
-  const {person,marks,quotes,spacing}=specs
-  const quote=quotes==='follow'?'引号跟随标点。'+followQuotes[marks]:
-    quotes==='corner'?'直角引号'+policies.quotes.corner[1]:policies.quotes.preserve[1]
-  const space=spacing==='mixed'?'中西文间留空（U+0020）。':
-    spacing==='compact'?'中西文紧排，保留约定的词内空格。':policies.spacing.source[1]
+  const {person,marks}=specs
   return '规格设定优先于模组默认，保留人工决定。人名模式 '+policies.person[person][0]+'。'+
-    '标点模式选「'+policies.marks[marks][0]+'」。'+quote+space
+    '标点模式选「'+policies.marks[marks][0]+'」。'+writingStyle(specs).guidance
 }
 export type Options={
   fields:Record<Check,string[]>

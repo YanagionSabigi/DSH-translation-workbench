@@ -53,9 +53,12 @@ function savedChecks(key:string,layoutOnly:boolean){
   try{return restoreSpecs(JSON.parse(localStorage.getItem(key)??'null'),layoutOnly)}
   catch{return defaultOptions(layoutOnly)}
 }
-function savedTranslation(key?:string){
-  try{return key?restoreTranslation(JSON.parse(localStorage.getItem(key)??'null')):translationDefaults}
-  catch{return translationDefaults}
+function savedTranslation(key?:string,fallback?:string){
+  if(key)try{
+    const raw=localStorage.getItem(key)??(fallback&&localStorage.getItem(fallback))
+    return {value:restoreTranslation(JSON.parse(raw??'null')),persistent:true}
+  }catch{/* Storage can be disabled. Keep this book usable in memory. */}
+  return {value:translationDefaults,persistent:false}
 }
 function samples(key:string){
   const out:Record<string,Typography>={}
@@ -103,8 +106,14 @@ const layoutTabs=tabs.filter(([id])=>id==='layout'||id==='checks')
 export function BookComposer({source,mode,onRescan,scan,session,initial,disabled,failure,range,suggested,uncertain,archive,termArchive,onContextChange}:Props){
   const layoutOnly=mode==='reflow'
   const key='dwt:book-prompt:'+source.id
-  const translationKey=!layoutOnly&&session.bookRootKey?key+':translation:'+session.bookRootKey:undefined
-  const [translation,setTranslation]=useState<TranslationSpecs>(()=>savedTranslation(translationKey))
+  const library=useLibrary(session,source)
+  // A legacy project may not have a folder until the first draft is prepared.
+  const fallback=!layoutOnly&&session.bookRootKey?key+':translation:'+session.bookRootKey:undefined
+  const translationKey=fallback&&library.projectKey?
+    'dwt:book-prompt:'+library.projectKey+':translation:'+session.bookRootKey:fallback
+  const saved=useMemo(()=>savedTranslation(translationKey,fallback),[translationKey,fallback])
+  const [chosen,setTranslation]=useState<{value:TranslationSpecs,persistent:boolean}>()
+  const {value:translation,persistent}=chosen??saved
   const refsKey=key+':refs'
   const [prefs,save]=useState(()=>{
     const last=settings(key)
@@ -116,10 +125,12 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
   const [page,view]=useState<'tasks'|'versions'|'lexicon'|'readReview'|'visuals'>('tasks')
   const [visualFile,inspectVisual]=useState<Material>()
   const [visualVersion,rescan]=useState(0)
-  const [checksForBook,pick]=useState(()=>{
+  const preset=useMemo(()=>{
     const previous=savedChecks(key+':specs',layoutOnly)
     return layoutOnly?previous:withTranslation(previous,translation)
-  })
+  },[key,layoutOnly,translation])
+  const [overrides,pick]=useState<Options>()
+  const checksForBook=overrides??preset
   const [inventoryOnly,inspectInventory]=useState<Options>()
   const options=stage==='checks'&&inventoryOnly?inventoryOnly:checksForBook
   const [delegated,delegate]=useState<Partial<Record<Stage,boolean>>>({})
@@ -133,7 +144,6 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
   const [reveal,showCover]=useState<string>()
   const [styles,design]=useState(()=>samples(key))
   const [expectation,setExpectation]=useState<Expectation>()
-  const library=useLibrary(session,source)
   const checks=active(options)
   const withGlossary=usesGlossary({stage,checks,options,layoutOnly})
   const attachment=review.source==='account'?undefined:review[review.source]
@@ -211,11 +221,12 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
   const draftVersion=useRef(0)
   const bindings=[basis,withGlossary?lexicon:undefined,needsOutput(stage)?cover:undefined,
     stage==='review'?attachment:undefined].map(m=>!m?'':references.some(f=>f.key===m.key)?m.key:'stale').join('|')
-  const fillDraft=useFillDraft(session,bindings,verifiedSelection,scan?.engine,scan?.mode)
+  const draftInputs=[bindings,verifiedSelection,scan?.engine,scan?.mode,translation]
+  const fillDraft=useFillDraft(session,...draftInputs)
   useLayoutEffect(()=>{
     draftVersion.current++
     set(undefined)
-  },[bindings,verifiedSelection,scan?.engine,scan?.mode])
+  },draftInputs)
   useEffect(()=>{
     if(stage!=='resume'||lexicon||savedRefs.lexicon||savedRefs.inheritLexicon||!library.loaded||library.loading)return
     if(latestRevised)setRef('lexicon',latestRevised)
@@ -245,9 +256,15 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
   function task(s:Stage){status();inspectInventory(undefined);choose(s);view('tasks');library.clear()}
   function changeTranslation(next:TranslationSpecs){
     status()
-    setTranslation(next)
-    pick(current=>withTranslation(current,next))
-    try{if(translationKey)localStorage.setItem(translationKey,JSON.stringify(next))}catch{/* Session only. */}
+    let stored=false
+    try{
+      if(translationKey){
+        localStorage.setItem(translationKey,JSON.stringify(next))
+        stored=true
+      }
+    }catch{/* Show the storage limitation next to the settings. */}
+    setTranslation({value:next,persistent:stored})
+    pick(withTranslation(checksForBook,next))
   }
   function changeChecks(next:Options){
     status()
@@ -343,6 +360,8 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
       <button type="button" className="quiet" aria-label={'移除'+name+'选择'} onClick={()=>{status();remove()}}>取消</button>
     </div>
   }
+  // Never offer a default prompt while the book's actual settings are loading.
+  if(!layoutOnly&&!library.loaded)return library.error?<FileState library={library}/>:<small role="status">正在读取本书规格…</small>
   if(page!=='tasks')return <section ref={library.reviewPanel} className="flow q-compose stack q-library">
     <div className="q-resources row spread">
       <button className="quiet" disabled={lock} onClick={()=>{
@@ -454,7 +473,7 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
         onChange={e=>update({domain:e.target.value as Domain})}>
         {Object.entries(domains).map(([id,name])=><option key={id} value={id}>{name}</option>)}
       </select></label>}
-      {group==='quick'&&<TranslationSettings value={translation} change={changeTranslation}/>}
+      {group==='quick'&&<TranslationSettings value={translation} persistent={persistent} change={changeTranslation}/>}
       {stage==='trial'&&!range&&<small role="alert">旧稿缺少可靠页码。请重新打开原 PDF 试译，或切换为整书翻译。</small>}
       {stage==='trial'&&range&&<div>
         <small>PDF 物理页码，含封面{range?' · '+range.first+'–'+range.last:''}</small>
