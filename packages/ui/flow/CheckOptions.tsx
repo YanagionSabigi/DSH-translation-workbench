@@ -1,0 +1,131 @@
+import React,{useRef} from 'react'
+import {personScope,nameDecision,nameSystems,nameFallback,namedTerms,markScope,markDashes,texDashes,followQuotes,mixedSpacing,mathPunctuation} from '../../contracts/check-guidance.ts'
+import {active,checkIds,checkFields,checkGroups,checkTip,checklist,details,policies,allFields,type RulePolicy,type Options,type Check,type PublicationSpecs} from '../../contracts/check-options.ts'
+
+const modeLabels:Partial<Record<RulePolicy,string>>={
+  person:'人名模式',marks:'标点模式',quotes:'引号样式',spacing:'中西文间距',
+}
+export function NoteSample({marker}:{marker:PublicationSpecs['noteMarker']}){
+  // The built-in sample uses a circled numeral until a style is specified.
+  if(!marker||marker==='source')return <>①</>
+  return <sup>{marker==='bracket'?'[1]':'1'}</sup>
+}
+function CheckHelp({field,tip,mode}:{field:string,tip:string,mode:string}){
+  const title=(id:string,name:string)=><b>{name}{mode===id?'（当前）':''}</b>
+  if(field==='person')return <div className="q-check-explanation">
+    <p>{personScope}</p>
+    <p>{title('D',policies.person.D[0])}　{nameDecision}</p>
+    <ul>{nameSystems.map(([id,name,rule,example])=><li key={id}>
+      <b>{name}</b>　{rule} {example}
+    </li>)}</ul>
+    <p>{nameFallback}</p>
+    {Object.entries(policies.person).map(([id,[name,rule]])=>id!=='D'&&<p key={id}>{title(id,name)}　{rule}</p>)}
+    <p>例如经济学词表里，A 用中文译名「置盐信雄」，D 用原有汉字「置塩信雄」。</p>
+    <p>{namedTerms}</p>
+  </div>
+  if(field==='marks')return <div className="q-check-explanation">
+    <p>{markScope}</p>
+    {Object.entries(policies.marks).map(([id,[name,rule]])=><p key={id}>{title(id,name)}　{rule}</p>)}
+    <p>{markDashes}</p>
+    <p>{tip}</p>
+    <details className="q-check-more">
+      <summary>引号、间距与 TeX 写法</summary>
+      <p>引号跟随标点时，{followQuotes.full}{followQuotes.half}只有明确选择时才使用「」和『』。</p>
+      <p>半角示例为 <code>他说: "好." 随后离开.</code> 及 <code>解释 (附注) 后继续</code>。</p>
+      <p>选「中西文间留空」时，{mixedSpacing}</p>
+      <p>{texDashes}{mathPunctuation}</p>
+      <p>引号样式、中西文间距和公式排版按各自的勾选项核查。</p>
+    </details>
+  </div>
+  return <div className="q-check-explanation">
+    <p>{tip}</p>
+    <p>例如原稿已约定使用 ta 们 时，核对 TA 们、ta们 等写法。未采用这一写法的地方不把“他”或“她”改成 ta。</p>
+  </div>
+}
+type CheckProps={value:Options,change:(v:Options)=>void,temporary?:boolean,layoutOnly?:boolean}
+function RuleGroup({id,value,change,temporary,layoutOnly}:CheckProps&{id:Check}){
+  const box=useRef<HTMLInputElement>(null)
+  const [explaining,explain]=React.useState('')
+  const panel=React.useId()
+  const name=checklist[id][0],items=checkFields(id,layoutOnly),picked=value.fields[id]
+  const some=!!picked.length&&picked.length<items.length
+  React.useLayoutEffect(()=>{if(box.current)box.current.indeterminate=some},[some])
+  const set=(fields:string[])=>change({...value,fields:{...value.fields,[id]:fields}})
+  const modes=picked.filter(k=>Object.hasOwn(policies,k)) as RulePolicy[]
+  const summaryText=modes.map(k=>options(k)[value.modes[k]][0])
+    .map(s=>id==='epub'?s.split('（')[0]:s.split(' · ').at(-1)).join(' · ')
+  const marker=value.modes.noteMarker
+  function options(k:RulePolicy):Record<string,readonly [string,string]>{return policies[k]}
+  return <div className="q-rule">
+    <label className="q-tick"><input ref={box} type="checkbox" aria-label={name}
+      checked={picked.length===items.length} onChange={e=>set(e.target.checked?items:[])}/></label>
+    <details>
+      <summary aria-label={'展开'+name}>
+        <span>{name}</span>
+        <small title={summaryText?summaryText+' · '+picked.length+' / '+items.length:undefined}>{summaryText?summaryText+' · ':''}{picked.length} / {items.length}</small>
+        <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5" stroke="currentColor" strokeWidth="1.7" fill="none"/></svg>
+      </summary>
+      <div className="q-rule-inner">
+        {!temporary&&id==='epub'&&<small>按目标阅读器选择。勾选的格式也用于本书的 EPUB 排版。</small>}
+        {!temporary&&id==='notes'&&<small>勾选的注释位置和注号样式也用于本书的排版。</small>}
+        {items.map(field=>{
+          const label=details[id][field][0],tip=checkTip(id,field,layoutOnly)
+          const help=field==='person'||field==='pronouns'||field==='marks'
+          const policy=field as RulePolicy
+          return <div className={id==='epub'?'q-rule-chunk q-epub-rule':'q-rule-chunk'} key={field}>
+            <div className="q-check-title"><label className="q-tick" title={tip}>
+              <input type="checkbox" checked={picked.includes(field)} aria-label={'检查'+label}
+                onChange={e=>set(e.target.checked?[...picked,field]:picked.filter(k=>k!==field))}/>{label}
+            </label>
+            {help&&<button type="button" className="quiet q-check-help" aria-label={label+'说明'}
+              aria-controls={explaining===field?panel:undefined} aria-expanded={explaining===field}
+              onClick={()=>explain(explaining===field?'':field)}>说明<span aria-hidden="true">{explaining===field?'−':'＋'}</span></button>}
+            </div>
+            {Object.hasOwn(policies,field)&&<select aria-label={modeLabels[policy]??label} value={value.modes[policy]} disabled={!picked.includes(field)}
+              onChange={e=>change({...value,modes:{...value.modes,[field]:e.target.value}})}>
+              {Object.entries(options(policy)).map(([k,[nm]])=><option key={k} value={k}>{nm}</option>)}
+            </select>}
+            {explaining===field&&<div className="q-check-info" id={panel}>
+              <CheckHelp field={field} tip={tip} mode={picked.includes(field)?value.modes[policy]:''}/>
+            </div>}
+          </div>
+        })}
+        {id==='notes'&&picked.includes('noteMarker')&&(marker==='number'||marker==='bracket')&&
+          <div className="q-note-sample" aria-label="注号示例">海岸的潮汐<NoteSample marker={marker}/>随月相变化。</div>}
+        {id==='notes'&&picked.includes('notePosition')&&value.modes.notePosition==='foot'&&
+          <small>纸书用当页脚注。EPUB 使用独立注释块和回链，弹窗效果由阅读器决定。</small>}
+      </div>
+    </details>
+  </div>
+}
+
+export function CheckOptions({value,change,temporary,layoutOnly=false}:CheckProps){
+  const groups=checkGroups(layoutOnly)
+  const totalPicked=groups.reduce((n,id)=>n+value.fields[id].length,0)
+  const all=groups.every(id=>value.fields[id].length===checkFields(id,layoutOnly).length)
+  const none=totalPicked===0
+  const chosen=active(value)
+  function selectAll(){
+    change({...value,fields:allFields(layoutOnly)})
+  }
+  function clearAll(){
+    const empty=allFields()
+    for(const key of checkIds)empty[key]=[]
+    change({...value,fields:empty})
+  }
+  return <div className="stack q-check-options">
+    <div className="row spread">
+      <b>检查项目（已选 {totalPicked} 项）</b>
+      <div className="row">
+        {!all&&<button type="button" className="quiet" onClick={selectAll}>全选</button>}
+        {!none&&<button type="button" className="quiet" onClick={clearAll}>清空选择</button>}
+      </div>
+    </div>
+    <div className="q-rules">{groups.map(id=><RuleGroup key={id} id={id} value={value} change={change} temporary={temporary} layoutOnly={layoutOnly}/>)}</div>
+    {(chosen.includes('math')||chosen.includes('images'))&&<label className="q-inline">图文清单
+      <select aria-label="图文清单" value={value.inventory} onChange={e=>change({...value,inventory:e.target.value==='all'?'all':'suspects'})}>
+        <option value="suspects">仅列可疑项</option><option value="all">列出全部，标记疑点</option>
+      </select>
+    </label>}
+  </div>
+}

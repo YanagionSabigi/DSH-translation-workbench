@@ -1,0 +1,979 @@
+{
+  "schema_version": 1,
+  "meta": {
+    "name": "marx-selected-glossary",
+    "version": "1.0",
+    "domain": "marxism",
+    "total_terms": 83,
+    "scope": "马克思研究精选术语，参照项目黑格尔术语表，覆盖青年马克思、方法论及《资本论》的价值、利润和地租。",
+    "order": "德语词头逐字母排列，不区分大小写。ä、ö、ü 按 a、o、u 排列，ß 按 ss 排列。固定词组 Sache selbst 不计定冠词。",
+    "translation_policy": "zh 为首选中文译名。只有存在可明确判断的语境差异时才列 variants。en 为英语检索用的主要对应词。"
+  },
+  "headwords": {
+    "term.marxism.absolute-grundrente": {
+      "variants": [],
+      "sources": [
+        "Capital3RentAbsolute",
+        "MarxLetter1862",
+        "Ramirez2009",
+        "Fratini2018"
+      ]
+    },
+    "term.marxism.abstrakt-menschliche-arbeit": {
+      "variants": [],
+      "sources": [
+        "Capital1",
+        "Backhaus"
+      ]
+    },
+    "term.marxism.abstrakte-arbeit": {
+      "variants": [],
+      "sources": [
+        "Capital1",
+        "MarxismGlossary"
+      ]
+    },
+    "term.marxism.allgemeine-profitrate": {
+      "variants": [],
+      "sources": [
+        "Capital3Prices",
+        "MarxismGlossary"
+      ]
+    },
+    "term.marxism.aneignung": {
+      "variants": [],
+      "sources": [
+        "GrundrisseForms",
+        "Capital22",
+        "HanMochizuki"
+      ]
+    },
+    "term.marxism.anerkennung": {
+      "variants": [],
+      "sources": [
+        "HegelGlossary",
+        "MarxMill",
+        "Siep",
+        "Quante"
+      ]
+    },
+    "term.marxism.arbeit": {
+      "variants": [],
+      "sources": [
+        "Capital4"
+      ]
+    },
+    "term.marxism.arbeiter": {
+      "variants": [
+        "term.marxism.arbeiter.wage-worker"
+      ],
+      "sources": [
+        "Marx1844Labour",
+        "Capital4",
+        "Han1844"
+      ]
+    },
+    "term.marxism.arbeitskraft": {
+      "variants": [],
+      "sources": [
+        "Capital4",
+        "MarxismGlossary"
+      ]
+    },
+    "term.marxism.arbeitsvermoegen": {
+      "variants": [],
+      "sources": [
+        "Capital4",
+        "GrundrisseCapital"
+      ]
+    },
+    "term.marxism.aufhebung": {
+      "variants": [
+        "term.marxism.aufhebung.abolition",
+        "term.marxism.aufhebung.cancellation"
+      ],
+      "sources": [
+        "HegelGlossary",
+        "HegelBeing",
+        "Marx1844Hegel",
+        "Manifesto"
+      ]
+    },
+    "term.marxism.besitz": {
+      "variants": [],
+      "sources": [
+        "HegelRight",
+        "GrundrisseForms"
+      ]
+    },
+    "term.marxism.bestimmung": {
+      "variants": [],
+      "sources": [
+        "GrundrisseIntro",
+        "Arndt"
+      ]
+    },
+    "term.marxism.bodenpreis": {
+      "variants": [],
+      "sources": [
+        "Capital3RentIntro",
+        "Capital3RentMonopoly"
+      ]
+    },
+    "term.marxism.buergerliche-gesellschaft": {
+      "variants": [
+        "term.marxism.buergerliche-gesellschaft.bourgeois-society"
+      ],
+      "sources": [
+        "HegelRight",
+        "Marx1859",
+        "Riedel"
+      ]
+    },
+    "term.marxism.charaktermaske": {
+      "variants": [],
+      "sources": [
+        "Capital2",
+        "MarxismGlossary"
+      ]
+    },
+    "term.marxism.darstellung": {
+      "variants": [
+        "term.marxism.darstellung.presentation"
+      ],
+      "sources": [
+        "HegelGlossary",
+        "CapitalAfterword",
+        "Fulda"
+      ]
+    },
+    "term.marxism.darstellungsweise": {
+      "variants": [],
+      "sources": [
+        "CapitalAfterword",
+        "Fulda"
+      ]
+    },
+    "term.marxism.differentialrente": {
+      "variants": [],
+      "sources": [
+        "Capital3RentDifferential",
+        "Capital3RentI",
+        "Capital3RentII",
+        "Fine1979"
+      ]
+    },
+    "term.marxism.differentialrente-i": {
+      "variants": [],
+      "sources": [
+        "Capital3RentI",
+        "Fine1979"
+      ]
+    },
+    "term.marxism.differentialrente-ii": {
+      "variants": [],
+      "sources": [
+        "Capital3RentII",
+        "Fine1979"
+      ]
+    },
+    "term.marxism.ding": {
+      "variants": [],
+      "sources": [
+        "HegelGlossary",
+        "Capital1",
+        "Capital3Trinity"
+      ]
+    },
+    "term.marxism.durchschnittsprofit": {
+      "variants": [],
+      "sources": [
+        "Capital3Prices",
+        "MarxismGlossary"
+      ]
+    },
+    "term.marxism.eigentum": {
+      "variants": [
+        "term.marxism.eigentum.title",
+        "term.marxism.eigentum.assets"
+      ],
+      "sources": [
+        "HegelRight",
+        "GrundrisseForms",
+        "HanMochizuki"
+      ]
+    },
+    "term.marxism.entaeusserung": {
+      "variants": [
+        "term.marxism.entaeusserung.transfer",
+        "term.marxism.entaeusserung.relinquishment"
+      ],
+      "sources": [
+        "HegelGlossary",
+        "Marx1844Labour",
+        "HegelRight",
+        "MarxMill",
+        "Siep"
+      ]
+    },
+    "term.marxism.entfremdung": {
+      "variants": [],
+      "sources": [
+        "HegelGlossary",
+        "Marx1844Labour",
+        "Siep"
+      ]
+    },
+    "term.marxism.entgegenstaendlichung": {
+      "variants": [],
+      "sources": [
+        "Marx1844Hegel",
+        "Han1844"
+      ]
+    },
+    "term.marxism.erscheinen": {
+      "variants": [],
+      "sources": [
+        "HegelLogic",
+        "Capital1",
+        "Capital17"
+      ]
+    },
+    "term.marxism.erscheinung": {
+      "variants": [],
+      "sources": [
+        "HegelGlossary",
+        "HegelLogic",
+        "Capital17"
+      ]
+    },
+    "term.marxism.erscheinungsform": {
+      "variants": [],
+      "sources": [
+        "Capital1",
+        "Capital17"
+      ]
+    },
+    "term.marxism.erwerbsarbeit": {
+      "variants": [],
+      "sources": [
+        "MarxMill",
+        "DuttMill",
+        "Han1844"
+      ]
+    },
+    "term.marxism.fetischcharakter": {
+      "variants": [],
+      "sources": [
+        "Capital1",
+        "MarxismGlossary"
+      ]
+    },
+    "term.marxism.fetischismus": {
+      "variants": [],
+      "sources": [
+        "Capital1",
+        "MarxismGlossary"
+      ]
+    },
+    "term.marxism.formbestimmung": {
+      "variants": [],
+      "sources": [
+        "MarxismGlossary",
+        "Capital1",
+        "Backhaus"
+      ]
+    },
+    "term.marxism.formelle-subsumtion": {
+      "variants": [],
+      "sources": [
+        "Results"
+      ]
+    },
+    "term.marxism.forschungsweise": {
+      "variants": [],
+      "sources": [
+        "CapitalAfterword",
+        "Fulda"
+      ]
+    },
+    "term.marxism.gattungswesen": {
+      "variants": [
+        "term.marxism.gattungswesen.essence"
+      ],
+      "sources": [
+        "Marx1844Labour",
+        "MarxismGlossary"
+      ]
+    },
+    "term.marxism.gegensatz": {
+      "variants": [],
+      "sources": [
+        "HegelGlossary",
+        "HegelLogic",
+        "Capital1"
+      ]
+    },
+    "term.marxism.gemeinde": {
+      "variants": [
+        "term.marxism.gemeinde.village"
+      ],
+      "sources": [
+        "GrundrisseForms",
+        "HanMochizuki"
+      ]
+    },
+    "term.marxism.gemeinschaft": {
+      "variants": [],
+      "sources": [
+        "GrundrisseForms",
+        "Han1844"
+      ]
+    },
+    "term.marxism.gemeinwesen": {
+      "variants": [
+        "term.marxism.gemeinwesen.common-being",
+        "term.marxism.gemeinwesen.polity"
+      ],
+      "sources": [
+        "HegelGlossary",
+        "GrundrisseForms",
+        "MarxMill",
+        "Han1844"
+      ]
+    },
+    "term.marxism.gesellschaftlich-notwendige-arbeitszeit": {
+      "variants": [],
+      "sources": [
+        "Capital1",
+        "MarxismGlossary"
+      ]
+    },
+    "term.marxism.gesellschaftliche-form": {
+      "variants": [],
+      "sources": [
+        "Capital1",
+        "Backhaus"
+      ]
+    },
+    "term.marxism.grundeigentum": {
+      "variants": [
+        "term.marxism.grundeigentum.title"
+      ],
+      "sources": [
+        "GrundrisseForms",
+        "HanMochizuki"
+      ]
+    },
+    "term.marxism.grundrente": {
+      "variants": [],
+      "sources": [
+        "Capital3RentIntro",
+        "MarxismGlossary"
+      ]
+    },
+    "term.marxism.haben": {
+      "variants": [],
+      "sources": [
+        "Marx1844Communism",
+        "Han1844"
+      ]
+    },
+    "term.marxism.konkrete-nuetzliche-arbeit": {
+      "variants": [],
+      "sources": [
+        "Capital1"
+      ]
+    },
+    "term.marxism.kostpreis": {
+      "variants": [],
+      "sources": [
+        "Capital3Profit",
+        "Capital3Prices"
+      ]
+    },
+    "term.marxism.lebendige-arbeit": {
+      "variants": [],
+      "sources": [
+        "GrundrisseCapital"
+      ]
+    },
+    "term.marxism.mehrarbeit": {
+      "variants": [],
+      "sources": [
+        "Capital7",
+        "MarxismGlossary"
+      ]
+    },
+    "term.marxism.mehrwert": {
+      "variants": [],
+      "sources": [
+        "Capital7",
+        "Capital3Profit",
+        "MarxismGlossary"
+      ]
+    },
+    "term.marxism.monopolrente": {
+      "variants": [],
+      "sources": [
+        "Capital3RentAbsolute",
+        "Capital3RentMonopoly",
+        "Fratini2018"
+      ]
+    },
+    "term.marxism.moralitaet": {
+      "variants": [],
+      "sources": [
+        "HegelRight",
+        "Siep"
+      ]
+    },
+    "term.marxism.notwendige-arbeit": {
+      "variants": [],
+      "sources": [
+        "Capital7"
+      ]
+    },
+    "term.marxism.pachtgeld": {
+      "variants": [],
+      "sources": [
+        "Capital3RentIntro"
+      ]
+    },
+    "term.marxism.personifikation": {
+      "variants": [
+        "term.marxism.personifikation.bearer"
+      ],
+      "sources": [
+        "Capital2",
+        "Capital3Trinity"
+      ]
+    },
+    "term.marxism.privateigentum": {
+      "variants": [
+        "term.marxism.privateigentum.assets",
+        "term.marxism.privateigentum.institution"
+      ],
+      "sources": [
+        "GrundrisseForms",
+        "MarxMill",
+        "Manifesto",
+        "HanMochizuki"
+      ]
+    },
+    "term.marxism.produktionspreis": {
+      "variants": [],
+      "sources": [
+        "Capital3Prices",
+        "MarxismGlossary"
+      ]
+    },
+    "term.marxism.profit": {
+      "variants": [],
+      "sources": [
+        "Capital3Profit"
+      ]
+    },
+    "term.marxism.reale-widersprueche": {
+      "variants": [],
+      "sources": [
+        "Capital3"
+      ]
+    },
+    "term.marxism.reelle-subsumtion": {
+      "variants": [],
+      "sources": [
+        "Results"
+      ]
+    },
+    "term.marxism.sache": {
+      "variants": [
+        "term.marxism.sache.matter",
+        "term.marxism.sache.object-form"
+      ],
+      "sources": [
+        "HegelGlossary",
+        "HegelRight",
+        "Capital3Trinity",
+        "HiromatsuSasaki"
+      ]
+    },
+    "term.marxism.sache-selbst": {
+      "variants": [],
+      "sources": [
+        "HegelGlossary",
+        "HegelPhenomenology",
+        "Bubner"
+      ]
+    },
+    "term.marxism.sachliche-abhaengigkeit": {
+      "variants": [],
+      "sources": [
+        "GrundrisseMoney",
+        "EnglishGrundrisse"
+      ]
+    },
+    "term.marxism.schein": {
+      "variants": [],
+      "sources": [
+        "HegelLogic",
+        "GrundrisseCapital",
+        "Theunissen"
+      ]
+    },
+    "term.marxism.setzung": {
+      "variants": [],
+      "sources": [
+        "HegelLogic",
+        "GrundrisseCapital",
+        "Arndt"
+      ]
+    },
+    "term.marxism.sittlichkeit": {
+      "variants": [
+        "term.marxism.sittlichkeit.title"
+      ],
+      "sources": [
+        "HegelGlossary",
+        "HegelRight",
+        "Siep"
+      ]
+    },
+    "term.marxism.stofflicher-inhalt": {
+      "variants": [],
+      "sources": [
+        "Capital1"
+      ]
+    },
+    "term.marxism.subsumtion": {
+      "variants": [
+        "term.marxism.subsumtion.logic"
+      ],
+      "sources": [
+        "HegelGlossary",
+        "TermDecisions",
+        "Results"
+      ]
+    },
+    "term.marxism.surplusprofit": {
+      "variants": [],
+      "sources": [
+        "Capital3RentDifferential",
+        "MarxismGlossary"
+      ]
+    },
+    "term.marxism.tauschwert": {
+      "variants": [],
+      "sources": [
+        "Capital1",
+        "MarxismGlossary"
+      ]
+    },
+    "term.marxism.verdinglichung": {
+      "variants": [],
+      "sources": [
+        "Capital3Trinity",
+        "MarxismGlossary",
+        "HiromatsuSasaki"
+      ]
+    },
+    "term.marxism.vergegenstaendlichte-arbeit": {
+      "variants": [],
+      "sources": [
+        "GrundrisseCapital",
+        "EnglishGrundrisse"
+      ]
+    },
+    "term.marxism.vergegenstaendlichung": {
+      "variants": [],
+      "sources": [
+        "Marx1844Labour",
+        "MarxismGlossary",
+        "Siep"
+      ]
+    },
+    "term.marxism.verkehr": {
+      "variants": [
+        "term.marxism.verkehr.commerce"
+      ],
+      "sources": [
+        "GermanIdeology",
+        "MarxismGlossary"
+      ]
+    },
+    "term.marxism.verkehrsform": {
+      "variants": [],
+      "sources": [
+        "GermanIdeology",
+        "MarxismGlossary"
+      ]
+    },
+    "term.marxism.versachlichung": {
+      "variants": [],
+      "sources": [
+        "Capital3Trinity",
+        "HiromatsuSasaki"
+      ]
+    },
+    "term.marxism.verselbstaendigung": {
+      "variants": [],
+      "sources": [
+        "GrundrisseCapital",
+        "Capital3Trinity"
+      ]
+    },
+    "term.marxism.verwertung": {
+      "variants": [],
+      "sources": [
+        "Capital5",
+        "EnglishCapital",
+        "MarxismGlossary"
+      ]
+    },
+    "term.marxism.voraussetzung": {
+      "variants": [],
+      "sources": [
+        "HegelGlossary",
+        "HegelLogic",
+        "GrundrisseCapital"
+      ]
+    },
+    "term.marxism.wertform": {
+      "variants": [],
+      "sources": [
+        "Capital1",
+        "Backhaus",
+        "MarxismGlossary"
+      ]
+    },
+    "term.marxism.wertgegenstaendlichkeit": {
+      "variants": [],
+      "sources": [
+        "Capital1",
+        "MarxismGlossary"
+      ]
+    },
+    "term.marxism.widerspruch": {
+      "variants": [],
+      "sources": [
+        "HegelGlossary",
+        "HegelLogic",
+        "Capital3",
+        "MarxismGlossary"
+      ]
+    }
+  },
+  "contexts": {
+    "term.marxism.absolute-grundrente": "在资本主义土地所有阻碍资本自由进入农业的条件下，即使调节生产价格的土地没有级差收益，也可能支付绝对地租。马克思第45章的主要分析以农产品价值高于生产价格为条件。两者的差额构成上限，实际地租未必等于全部差额。",
+    "term.marxism.abstrakt-menschliche-arbeit": "《资本论》第一卷第1章。各种具体劳动作为同质的人类劳动彼此相等。与 konkrete nützliche Arbeit 对举。",
+    "term.marxism.abstrakte-arbeit": "德文使用简式时沿用此译。原文写全称 abstrakt menschliche Arbeit 时保留「人类」。",
+    "term.marxism.allgemeine-profitrate": "《资本论》第三卷第9章。不同部门的利润率经过竞争趋于平均，一般利润率用于确定各预付资本应得的平均利润。原文明写 Durchschnittsprofitrate 时译「平均利润率」。",
+    "term.marxism.aneignung": "指把对象或条件变成自己的过程。《大纲》用于对自然生产条件的领有，《资本论》也用于资本领有他人劳动成果。只有原文明示重新取得时才加「重新」。",
+    "term.marxism.anerkennung": "黑格尔与青年马克思的主体间关系用语。《穆勒评注》所说交换双方的相互承认可与争斗并存。",
+    "term.marxism.arbeit": "指实际进行的劳动。和 Arbeitskraft 或 Arbeitsvermögen 对举时，区分实际活动与从事活动的能力。",
+    "term.marxism.arbeiter": "泛指从事劳动的人，特别是青年马克思讨论超出雇佣关系的劳动时。",
+    "term.marxism.arbeiter.wage-worker": "与资本家、工厂或工资相对，明确指资本主义雇佣关系中的人。原文明写 Lohnarbeiter 时保留「雇佣」这一规定。",
+    "term.marxism.arbeitskraft": "《资本论》买卖劳动力一节中，指劳动者在生产使用价值时运用的身心能力的总和。与实际劳动区分。",
+    "term.marxism.arbeitsvermoegen": "《资本论》第一卷第4章与 Arbeitskraft 并列定义，可译「劳动力或劳动能力」。《大纲》强调尚待运用、与客观生产条件相对立的能力时，也用此译。",
+    "term.marxism.aufhebung": "需要保留原有规定在转化中既终止、又以改变了的方式存续的含义时使用。",
+    "term.marxism.aufhebung.abolition": "政治纲领或制度变革直接指向废除一种制度时使用。《共产党宣言》的 Aufhebung des Privateigentums 属于此例。",
+    "term.marxism.aufhebung.cancellation": "指取消一项限制、安排或个别规定，文义重心落在使其失效时使用。",
+    "term.marxism.besitz": "指对物或生产条件的实际掌握。黑格尔《法哲学原理》§45 与 Eigentum 对举，《大纲》中的私人占有也可与共同所有同时存在。",
+    "term.marxism.bestimmung": "逻辑或方法论语境指用来把握对象的规定。《大纲》导言以许多规定的综合说明具体。",
+    "term.marxism.bodenpreis": "地租收益资本化而形成的土地买卖价格。在马克思举出的简化例子里，由年地租和通行利率折算。与农产品的生产价格区分。",
+    "term.marxism.buergerliche-gesellschaft": "黑格尔《法哲学原理》及马克思直接承接其用语时使用。1859年《〈政治经济学批判〉序言》回顾黑格尔时也用此译。",
+    "term.marxism.buergerliche-gesellschaft.bourgeois-society": "文段重点在于以资产阶级占支配地位为特征的历史社会形态，且没有以黑格尔的家庭、市民社会、国家三区分为论证线索。",
+    "term.marxism.charaktermaske": "《资本论》第一卷第2章指商品所有者作为经济关系承担者所处的角色。",
+    "term.marxism.darstellung": "方法论语境强调如何组织和展开理论材料。",
+    "term.marxism.darstellung.presentation": "黑格尔式哲学语境着重事物、过程或关系本身怎样得到展现时，沿用项目黑格尔表。",
+    "term.marxism.darstellungsweise": "《资本论》第一卷第二版跋中与 Forschungsweise 对举，指理论著作怎样组织和展开已经研究过的材料。",
+    "term.marxism.differentialrente": "在统一的调节价格下，具有相对生产优势的土地或投资可以取得超额利润，其中归于土地所有者的部分表现为级差地租。",
+    "term.marxism.differentialrente-i": "第39章的基本比较是在不同地块等量投入资本，以辨析肥力、区位等差异如何形成级差收益。",
+    "term.marxism.differentialrente-ii": "第40章以同一地块上连续追加的资本为分析对象，比较各次投入的生产率及超额利润。新增超额利润何时转化为土地所有者取得的地租，还取决于租约等条件。",
+    "term.marxism.ding": "黑格尔与马克思的一般概念用语。依具体论证辨认它与 Sache 的关系。",
+    "term.marxism.durchschnittsprofit": "按一般利润率对预付总资本计算的利润。《资本论》第三卷第9章以此说明不同部门的生产价格。",
+    "term.marxism.eigentum": "关系义。《大纲》讨论个人或共同体如何把生产条件视为自身所属时使用。与 Besitz「占有」相区别。",
+    "term.marxism.eigentum.title": "法权论证专指对物的权利时使用。黑格尔《法哲学原理》抽象法下的章名 Das Eigentum 可作此译。",
+    "term.marxism.eigentum.assets": "用来指称可持有或移转的具体资产时使用。",
+    "term.marxism.entaeusserung": "黑格尔与青年马克思讨论主体的能力、活动或生命取得外在形态时使用。《巴黎手稿》与 Entfremdung 同段出现时保持译名区别。",
+    "term.marxism.entaeusserung.transfer": "《法哲学原理》或《穆勒评注》的财产处分语境，明确指把所有物转给他人时使用。",
+    "term.marxism.entaeusserung.relinquishment": "《法哲学原理》§65 所论抛弃所有物从而终止对它的所有，没有转给他人的情形。",
+    "term.marxism.entfremdung": "活动、产物或关系成为与其主体相疏离并可能支配主体的力量。英语 alienation 也可对应此词，应根据德文辨认。",
+    "term.marxism.entgegenstaendlichung": "限《巴黎手稿》评黑格尔的相关段落。保留它与「对象化」的词形及方向差异。「重新领有」可用于解释具体论证。",
+    "term.marxism.erscheinen": "概念用法，与 Erscheinung「显象」、Erscheinungsform「显现形式」相衔接。在 als 结构中依句式写成「显现为」。",
+    "term.marxism.erscheinung": "黑格尔与马克思的概念用法。依项目约定与 Schein「映像」区别。",
+    "term.marxism.erscheinungsform": "《资本论》第一卷第1章在价值与交换价值的论述中并用 Ausdrucksweise 和 Erscheinungsform，可对应「表达方式」与「显现形式」。第17章的工资为劳动力价值的显现形式，亦可遮蔽其基础关系。",
+    "term.marxism.erwerbsarbeit": "限《穆勒评注》的概念用法，指生产者通过产品的交换来取得收入的劳动，重心在交换价值。杜特英译 labour to earn a living 保留了谋生一侧。",
+    "term.marxism.fetischcharakter": "《资本论》第一卷第1章第4节。指商品的社会性质显得仿佛是商品自身固有的性质。",
+    "term.marxism.fetischismus": "经济批判语境中，指社会关系以物自身的属性或物与物的关系呈现的现象。",
+    "term.marxism.formbestimmung": "指对象在一定社会关系中取得的形式规定，例如劳动产品在商品生产中的商品形式。",
+    "term.marxism.formelle-subsumtion": "《直接生产过程的结果》。资本把既有的劳动过程纳入自己的支配，原有劳动方式可以保持。全称 formelle Subsumtion der Arbeit unter das Kapital 译「劳动对资本的形式隶属」。",
+    "term.marxism.forschungsweise": "《资本论》第一卷第二版跋中与 Darstellungsweise「阐述方法」对举。",
+    "term.marxism.gattungswesen": "《巴黎手稿》称人为 ein Gattungswesen，因为人能把自己和其他事物的类作为对象，并把自己理解为普遍的存在者。",
+    "term.marxism.gattungswesen.essence": "上下文明指人作为一个类所具有的共同本质规定时使用。",
+    "term.marxism.gegensatz": "用于两个相对规定或两极之间的关系。横跨黑格尔与马克思时，与 Widerspruch「矛盾」分别处理。",
+    "term.marxism.gemeinde": "《大纲》讨论具体的地方组织、土地关系及其成员时使用。与较宽的 Gemeinwesen 相区别。",
+    "term.marxism.gemeinde.village": "原文明指村落组织，例如土地分配以村落为单位的情形。",
+    "term.marxism.gemeinschaft": "指共享生活、活动或历史联系的群体。若同段与 Gemeinwesen 并用，分别确认它们是否是群体义和共同存在义。",
+    "term.marxism.gemeinwesen": "《大纲》讨论个人作为成员借以同生产条件发生关系的整体时使用。",
+    "term.marxism.gemeinwesen.common-being": "《穆勒评注》把人的本质同真实的 Gemeinwesen 联系起来，强调人在共同活动中实现的存在方式。",
+    "term.marxism.gemeinwesen.polity": "politisches Gemeinwesen 等明确指人的政治组织及其共同生活时使用。",
+    "term.marxism.gesellschaftlich-notwendige-arbeitszeit": "在现有社会正常的生产条件、社会平均的熟练程度和劳动强度下，生产某种使用价值所需的时间。",
+    "term.marxism.gesellschaftliche-form": "《资本论》第一卷第1章与 stofflicher Inhalt「物质内容」对举，指财富或产品所取得的社会形式。",
+    "term.marxism.grundeigentum": "《大纲》讨论共同体与个人如何所有土地时使用。",
+    "term.marxism.grundeigentum.title": "文段明确分析土地权利的归属、转让或排他行使时使用。",
+    "term.marxism.grundrente": "马克思的理论用语，指凭土地所有而取得、对应于土地本身使用的收入。土地租约中的实付租金还可能包含地上设施或土地改良资本的利息。",
+    "term.marxism.haben": "《巴黎手稿》与 Besitz、Aneignung 一同出现时保留译名差异。Sinn des Habens 可译「拥有感」，指以是否拥有某物为重的感受方式。",
+    "term.marxism.konkrete-nuetzliche-arbeit": "《资本论》第一卷第1章所论生产特定使用价值的劳动，与 abstrakt menschliche Arbeit 对举。",
+    "term.marxism.kostpreis": "《资本论》第三卷所论资本家为生产该商品所耗费的资本。生产价格是在成本价格上计入平均利润后的价格。",
+    "term.marxism.lebendige-arbeit": "《大纲》中指作为现实活动发生的劳动，与已取得对象形态的劳动相对。",
+    "term.marxism.mehrarbeit": "《资本论》工作日分析中指超出必要劳动的劳动。其时间量为剩余劳动时间。",
+    "term.marxism.mehrwert": "资本主义生产中由剩余劳动形成的价值增量。与剩余劳动的时间量以及第三卷讨论的利润形式区别。",
+    "term.marxism.monopolrente": "指特殊土地条件使某种产品能够按垄断价格出售，由此形成并归于土地所有者的地租。马克思以特定品质的葡萄园说明这类地租。",
+    "term.marxism.moralitaet": "作为黑格尔《法哲学原理》的专门范畴或篇名时，指以主体的意图、责任等为重的规定。与 Sittlichkeit「伦理生活」对举。",
+    "term.marxism.notwendige-arbeit": "《资本论》工作日分析中指再生产劳动力价值所需的劳动，与 Mehrarbeit 对举。",
+    "term.marxism.pachtgeld": "《资本论》第三卷第37章指承租人按租约实付的款项。它可以包含地租以及土地改良或附属设施的资本利息。",
+    "term.marxism.personifikation": "指经济关系通过其承担者取得人格的形式。《资本论》第一卷第2章用此词解释经济角色。",
+    "term.marxism.personifikation.bearer": "句中直接指资本家等具体角色，并且需要把句子的指称落实到人时使用。",
+    "term.marxism.privateigentum": "指生产条件或对象属于私人这一关系，尤其是在与共同所有对举时。",
+    "term.marxism.privateigentum.assets": "原文指可持有或交换的具体财物，例如《穆勒评注》中的 ein Privateigentum。",
+    "term.marxism.privateigentum.institution": "政治纲领或制度分析明确指整个制度时使用，例如《共产党宣言》的 Aufhebung des Privateigentums。",
+    "term.marxism.produktionspreis": "《资本论》第三卷第9章。商品成本价格加上按一般利润率分配的平均利润。平均利润以预付资本为基础，成本价格对应生产商品实际耗费的资本。",
+    "term.marxism.profit": "《资本论》第三卷所论剩余价值的转化形式，即剩余价值表现为全部预付资本带来的收益。",
+    "term.marxism.reale-widersprueche": "《资本论》第一卷第3章用椭圆运动作类比的段落。强调矛盾在现实运动中获得展开的形式。",
+    "term.marxism.reelle-subsumtion": "《直接生产过程的结果》。资本改造劳动过程本身，建立与自身要求相适应的生产方式。全称 reelle Subsumtion der Arbeit unter das Kapital 译「劳动对资本的实际隶属」。",
+    "term.marxism.sache": "黑格尔抽象法中指意志所涉及的对象。在马克思的一般经济语境中也可直接指物。",
+    "term.marxism.sache.matter": "论及所讨论的事项或题旨时使用。",
+    "term.marxism.sache.object-form": "《资本论》中与人格对举、明确分析社会关系借商品或货币取得物的形式时使用。",
+    "term.marxism.sache-selbst": "黑格尔《精神现象学》§§409–418及布布纳相关研究中的术语，沿用项目黑格尔表。德文常带定冠词 die。",
+    "term.marxism.sachliche-abhaengigkeit": "《大纲》货币章与人身依赖对举。指个人通过货币、交换等关系形成的依赖。英译沿用尼古劳斯的对应词。",
+    "term.marxism.schein": "按项目本次约定使用「映像」。黑格尔《本质论》指本质自身的反思环节。在马克思处若原文另有 täuschend 等限定，应在句中译出欺骗性。",
+    "term.marxism.setzung": "逻辑语境的首选。马克思论资本在自身运动中实际确立其存续条件时，动词 setzen 可按句式译「使……成为前提」。",
+    "term.marxism.sittlichkeit": "可同时涵盖习惯、共同生活与制度，与 Moralität「道德」对举。",
+    "term.marxism.sittlichkeit.title": "既有项目标题或书名使用此译时保留，例如 System der Sittlichkeit《伦理体系》。",
+    "term.marxism.stofflicher-inhalt": "《资本论》第一卷第1章指财富由使用价值构成的物质内容，与财富所取得的社会形式对举。",
+    "term.marxism.subsumtion": "马克思政治经济学中指资本把劳动过程纳入其支配。形式隶属与实际隶属分别参见 formelle Subsumtion 和 reelle Subsumtion。",
+    "term.marxism.subsumtion.logic": "黑格尔逻辑语境使用此译。比代《探究〈资本论〉》选译沿用该篇已确认的「归摄」。",
+    "term.marxism.surplusprofit": "超出平均利润的利润。第38章用它分析有生产优势的资本怎样在调节性生产价格下取得超额利润，以及超额利润怎样转化为级差地租。",
+    "term.marxism.tauschwert": "《资本论》第一卷第1章所论价值的显现形式。德文同时出现 Wert 时，保留「价值」与「交换价值」的区别。",
+    "term.marxism.verdinglichung": "《资本论》第三卷第48章用于社会关系。与同章的 Versachlichung「物象化」分别对应。",
+    "term.marxism.vergegenstaendlichte-arbeit": "已取得对象形态的劳动。原文另外使用 tote Arbeit 时仍译「死劳动」。",
+    "term.marxism.vergegenstaendlichung": "劳动或人的活动取得对象性形态。《巴黎手稿》还讨论这一过程在特定社会关系中如何表现为对象的丧失。",
+    "term.marxism.verkehr": "《德意志意识形态》中涵盖生产、交换和其他社会联系。",
+    "term.marxism.verkehr.commerce": "上下文明指商业贸易、买卖或货物流通时使用。",
+    "term.marxism.verkehrsform": "《德意志意识形态》中指与生产力的一定发展水平相联系的交往组织形式。",
+    "term.marxism.versachlichung": "《资本论》第三卷第48章所论生产关系取得独立的物的形式。译名吸收广松涉等人的解释，并保留同章与 Verdinglichung 的用词差别。",
+    "term.marxism.verselbstaendigung": "强调某一关系、形式或条件取得独立性，并作为独立的力量与其形成者相对。",
+    "term.marxism.verwertung": "资本主义生产中预付价值得到增大的过程。Realisierung des Werts 指价值实现，有不同的对应译名。",
+    "term.marxism.voraussetzung": "《大纲》区分资本形成的历史前提和资本形成后由自身再生产的前提。动词 voraussetzen 强调把某物当作前提时，可以译作「预设」。",
+    "term.marxism.wertform": "价值借以表现的特定形式。与 Wertgegenständlichkeit「价值对象性」区别。",
+    "term.marxism.wertgegenstaendlichkeit": "《资本论》第一卷第1章指商品作为价值的对象性。该对象性由商品的社会关系而来。",
+    "term.marxism.widerspruch": "沿用项目黑格尔表和马克思主义表。用「内在矛盾」或「现实矛盾」时，应有原文限定或明确的上下文依据。"
+  },
+  "sources": {
+    "HegelGlossary": {
+      "reference": "项目黑格尔术语表",
+      "availability": "历史项目资料，未随附。"
+    },
+    "MarxismGlossary": {
+      "reference": "项目马克思主义术语表",
+      "availability": "历史项目资料，未随附。"
+    },
+    "TermDecisions": {
+      "reference": "项目已确认的分文本术语决定",
+      "availability": "历史项目资料，未随附。"
+    },
+    "HegelLogic": {
+      "reference": "黑格尔《逻辑学》本质论，「映像」「反思」与「矛盾」",
+      "url": "https://hegel-system.de/de/logik6.htm"
+    },
+    "HegelRight": {
+      "reference": "黑格尔《法哲学原理》§§41–45、53、65、105–157、182–188",
+      "url": "https://hegel-system.de/de/werke/07/07-01.htm"
+    },
+    "HegelPhenomenology": {
+      "reference": "黑格尔《精神现象学》§§409–418，事情本身",
+      "url": "https://en.mouseia.org/texts/hegel-phenomenology/chapter-7"
+    },
+    "Marx1844Labour": {
+      "reference": "马克思《1844年经济学哲学手稿》第一手稿「异化劳动」，MEW 40，第510–522页",
+      "url": "https://www.marxists.org/deutsch/archiv/marx-engels/1844/oek-phil/1-4_frem.htm"
+    },
+    "Marx1844Communism": {
+      "reference": "马克思《1844年经济学哲学手稿》第三手稿「私人所有与共产主义」，MEW 40，第533–546页",
+      "url": "https://www.marxists.org/deutsch/archiv/marx-engels/1844/oek-phil/3-2_prkm.htm"
+    },
+    "Marx1844Hegel": {
+      "reference": "马克思《1844年经济学哲学手稿》第三手稿「对黑格尔辩证法和整个哲学的批判」，MEW 40，第568–588页"
+    },
+    "MarxMill": {
+      "reference": "马克思《穆勒评注》，MEW 40，第445–463页",
+      "url": "https://marxismo.school/archivo/marx-engels/originales/1844%20Ausz%C3%BCge%20aus%20James%20Mills%20Buch%20%C3%89l%C3%A9ments%20d%27%C3%A9conomie%20politique"
+    },
+    "DuttMill": {
+      "reference": "克莱门斯·杜特英译《穆勒评注》，MECW 3",
+      "url": "https://openstax.marxists.info/archive/marx/works/1844/james-mill/index.htm"
+    },
+    "GermanIdeology": {
+      "reference": "马克思、恩格斯《德意志意识形态》「费尔巴哈」相关手稿，MEW 3",
+      "url": "https://marx.works/me03/me03_017.htm"
+    },
+    "Manifesto": {
+      "reference": "马克思、恩格斯《共产党宣言》第二节「无产者和共产党人」，MEW 4"
+    },
+    "GrundrisseIntro": {
+      "reference": "马克思《大纲》1857年导言「政治经济学的方法」，MEW 42"
+    },
+    "GrundrisseMoney": {
+      "reference": "马克思《大纲》「货币章」，MEW 42，第91页附近"
+    },
+    "GrundrisseForms": {
+      "reference": "马克思《大纲》「资本主义生产以前的各种形式」，MEW 42，第383页起",
+      "url": "https://marx-ebooks.github.io/MEW/42/ME42-383.html"
+    },
+    "GrundrisseCapital": {
+      "reference": "马克思《大纲》「资本的原始积累」，关于资本再生产自身前提及活劳动的段落",
+      "url": "https://www.sozialistischeklassiker2punkt0.de/sites.google.com/site/sozialistischeklassiker2punkt0/karl-marx/1857/karl-marx-grundrisse-der-kritik-der-politischen-oekonomie/urspruengliche-akkumulation-des-kapitals.html"
+    },
+    "Marx1859": {
+      "reference": "马克思《〈政治经济学批判〉序言》，MEW 13，第7–11页",
+      "url": "https://lueersen.homedns.org/%21gutenb/marx/politoek/me13_007.htm"
+    },
+    "Results": {
+      "reference": "马克思《直接生产过程的结果》「劳动对资本的形式隶属」「劳动对资本的实际隶属」"
+    },
+    "CapitalAfterword": {
+      "reference": "马克思《资本论》第一卷第二版跋，MEW 23，第18–28页",
+      "url": "https://marx-ebooks.github.io/docs/MEW-ZENO/23/ME23-018.html"
+    },
+    "Capital1": {
+      "reference": "马克思《资本论》第一卷第1章「商品」，MEW 23，第49–98页",
+      "url": "https://marx-ebooks.github.io/MEW/23/ME23-049.html"
+    },
+    "Capital2": {
+      "reference": "马克思《资本论》第一卷第2章「交换过程」，MEW 23，第99–108页",
+      "url": "https://marx-ebooks.github.io/docs/MEW-ZENO/23/ME23-099.html"
+    },
+    "Capital3": {
+      "reference": "马克思《资本论》第一卷第3章第2节「流通手段」，MEW 23，第118页附近",
+      "url": "https://marxismo.school/archivo/marx-engels/originales/1867%20Das%20Kapital.%20Erster%20Band.%20I.%20Ware%20und%20Geld"
+    },
+    "Capital4": {
+      "reference": "马克思《资本论》第一卷第4章第3节「劳动力的买卖」，MEW 23，第181页起",
+      "url": "https://marx-ebooks.github.io/MEW/23/ME23-161.html"
+    },
+    "Capital5": {
+      "reference": "马克思《资本论》第一卷第5章第2节「价值增殖过程」，MEW 23"
+    },
+    "Capital7": {
+      "reference": "马克思《资本论》第一卷第7章「剩余价值率」，MEW 23，第226页起",
+      "url": "https://marx-ebooks.github.io/docs/MEW-ZENO/23/ME23-226.html"
+    },
+    "Capital17": {
+      "reference": "马克思《资本论》第一卷第17章「劳动力的价值或价格转化为工资」，MEW 23，第557页起",
+      "url": "https://marx-ebooks.github.io/docs/MEW-ZENO/23/ME23-557.html"
+    },
+    "Capital22": {
+      "reference": "马克思《资本论》第一卷第22章第1节，MEW 23，第605页起"
+    },
+    "Capital3Profit": {
+      "reference": "马克思《资本论》第三卷第1至3章，剩余价值转化为利润、剩余价值率转化为利润率，MEW 25",
+      "url": "https://marx-ebooks.github.io/MEW/25/ME25-033.html"
+    },
+    "Capital3Trinity": {
+      "reference": "马克思《资本论》第三卷第48章「三位一体公式」，MEW 25，第822页起"
+    },
+    "EnglishGrundrisse": {
+      "reference": "马丁·尼古劳斯英译 Grundrisse",
+      "url": "https://www.marxists.org/archive/marx/works/1857/grundrisse/"
+    },
+    "EnglishCapital": {
+      "reference": "Paul Reitter 英译 Capital, Volume One，普林斯顿大学出版社，2024"
+    },
+    "Bubner": {
+      "reference": "吕迪格尔·布布纳〈黑格尔体系中的“事情本身”〉，收入 Zur Sache der Dialektik，另见项目同名章节终稿"
+    },
+    "Siep": {
+      "reference": "路德维希·西普 Der Weg der Phänomenologie des Geistes，Suhrkamp，2000，另见项目终稿「理性」「绝对知识」相关部分"
+    },
+    "Riedel": {
+      "reference": "曼弗雷德·里德尔 Bürgerliche Gesellschaft und Staat，Luchterhand，1970"
+    },
+    "Quante": {
+      "reference": "米夏埃尔·宽特注释版 Ökonomisch-philosophische Manuskripte，Suhrkamp，2009"
+    },
+    "Fulda": {
+      "reference": "汉斯·弗里德里希·富尔达〈These zur Dialektik als Darstellungsmethode (im „Kapital“ von Marx)〉，1975",
+      "url": "https://archiv.ub.uni-heidelberg.de/volltextserver/16333/1/Fulda_These_zur_Dialektik_1975.pdf"
+    },
+    "Theunissen": {
+      "reference": "米夏埃尔·图尼森 Sein und Schein. Die kritische Funktion der Hegelschen Logik，Suhrkamp，1978",
+      "url": "https://www.suhrkamp.de/buch/michael-theunissen-sein-und-schein-t-9783518279144"
+    },
+    "Arndt": {
+      "reference": "安德烈亚斯·阿恩特〈Hegels Begriff des Begriffs und der Begriff des Wertes in Marx’ Kapital〉，2017",
+      "url": "https://doi.org/10.1515/zksp-2017-0002"
+    },
+    "Backhaus": {
+      "reference": "汉斯-格奥尔格·巴克豪斯 Dialektik der Wertform，ça ira",
+      "url": "https://www.ca-ira.net/verlag/buecher/backhaus-dialektik-wertform/"
+    },
+    "HanMochizuki": {
+      "reference": "望月清司《马克思历史理论的研究》及韩立新的中译译后记"
+    },
+    "Han1844": {
+      "reference": "韩立新《〈巴黎手稿〉研究——马克思思想的转折点》，北京师范大学出版社，2014"
+    },
+    "HiromatsuSasaki": {
+      "reference": "广松涉《物象化论的构图》及佐佐木隆治《马克思的物象化论》关于物象、所有与人格化的研究"
+    },
+    "HegelBeing": {
+      "reference": "黑格尔《逻辑学》存在论，「扬弃」",
+      "url": "https://www.marxists.org/reference/archive/hegel/works/hl/hlbeing.htm"
+    },
+    "Capital3Prices": {
+      "reference": "马克思《资本论》第三卷第9章，平均利润率与生产价格，MEW 25",
+      "url": "https://marx.works/me25/me25_151.htm"
+    },
+    "Capital3RentIntro": {
+      "reference": "马克思《资本论》第三卷第37章，关于地租、契约租金和土地价格的导论，MEW 25，第627页起",
+      "url": "https://marx-ebooks.github.io/MEW/25/ME25-627.html"
+    },
+    "Capital3RentDifferential": {
+      "reference": "马克思《资本论》第三卷第38章，级差地租总论，MEW 25，第653页起",
+      "url": "https://marx-ebooks.github.io/MEW/25/ME25-653.html"
+    },
+    "Capital3RentI": {
+      "reference": "马克思《资本论》第三卷第39章，级差地租 I，MEW 25，第662页起",
+      "url": "https://marx-ebooks.github.io/MEW/25/ME25-662.html"
+    },
+    "Capital3RentII": {
+      "reference": "马克思《资本论》第三卷第40章，级差地租 II，MEW 25，第686页起；第41至44章继续讨论各情形",
+      "url": "https://marx-ebooks.github.io/MEW/25/ME25-686.html"
+    },
+    "Capital3RentAbsolute": {
+      "reference": "马克思《资本论》第三卷第45章，绝对地租，MEW 25，第756页起",
+      "url": "https://marx-ebooks.github.io/MEW/25/ME25-756.html"
+    },
+    "Capital3RentMonopoly": {
+      "reference": "马克思《资本论》第三卷第46章，建筑地段地租、矿山地租、土地价格",
+      "url": "https://www.marxists.org/archive/marx/works/1894-c3/ch46.htm"
+    },
+    "MarxLetter1862": {
+      "reference": "马克思致恩格斯，1862年8月2日，MEW 30，第263页起",
+      "url": "https://marx-ebooks.github.io/MEW/30/ME30-263.html"
+    },
+    "Fine1979": {
+      "reference": "Ben Fine, “On Marx’s Theory of Agricultural Rent,” Economy and Society 8(3), 1979, pp. 241–278",
+      "url": "https://doi.org/10.1080/03085147900000009"
+    },
+    "Ramirez2009": {
+      "reference": "Miguel D. Ramírez, “Marx’s Theory of Ground Rent: A Critical Assessment,” Contributions to Political Economy 28(1), 2009, pp. 71–91",
+      "url": "https://doi.org/10.1093/cpe/bzp001"
+    },
+    "Fratini2018": {
+      "reference": "Saverio M. Fratini, “Is Marx’s Absolute Rent Due to a Monopoly Price?” European Journal of the History of Economic Thought 25(5), 2018, pp. 961–985",
+      "url": "https://doi.org/10.1080/09672567.2018.1449879"
+    }
+  }
+}

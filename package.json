@@ -1,0 +1,54 @@
+{
+  "name": "dsh-translation-workbench-dev",
+  "version": "0.2.0-dev.1",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "repository": "https://github.com/YanagionSabigi/DSH-translation-workbench",
+  "engines": {
+    "node": ">=24.12.0"
+  },
+  "packageManager": "npm@11.6.2",
+  "scripts": {
+    "test": "node packages/contracts/schemas.ts --check && node --test \"packages/contracts/*.test.ts\" \"tests/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit",
+    "build": "node tools/dev-host/build.mjs",
+    "pack:plugin": "node tools/pack-plugin.mjs",
+    "dev:host": "node tools/dev-host/start.mjs",
+    "dev:live": "node tools/dev-host/start.mjs --live",
+    "test:host": "node tests/e2e/host/sidebar.mjs",
+    "ui:preview": "node tools/ui-preview/render.mjs",
+    "test:interactions": "node --test tests/ui/interactions.mjs",
+    "test:ui": "node tests/ui/browser.mjs && node tests/ui/recovery.mjs && node tests/ui/publication.mjs && node tests/ui/studio.mjs && node tests/ui/flow.mjs && node tests/ui/quick.mjs && node --test tests/ui/interactions.mjs && npm run test:ui:workflow",
+    "test:ui:workflow": "node --test --test-concurrency=1 tests/ui/guide-tools.mjs tests/ui/lexicon.mjs tests/ui/visual-review.mjs tests/ui/reader-files.mjs tests/ui/reading-sources.mjs",
+    "test:e2e": "node tests/e2e/faults.mjs && node tests/e2e/gate.mjs",
+    "test:pdf": "python -E -P -B -X utf8 -m unittest discover -s tests/export -p test_*.py -v && node tests/export/package.mjs",
+    "test:epub": "node tests/e2e/publication.mjs",
+    "test:agents": "node tests/ui/agents.mjs && node tests/prompts/offline.mjs && node tests/e2e/agents.mjs",
+    "test:studio": "node tests/e2e/studio.mjs",
+    "test:templates": "npm run build && python -E -P -B -X utf8 tests/export/prompt_templates.py --tex",
+    "test:drafts": "node tests/e2e/drafts.mjs",
+    "test:materials": "node tests/e2e/materials.mjs",
+    "test:flow": "node tests/e2e/flow.mjs",
+    "test:volume": "node tests/e2e/volume.mjs",
+    "test:engine": "node tests/e2e/engine.mjs",
+    "test:proof": "npm run build && node tests/export/proof-sample.mjs",
+    "test:live": "node tests/e2e/gate.mjs --live"
+  },
+  "dependencies": {
+    "@noble/hashes": "2.0.1",
+    "@xmldom/xmldom": "0.9.12",
+    "mathjax-full": "3.2.2",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "zod": "4.6.6"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "@types/react": "18.3.27",
+    "@types/react-dom": "18.3.7",
+    "esbuild": "0.27.3",
+    "playwright": "1.58.2",
+    "typescript": "5.9.3"
+  }
+}

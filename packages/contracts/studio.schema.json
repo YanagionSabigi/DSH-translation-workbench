@@ -1,0 +1,767 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "command": {
+          "type": "string",
+          "const": "list"
+        }
+      },
+      "required": [
+        "type",
+        "command"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "command": {
+          "type": "string",
+          "const": "save"
+        },
+        "id": {
+          "$ref": "#/$defs/__schema1"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^[^\\u0000-\\u001f]*$"
+        },
+        "settings": {
+          "$ref": "#/$defs/__schema2"
+        }
+      },
+      "required": [
+        "type",
+        "command",
+        "id",
+        "name",
+        "settings"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "command": {
+          "type": "string",
+          "const": "peek"
+        },
+        "id": {
+          "$ref": "#/$defs/__schema1"
+        }
+      },
+      "required": [
+        "type",
+        "command",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "command": {
+          "type": "string",
+          "const": "image"
+        },
+        "id": {
+          "$ref": "#/$defs/__schema1"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 16777216
+        },
+        "sha256": {
+          "$ref": "#/$defs/__schema11"
+        }
+      },
+      "required": [
+        "type",
+        "command",
+        "id",
+        "size",
+        "sha256"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "command": {
+          "type": "string",
+          "const": "upload"
+        },
+        "id": {
+          "$ref": "#/$defs/__schema1"
+        },
+        "offset": {
+          "$ref": "#/$defs/__schema12"
+        },
+        "data": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 196608,
+          "pattern": "^[a-zA-Z0-9+/]+={0,2}$"
+        }
+      },
+      "required": [
+        "type",
+        "command",
+        "id",
+        "offset",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "command": {
+          "type": "string",
+          "const": "original"
+        },
+        "id": {
+          "$ref": "#/$defs/__schema1"
+        },
+        "offset": {
+          "$ref": "#/$defs/__schema12"
+        }
+      },
+      "required": [
+        "type",
+        "command",
+        "id",
+        "offset"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "command": {
+          "type": "string",
+          "const": "start"
+        },
+        "id": {
+          "$ref": "#/$defs/__schema1"
+        },
+        "input": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "$ref": "#/$defs/__schema13"
+            },
+            "author": {
+              "$ref": "#/$defs/__schema14"
+            },
+            "subtitle": {
+              "$ref": "#/$defs/__schema15"
+            },
+            "series": {
+              "$ref": "#/$defs/__schema16"
+            },
+            "keepPageNumbers": {
+              "$ref": "#/$defs/__schema17"
+            },
+            "settings": {
+              "$ref": "#/$defs/__schema2"
+            },
+            "cover": {
+              "$ref": "#/$defs/__schema18"
+            },
+            "format": {
+              "$ref": "#/$defs/__schema19"
+            },
+            "source": {
+              "$ref": "#/$defs/__schema20"
+            }
+          },
+          "required": [
+            "title",
+            "author",
+            "subtitle",
+            "series",
+            "settings",
+            "format",
+            "source"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "type",
+        "command",
+        "id",
+        "input"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "command": {
+          "type": "string",
+          "const": "get"
+        },
+        "id": {
+          "$ref": "#/$defs/__schema1"
+        }
+      },
+      "required": [
+        "type",
+        "command",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "command": {
+          "type": "string",
+          "const": "cancel"
+        },
+        "id": {
+          "$ref": "#/$defs/__schema1"
+        }
+      },
+      "required": [
+        "type",
+        "command",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "command": {
+          "type": "string",
+          "const": "download"
+        },
+        "id": {
+          "$ref": "#/$defs/__schema1"
+        },
+        "file": {
+          "type": "string",
+          "enum": [
+            "epub",
+            "pdf",
+            "tex",
+            "report",
+            "cover",
+            "reader",
+            "preview1",
+            "preview2",
+            "preview3",
+            "preview4",
+            "preview5",
+            "preview6"
+          ]
+        },
+        "offset": {
+          "$ref": "#/$defs/__schema12"
+        }
+      },
+      "required": [
+        "type",
+        "command",
+        "id",
+        "file",
+        "offset"
+      ],
+      "additionalProperties": false
+    }
+  ],
+  "$defs": {
+    "__schema0": {
+      "type": "string",
+      "const": "studio.v1"
+    },
+    "__schema1": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "__schema2": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "number",
+          "const": 1
+        },
+        "rules": {
+          "type": "object",
+          "properties": {
+            "punctuation": {
+              "$ref": "#/$defs/__schema3"
+            },
+            "quotes": {
+              "$ref": "#/$defs/__schema4"
+            },
+            "spacing": {
+              "$ref": "#/$defs/__schema5"
+            },
+            "mode": {
+              "$ref": "#/$defs/__schema6"
+            },
+            "people": {
+              "$ref": "#/$defs/__schema7"
+            },
+            "extra": {
+              "$ref": "#/$defs/__schema10"
+            }
+          },
+          "required": [
+            "punctuation",
+            "quotes",
+            "spacing",
+            "mode",
+            "people",
+            "extra"
+          ],
+          "additionalProperties": false
+        },
+        "layout": {
+          "type": "object",
+          "properties": {
+            "paper": {
+              "type": "string",
+              "enum": [
+                "a5",
+                "b5",
+                "a4",
+                "pocket",
+                "reader"
+              ]
+            },
+            "font": {
+              "type": "string",
+              "enum": [
+                "song",
+                "hei",
+                "kai",
+                "fang"
+              ]
+            },
+            "size": {
+              "type": "number",
+              "minimum": 9,
+              "maximum": 18,
+              "multipleOf": 0.5
+            },
+            "leading": {
+              "type": "number",
+              "minimum": 1.25,
+              "maximum": 2.2,
+              "multipleOf": 0.05
+            },
+            "indent": {
+              "type": "boolean"
+            },
+            "embed": {
+              "type": "boolean"
+            },
+            "palette": {
+              "type": "string",
+              "enum": [
+                "lake",
+                "earth",
+                "ocean"
+              ]
+            },
+            "cover": {
+              "type": "string",
+              "enum": [
+                "folio",
+                "seal",
+                "orbit",
+                "photo",
+                "none"
+              ]
+            },
+            "coverOutput": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "print"
+                },
+                {
+                  "type": "integer",
+                  "minimum": 640,
+                  "maximum": 4800
+                }
+              ]
+            },
+            "header": {
+              "type": "string",
+              "enum": [
+                "pair",
+                "title",
+                "chapter",
+                "custom",
+                "none"
+              ]
+            },
+            "customHeader": {
+              "type": "string",
+              "maxLength": 50,
+              "pattern": "^[^\\u0000-\\u001f]*$"
+            },
+            "rule": {
+              "type": "boolean"
+            },
+            "folio": {
+              "type": "string",
+              "enum": [
+                "center",
+                "outer",
+                "top",
+                "none"
+              ]
+            },
+            "number": {
+              "type": "string",
+              "enum": [
+                "arabic",
+                "dash",
+                "total"
+              ]
+            },
+            "start": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9999
+            },
+            "quote": {
+              "type": "string",
+              "enum": [
+                "rule",
+                "tint",
+                "frame",
+                "plain"
+              ]
+            }
+          },
+          "required": [
+            "paper",
+            "font",
+            "size",
+            "leading",
+            "indent",
+            "embed",
+            "palette",
+            "cover",
+            "header",
+            "customHeader",
+            "rule",
+            "folio",
+            "number",
+            "start",
+            "quote"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "version",
+        "rules",
+        "layout"
+      ],
+      "additionalProperties": false
+    },
+    "__schema3": {
+      "type": "string",
+      "enum": [
+        "source",
+        "full",
+        "half"
+      ]
+    },
+    "__schema4": {
+      "type": "string",
+      "enum": [
+        "follow",
+        "corner",
+        "preserve"
+      ]
+    },
+    "__schema5": {
+      "type": "boolean"
+    },
+    "__schema6": {
+      "type": "string",
+      "enum": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ]
+    },
+    "__schema7": {
+      "maxItems": 80,
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/__schema8"
+      }
+    },
+    "__schema8": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/__schema9"
+        },
+        "chinese": {
+          "$ref": "#/$defs/__schema9"
+        },
+        "latin": {
+          "$ref": "#/$defs/__schema9"
+        },
+        "system": {
+          "type": "string",
+          "enum": [
+            "han",
+            "latin",
+            "other",
+            "unknown"
+          ]
+        }
+      },
+      "required": [
+        "source",
+        "chinese",
+        "latin",
+        "system"
+      ],
+      "additionalProperties": false
+    },
+    "__schema9": {
+      "type": "string",
+      "maxLength": 96,
+      "pattern": "^[^\\u0000-\\u001f<>⟦⟧]*$"
+    },
+    "__schema10": {
+      "type": "string",
+      "maxLength": 1200,
+      "pattern": "^[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f]*$"
+    },
+    "__schema11": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "__schema12": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "__schema13": {
+      "type": "string",
+      "maxLength": 160,
+      "pattern": "^[^\\u0000-\\u001f]*$"
+    },
+    "__schema14": {
+      "type": "string",
+      "maxLength": 160,
+      "pattern": "^[^\\u0000-\\u001f]*$"
+    },
+    "__schema15": {
+      "type": "string",
+      "maxLength": 160,
+      "pattern": "^[^\\u0000-\\u001f]*$"
+    },
+    "__schema16": {
+      "type": "string",
+      "maxLength": 50,
+      "pattern": "^[^\\u0000-\\u001f]*$"
+    },
+    "__schema17": {
+      "type": "boolean"
+    },
+    "__schema18": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/__schema1"
+        },
+        "sha256": {
+          "$ref": "#/$defs/__schema11"
+        },
+        "crop": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "y": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "zoom": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 4
+            },
+            "rotation": {
+              "type": "string",
+              "enum": [
+                "0",
+                "90",
+                "180",
+                "270"
+              ]
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "zoom",
+            "rotation"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "sha256",
+        "crop"
+      ],
+      "additionalProperties": false
+    },
+    "__schema19": {
+      "type": "string",
+      "enum": [
+        "epub",
+        "pdf",
+        "all",
+        "tex"
+      ]
+    },
+    "__schema20": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "edition"
+            },
+            "id": {
+              "$ref": "#/$defs/__schema1"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "flow"
+            },
+            "id": {
+              "$ref": "#/$defs/__schema1"
+            },
+            "revision": {
+              "$ref": "#/$defs/__schema12"
+            },
+            "purpose": {
+              "type": "string",
+              "enum": [
+                "reading",
+                "final",
+                "sample",
+                "initial",
+                "direct",
+                "trial"
+              ]
+            },
+            "section": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 96
+            },
+            "stamp": {
+              "$ref": "#/$defs/__schema11"
+            },
+            "copy": {
+              "type": "string",
+              "enum": [
+                "source",
+                "initial",
+                "current"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "revision",
+            "purpose"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "text"
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 64000,
+              "pattern": "\\S"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

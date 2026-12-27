@@ -1,0 +1,122 @@
+\documentclass[11pt,twoside]{article}
+\usepackage{geometry}
+\geometry{paperwidth=148mm,paperheight=210mm,
+    inner=20.72mm,outer=17.76mm,
+    top=22.05mm,bottom=23.73mm,
+    headheight=16pt,headsep=7pt,footskip=28pt}
+\usepackage{fontspec,xeCJK,graphicx,xcolor,tikz,adjustbox}
+\usepackage{fancyhdr,lastpage,longtable,array,booktabs,ragged2e}
+\usepackage{tcolorbox}
+\tcbuselibrary{breakable,skins}
+\usepackage[unicode,hidelinks,hypertexnames=false]{hyperref}
+\setmainfont{LibertinusSerif-Regular.otf}[
+    BoldFont=LibertinusSerif-Bold.otf,
+    ItalicFont=LibertinusSerif-Italic.otf,
+    BoldItalicFont=LibertinusSerif-BoldItalic.otf]
+\setsansfont{LibertinusSans-Regular.otf}[BoldFont=LibertinusSans-Bold.otf]
+\setmonofont{lmmono10-regular.otf}
+\setCJKmainfont{FandolKai-Regular.otf}[BoldFont=FandolSong-Bold.otf,ItalicFont=FandolKai-Regular.otf]
+\setCJKsansfont{FandolHei-Regular.otf}[BoldFont=FandolHei-Bold.otf]
+\setCJKmonofont{FandolFang-Regular.otf}
+\definecolor{Ink}{HTML}{492E26}
+\definecolor{Spot}{HTML}{A43F2B}
+\definecolor{Wash}{HTML}{F7EDE2}
+\definecolor{Paper}{HTML}{FFFBF4}
+\setlength{\parskip}{.36em plus .1em minus .05em}
+\setlength{\emergencystretch}{3em}
+\setlength{\LTpre}{.55em}\setlength{\LTpost}{.55em}
+\renewcommand{\arraystretch}{1.25}
+\newcommand{\bodytype}{
+    \fontsize{12}{21.00}\selectfont\setlength{\parindent}{2em}}
+\newtcolorbox{quotationbox}{enhanced,breakable,sharp corners,
+    coltext=Ink,left=3.5mm,right=3mm,top=2mm,bottom=2mm,
+    before skip=1em,after skip=1em,
+    fontupper=\fontsize{11.16}{19.53}\selectfont,
+    colback=Wash,frame hidden,borderline west={1.5pt}{0pt}{Spot}}
+\raggedbottom
+\tracinglostchars=2
+\begin{document}
+\pagecolor{Paper}\color{Ink}
+\pagestyle{empty}
+\thispagestyle{empty}
+\begingroup
+\noindent\null
+\begin{tikzpicture}[remember picture,overlay]
+    \begin{scope}[shift={(current page.south west)},x=1.48mm,y=2.1mm]
+        \definecolor{Ground}{HTML}{FFF9EE}
+        \definecolor{Letter}{HTML}{442A20}
+        \definecolor{Foil}{HTML}{A43F2B}
+        \fill[Ground] (0,0) rectangle (100,100);
+        \fill[Foil] (7,4) rectangle (8.4,96);
+        \draw[Foil,line width=.35pt] (9.6,4) -- (9.6,96);
+        \draw[Foil,line width=.5pt] (18,76) -- (88,76);
+        \draw[Letter!28!Ground,line width=.3pt] (18,39) -- (88,39);
+        \node[draw=Foil,double=Ground,double distance=1pt,line width=.7pt,
+            text=Foil,inner sep=5pt,font=\Large\bfseries] at (53,28) {文};
+        \node[align=center,text width=.76\paperwidth,inner sep=0pt,
+            text=Foil,font={\fontsize{11.84}{15.63}\selectfont}]
+            at (53,83) {自然手记 · 第一辑};
+        \node[align=center,text width=.76\paperwidth,inner sep=0pt,
+            text=Letter,font={\bfseries\fontsize{32.56}{42.98}\selectfont}]
+            at (53,61) {潮汐与星图};
+        \node[align=center,text width=.76\paperwidth,inner sep=0pt,
+            text=Foil,font={\fontsize{13.76}{18.16}\selectfont}]
+            at (53,46) {沿着海岸寻找时间};
+        \node[align=center,text width=.76\paperwidth,inner sep=0pt,
+            text=Letter,font={\fontsize{13.76}{18.16}\selectfont}]
+            at (53,14) {林岚};
+    \end{scope}
+\end{tikzpicture}
+\par\endgroup
+\clearpage
+\setcounter{page}{1}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyhead[L]{\color{Spot}\small
+    \adjustbox{max width=.46\textwidth}{\strut 潮汐与星图}}
+\fancyhead[R]{\color{Spot}\small
+    \adjustbox{max width=.46\textwidth}{\strut \nouppercase{\rightmark}}}
+\fancyfoot[LE,RO]{\color{Spot}\small
+    \adjustbox{max width=.23\textwidth}{\strut \textendash\enspace\thepage\enspace\textendash}}
+\bodytype
+\markright{海潮之前}
+\pdfbookmark[0]{海潮之前}{chapter1}
+\noindent{\color{Spot}\sffamily\small 01\quad\rule[.3em]{2em}{.5pt}}\par\nobreak
+\noindent{\color{Ink}\bfseries\fontsize{22.799999999999997}{31.200000000000003}\selectfont 海潮之前\par}
+\nobreak\vspace{.6em}
+港口的钟刚敲过六下，Anna 便把一块白石放在水边。潮线没过石头的一角，又慢慢退开，留下一道清亮的水痕。\par
+
+船屋的桌子上摊着两本旧书，一本讲 Newton 和海潮，另一本是夏目漱石的随笔。有人在两页之间夹了一张船票，票角上用铅笔写着一句话：\par
+
+\begin{quotationbox}
+    「看海的时候，别只记下浪花升起的高度。也要记下两朵浪花之间，那片安静的水。」
+\end{quotationbox}
+
+\par\addvspace{1em}\noindent{\large\bfseries\color{Spot} 潮线的刻度\par}
+\nobreak\smallskip
+
+我们在纸上画了一条直线，每隔 30 分钟画一道短痕。第一笔落下时，气温是 18℃。平日里不易察觉的变化，到了纸上，渐渐有了形状。\par
+
+Anna 抬头问：「如果明天再来，这条线还会是今天的样子吗？」\par
+
+\clearpage
+\markright{夜航图}
+\pdfbookmark[0]{夜航图}{chapter2}
+\noindent{\color{Spot}\sffamily\small 02\quad\rule[.3em]{2em}{.5pt}}\par\nobreak
+\noindent{\color{Ink}\bfseries\fontsize{22.799999999999997}{31.200000000000003}\selectfont 夜航图\par}
+\nobreak\vspace{.6em}
+夜里，渔船在远处亮起灯火。船老大把一张折过许多次的海图贴在玻璃上，让灯光从背后透过来。细小的针孔连成了一串星星。\par
+
+\begin{quotationbox}
+    海图记下的是可以测量的深度。至于回家时要认哪一盏灯，每个人都有自己的记法。
+\end{quotationbox}
+
+\par\addvspace{1em}\noindent{\large\bfseries\color{Spot} 纸上的航道\par}
+\nobreak\smallskip
+
+安静下来以后，我把早晨的观测重新读了一遍。记录册第 3 页有个数字 3.14，旁边写着公式 \$f(x, y)\$ 和一行索引。铅笔字被海风吹得有些淡，却依然可以辨认。\par
+
+合上本子，窗外的海水已经漫过那块白石。\par
+
+\end{document}

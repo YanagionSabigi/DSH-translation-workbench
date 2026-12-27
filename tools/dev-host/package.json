@@ -1,0 +1,14 @@
+{
+  "name": "workbench-dev-dsh",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.12.0"
+  },
+  "dependencies": {
+    "@deepseek-ai/dsh": "0.2.2-rc.5",
+    "dsh-better-sidebar": "0.32.1",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  }
+}

@@ -1,0 +1,58 @@
+# Dependencies and generated builds
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+dist/
+coverage/
+playwright-report/
+test-results/
+
+# Local environment and runtime data
+.local/
+.runtime/
+.env
+.env.*
+!.env.example
+!*.env.example
+*.local.json
+*.local.yaml
+*.local.yml
+
+# Private material belongs beside the repository
+/projects/
+/reference/
+/runtime/
+/worktrees/
+/model-cache/
+
+# Editors / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Do not globally ignore JSON, Markdown or PDF: public fixtures are tracked.
+
+# Per-project journals, databases and local test captures
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.tsbuildinfo
+*.log
+*.tgz
+
+# Book workspaces and package exports
+/预设配置/
+/翻译项目/
+/其他文件/
+/releases/
+*.pem
+*.key
+*.pfx
+*.p12
+*.zip
+*.epub
+!packages/core/flow/templates/epub/reference-book/reference.epub

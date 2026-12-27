@@ -1,0 +1,67 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {mkdirSync,mkdtempSync,readFileSync,writeFileSync} from 'node:fs'
+import {spawnSync} from 'node:child_process'
+import {join} from 'node:path'
+import {initializeWorkspace} from '../../packages/contracts/initialize.ts'
+import {forOtherAgent,skillGithub,workbenchSkill,workspaceAgentBlock} from '../../packages/contracts/portable.ts'
+import {composeBookPrompt,type Choice} from '../../packages/contracts/compose-book.ts'
+
+test('workspace and portable skill point to the matching public release without altering task copies',()=>{
+  const file=(path:string)=>readFileSync(join('skills',workbenchSkill,path),'utf8')
+  const doc=file('SKILL.md').replaceAll('\r\n','\n')
+  assert.ok(doc.startsWith('---\nname: '+workbenchSkill+'\ndescription: '))
+  assert.ok(file('agents/openai.yaml').includes('$'+workbenchSkill))
+  assert.equal(file('LICENSE'),readFileSync('LICENSE','utf8'))
+  const pkg=JSON.parse(readFileSync('packages/adapters/dsh/package.json','utf8'))
+  assert.equal(pkg.name,workbenchSkill)
+  assert.equal(pkg.version,JSON.parse(readFileSync('package.json','utf8')).version)
+  assert.equal(skillGithub,'https://github.com/YanagionSabigi/DSH-translation-workbench/tree/v'+pkg.version+'/skills/'+workbenchSkill)
+  assert.deepEqual(workspaceAgentBlock.match(/^WORKBENCH_SKILL_GITHUB=.*$/gm),['WORKBENCH_SKILL_GITHUB='+skillGithub])
+  assert.ok(doc.includes('WORKBENCH_SKILL_GITHUB='+skillGithub))
+  assert.ok(readFileSync('docs/WORKSPACE.md','utf8').replaceAll('\r\n','\n').includes(workspaceAgentBlock))
+  assert.match(initializeWorkspace,/保留已经填写的可信来源.*空占位.*禁用远程来源/)
+  assert.ok(workspaceAgentBlock.includes('skills/'+workbenchSkill+'/'))
+  assert.equal(initializeWorkspace.split(workspaceAgentBlock).length,2)
+  assert.match(initializeWorkspace,/只补缺项.*初始化时不下载或安装技能/)
+  const task='任务号 03\n使用原文件　「一册 #2」\n\n另存 译文/一册/01.md\n'
+  const copy=forOtherAgent(task)
+  assert.ok(copy.startsWith('$'+workbenchSkill+'\n'))
+  assert.ok(copy.endsWith(task))
+  assert.match(copy,/相同的书稿工作区/)
+  assert.doesNotMatch(copy,/https?:\/\/|[A-Za-z]:[\\/]/)
+})
+
+test('portable install accepts an explicit skill root, verifies a retry and refuses local changes',()=>{
+  mkdirSync('.local/tmp',{recursive:true})
+  const root=mkdtempSync('.local/tmp/接收技能-')
+  const run=()=>spawnSync(process.execPath,['tools/install-skill.mjs',root],{encoding:'utf8'})
+  assert.equal(run().status,0)
+  assert.equal(run().status,0)
+  const target=join(root,workbenchSkill,'SKILL.md')
+  assert.ok(readFileSync(target,'utf8').includes(skillGithub))
+  writeFileSync(target,'local edit')
+  assert.equal(run().status,1)
+  assert.equal(readFileSync(target,'utf8'),'local edit')
+})
+
+test('a direct PDF prompt carries the chosen OCR strategy and never exports local service details',()=>{
+  const book={input:'源文件/第一卷.PDF',project:'翻译项目/卷一',work:'翻译项目/卷一/工作文件',
+    template:'预设配置/输出模板/EPUB',domain:'预设配置/翻译模组/数学'}
+  const options:Choice={stage:'quick',domain:'math',format:'epub',template:'epub',checks:['math'],white:false,article:false}
+  const scan={mode:'ocr',engine:'tesseract'} as const
+  const direct=composeBookPrompt({...options,scan},book)
+  assert.match(direct,/非空页都用本机 OCR 工具 .tesseract./)
+  assert.match(direct,/以本次提示词指定的文字层策略和 OCR 工具为准/)
+  const automatic=composeBookPrompt({...options,stage:'layout',scan:{mode:'auto',engine:'mineru-api'}},book)
+  assert.match(automatic,/文字页先读文字层.*mineru-api/)
+  const text=composeBookPrompt({...options,scan:{...scan,mode:'text'}},book)
+  assert.match(text,/仅使用已有文字层/)
+  assert.doesNotMatch(text,/tesseract/)
+  for(const unrelated of [
+    composeBookPrompt({...options,stage:'checks',scan},book),
+    composeBookPrompt({...options,stage:'cover',scan},book),
+    composeBookPrompt({...options,scan},{...book,input:'工作文件/cache.json',originalPdf:book.input}),
+    composeBookPrompt({...options,scan:{...scan,engine:'http://127.0.0.1:1234'}},book),
+  ])assert.doesNotMatch(unrelated,/本机 OCR 工具|tesseract|127\.0\.0\.1/)
+})

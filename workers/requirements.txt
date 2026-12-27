@@ -1,0 +1,4 @@
+# Validated local edition for Python 3.11+
+PyMuPDF==1.28.2
+# Only needed for the opt-in studio cover workflow
+Pillow==12.3.0

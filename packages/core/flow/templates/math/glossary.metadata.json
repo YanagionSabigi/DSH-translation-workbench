@@ -1,0 +1,719 @@
+{
+  "person.noether": {
+    "derived_forms": [
+      {
+        "text": "Noetherian",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Noether",
+          "language": "en"
+        }
+      },
+      {
+        "text": "noetherian",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Noether",
+          "language": "en"
+        }
+      }
+    ]
+  },
+  "person.gauss": {
+    "derived_forms": [
+      {
+        "text": "Gaussian",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Gauss",
+          "language": "en"
+        }
+      },
+      {
+        "text": "gaussian",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Gauss",
+          "language": "en"
+        }
+      },
+      {
+        "text": "Gaußian",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Gauss",
+          "language": "en"
+        }
+      }
+    ]
+  },
+  "person.abel": {
+    "derived_forms": [
+      {
+        "text": "abelian",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Abel",
+          "language": "en"
+        }
+      },
+      {
+        "text": "Abelian",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Abel",
+          "language": "en"
+        }
+      }
+    ]
+  },
+  "person.euclid": {
+    "derived_forms": [
+      {
+        "text": "Euclidean",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Euclid",
+          "language": "en"
+        }
+      },
+      {
+        "text": "euclidean",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Euclid",
+          "language": "en"
+        }
+      }
+    ]
+  },
+  "person.boole": {
+    "derived_forms": [
+      {
+        "text": "Boolean",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Boole",
+          "language": "en"
+        }
+      },
+      {
+        "text": "boolean",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Boole",
+          "language": "en"
+        }
+      }
+    ]
+  },
+  "person.descartes": {
+    "derived_forms": [
+      {
+        "text": "Cartesian",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Descartes",
+          "language": "en"
+        }
+      },
+      {
+        "text": "cartesian",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Descartes",
+          "language": "en"
+        }
+      },
+      {
+        "text": "cocartesian",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Descartes",
+          "language": "en"
+        }
+      }
+    ]
+  },
+  "person.hamilton": {
+    "derived_forms": [
+      {
+        "text": "Hamiltonian",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Hamilton",
+          "language": "en"
+        }
+      },
+      {
+        "text": "hamiltonian",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Hamilton",
+          "language": "en"
+        }
+      }
+    ]
+  },
+  "person.hensel": {
+    "derived_forms": [
+      {
+        "text": "Henselian",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Hensel",
+          "language": "en"
+        }
+      },
+      {
+        "text": "henselian",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Hensel",
+          "language": "en"
+        }
+      }
+    ]
+  },
+  "person.jacobi": {
+    "derived_forms": [
+      {
+        "text": "Jacobian",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Jacobi",
+          "language": "en"
+        }
+      },
+      {
+        "text": "jacobian",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Jacobi",
+          "language": "en"
+        }
+      }
+    ]
+  },
+  "person.riemann": {
+    "derived_forms": [
+      {
+        "text": "Riemannian",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Riemann",
+          "language": "en"
+        }
+      },
+      {
+        "text": "riemannian",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Riemann",
+          "language": "en"
+        }
+      }
+    ]
+  },
+  "person.lagrange": {
+    "derived_forms": [
+      {
+        "text": "Lagrangian",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Lagrange",
+          "language": "en"
+        }
+      },
+      {
+        "text": "lagrangian",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Lagrange",
+          "language": "en"
+        }
+      }
+    ]
+  },
+  "person.hermite": {
+    "derived_forms": [
+      {
+        "text": "Hermitian",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Hermite",
+          "language": "en"
+        }
+      },
+      {
+        "text": "hermitian",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Hermite",
+          "language": "en"
+        }
+      }
+    ]
+  },
+  "person.shimura": {
+    "derived_forms": [
+      {
+        "text": "Shimurian",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Shimura",
+          "language": "en"
+        }
+      },
+      {
+        "text": "shimurian",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Shimura",
+          "language": "en"
+        }
+      }
+    ]
+  },
+  "person.tannaka": {
+    "derived_forms": [
+      {
+        "text": "Tannakian",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Tannaka",
+          "language": "en"
+        }
+      },
+      {
+        "text": "tannakian",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Tannaka",
+          "language": "en"
+        }
+      }
+    ]
+  },
+  "person.pythagoras": {
+    "derived_forms": [
+      {
+        "text": "Pythagorean",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Pythagoras",
+          "language": "en"
+        }
+      }
+    ]
+  },
+  "person.archimedes": {
+    "derived_forms": [
+      {
+        "text": "Archimedean",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Archimedes",
+          "language": "en"
+        }
+      },
+      {
+        "text": "archimedean",
+        "language": "en",
+        "kind": "adjective",
+        "base_form": {
+          "text": "Archimedes",
+          "language": "en"
+        }
+      }
+    ]
+  },
+  "term.basis": {
+    "derived_forms": [
+      {
+        "text": "bases",
+        "language": "en",
+        "kind": "plural",
+        "base_form": {
+          "text": "basis",
+          "language": "en"
+        }
+      }
+    ]
+  },
+  "term.topos": {
+    "derived_forms": [
+      {
+        "text": "topoi",
+        "language": "en",
+        "kind": "plural",
+        "base_form": {
+          "text": "topos",
+          "language": "en"
+        }
+      }
+    ]
+  },
+  "term.n-tuple": {
+    "template": {
+      "parameters": {
+        "n": {
+          "description": "元组长度",
+          "example_tex": "n"
+        }
+      }
+    },
+    "latin_form": {
+      "text": "n-tuple",
+      "language": "en",
+      "tex": "<<n>>\\text{-tuple}"
+    }
+  },
+  "term.object.general-linear-group": {
+    "kind": "group",
+    "notations": [
+      {
+        "text": "GL",
+        "tex": "\\mathrm{GL}",
+        "usage": "accepted"
+      }
+    ],
+    "source_id": "object.general-linear-group"
+  },
+  "term.object.special-linear-group": {
+    "kind": "group",
+    "notations": [
+      {
+        "text": "SL",
+        "tex": "\\mathrm{SL}",
+        "usage": "accepted"
+      }
+    ],
+    "source_id": "object.special-linear-group"
+  },
+  "term.object.unitary-group": {
+    "kind": "group",
+    "notations": [
+      {
+        "text": "U",
+        "tex": "\\mathrm{U}",
+        "usage": "accepted"
+      }
+    ],
+    "source_id": "object.unitary-group"
+  },
+  "term.object.orthogonal-group": {
+    "kind": "group",
+    "notations": [
+      {
+        "text": "O",
+        "tex": "\\mathrm{O}",
+        "usage": "accepted"
+      }
+    ],
+    "source_id": "object.orthogonal-group"
+  },
+  "term.object.symplectic-group": {
+    "kind": "group",
+    "notations": [
+      {
+        "text": "Sp",
+        "tex": "\\mathrm{Sp}",
+        "usage": "accepted"
+      }
+    ],
+    "source_id": "object.symplectic-group"
+  },
+  "term.object.unitary-symplectic-group": {
+    "kind": "group",
+    "notations": [
+      {
+        "text": "USp",
+        "tex": "\\mathrm{USp}",
+        "usage": "accepted"
+      }
+    ],
+    "source_id": "object.unitary-symplectic-group"
+  },
+  "term.object.special-unitary-group": {
+    "kind": "group",
+    "notations": [
+      {
+        "text": "SU",
+        "tex": "\\mathrm{SU}",
+        "usage": "accepted"
+      }
+    ],
+    "source_id": "object.special-unitary-group"
+  },
+  "term.object.projective-linear-group": {
+    "kind": "group",
+    "notations": [
+      {
+        "text": "PGL",
+        "tex": "\\mathrm{PGL}",
+        "usage": "accepted"
+      }
+    ],
+    "source_id": "object.projective-linear-group"
+  },
+  "term.object.projective-special-linear-group": {
+    "kind": "group",
+    "notations": [
+      {
+        "text": "PSL",
+        "tex": "\\mathrm{PSL}",
+        "usage": "accepted"
+      }
+    ],
+    "source_id": "object.projective-special-linear-group"
+  },
+  "term.object.indefinite-orthogonal-group": {
+    "kind": "group",
+    "notations": [
+      {
+        "text": "O(p,q)",
+        "tex": "\\mathrm{O}(p,q)",
+        "usage": "accepted"
+      }
+    ],
+    "source_id": "object.indefinite-orthogonal-group"
+  },
+  "term.object.spin-group": {
+    "kind": "group",
+    "notations": [
+      {
+        "text": "Spin",
+        "tex": "\\mathrm{Spin}",
+        "usage": "accepted"
+      }
+    ],
+    "source_id": "object.spin-group"
+  },
+  "term.object.special-orthogonal-group": {
+    "kind": "group",
+    "notations": [
+      {
+        "text": "SO",
+        "tex": "\\mathrm{SO}",
+        "usage": "accepted"
+      }
+    ],
+    "source_id": "object.special-orthogonal-group"
+  },
+  "term.object.pin-group": {
+    "kind": "group",
+    "notations": [
+      {
+        "text": "Pin",
+        "tex": "\\mathrm{Pin}",
+        "usage": "accepted"
+      }
+    ],
+    "source_id": "object.pin-group"
+  },
+  "term.object.projective-unitary-group": {
+    "kind": "group",
+    "notations": [
+      {
+        "text": "PU",
+        "tex": "\\mathrm{PU}",
+        "usage": "accepted"
+      }
+    ],
+    "source_id": "object.projective-unitary-group"
+  },
+  "term.object.projective-special-unitary-group": {
+    "kind": "group",
+    "notations": [
+      {
+        "text": "PSU",
+        "tex": "\\mathrm{PSU}",
+        "usage": "accepted"
+      }
+    ],
+    "source_id": "object.projective-special-unitary-group"
+  },
+  "term.object.projective-orthogonal-group": {
+    "kind": "group",
+    "notations": [
+      {
+        "text": "PO",
+        "tex": "\\mathrm{PO}",
+        "usage": "accepted"
+      }
+    ],
+    "source_id": "object.projective-orthogonal-group"
+  },
+  "term.object.projective-special-orthogonal-group": {
+    "kind": "group",
+    "notations": [
+      {
+        "text": "PSO",
+        "tex": "\\mathrm{PSO}",
+        "usage": "accepted"
+      }
+    ],
+    "source_id": "object.projective-special-orthogonal-group"
+  },
+  "term.object.projective-symplectic-group": {
+    "kind": "group",
+    "notations": [
+      {
+        "text": "PSp",
+        "tex": "\\mathrm{PSp}",
+        "usage": "accepted"
+      }
+    ],
+    "source_id": "object.projective-symplectic-group"
+  },
+  "term.object.indefinite-special-orthogonal-group": {
+    "kind": "group",
+    "notations": [
+      {
+        "text": "SO(p,q)",
+        "tex": "\\mathrm{SO}(p,q)",
+        "usage": "accepted"
+      }
+    ],
+    "source_id": "object.indefinite-special-orthogonal-group"
+  },
+  "term.object.indefinite-unitary-group": {
+    "kind": "group",
+    "notations": [
+      {
+        "text": "U(p,q)",
+        "tex": "\\mathrm{U}(p,q)",
+        "usage": "accepted"
+      }
+    ],
+    "source_id": "object.indefinite-unitary-group"
+  },
+  "term.object.indefinite-special-unitary-group": {
+    "kind": "group",
+    "notations": [
+      {
+        "text": "SU(p,q)",
+        "tex": "\\mathrm{SU}(p,q)",
+        "usage": "accepted"
+      }
+    ],
+    "source_id": "object.indefinite-special-unitary-group"
+  },
+  "term.object.morava-k": {
+    "kind": "spectrum",
+    "notations": [
+      {
+        "text": "K(n)",
+        "tex": "K(n)",
+        "usage": "accepted"
+      }
+    ],
+    "source_id": "object.morava-k"
+  },
+  "term.object.morava-e": {
+    "kind": "spectrum",
+    "notations": [
+      {
+        "text": "E_n",
+        "tex": "E_n",
+        "usage": "accepted"
+      }
+    ],
+    "source_id": "object.morava-e"
+  },
+  "term.object.bp": {
+    "kind": "spectrum",
+    "notations": [
+      {
+        "text": "BP",
+        "tex": "\\mathrm{BP}",
+        "usage": "accepted"
+      }
+    ],
+    "source_id": "object.bp"
+  },
+  "term.object.mu": {
+    "kind": "spectrum",
+    "notations": [
+      {
+        "text": "MU",
+        "tex": "\\mathrm{MU}",
+        "usage": "accepted"
+      }
+    ],
+    "source_id": "object.mu"
+  },
+  "term.object.exponential-function": {
+    "kind": "function",
+    "source_id": "object.exponential-function"
+  },
+  "term.object.sine-function": {
+    "kind": "function",
+    "source_id": "object.sine-function"
+  },
+  "term.object.gamma-function": {
+    "kind": "function",
+    "source_id": "object.gamma-function"
+  },
+  "term.object.beta-function": {
+    "kind": "function",
+    "source_id": "object.beta-function"
+  },
+  "term.object.hypergeometric-function": {
+    "kind": "function",
+    "source_id": "object.hypergeometric-function"
+  },
+  "term.object.zeta-function": {
+    "kind": "function",
+    "source_id": "object.zeta-function"
+  },
+  "term.object.modular-group": {
+    "kind": "group",
+    "source_id": "object.modular-group"
+  },
+  "term.object.sphere-spectrum": {
+    "kind": "spectrum",
+    "source_id": "object.sphere-spectrum"
+  },
+  "term.object.grassmannian": {
+    "kind": "space",
+    "source_id": "object.grassmannian"
+  },
+  "term.object.pfaffian": {
+    "kind": "function",
+    "source_id": "object.pfaffian"
+  }
+}

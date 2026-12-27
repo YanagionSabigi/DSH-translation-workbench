@@ -1,0 +1,198 @@
+import {personCheck,personModes,markModes,markScope,markDashes,texDashes,followQuotes,mixedSpacing,mathPunctuation} from './check-guidance.ts'
+
+// Each checked row contributes exactly its own instructions. The group heading
+// only identifies the scope. Expanding a category is independent of selecting it.
+export const checklist={
+  names:['人名与术语','核对本次指定的写法。'],
+  accuracy:['段落与数字','按原页、段号和表格位置核对。'],
+  punctuation:['标点与空格','保护小数、公式、代码、网址、DOI 与书目。'],
+  contents:['目录与章节','对照原书、正文及成品。'],
+  notes:['注释与回链','按原页和注号核验。'],
+  epub:['EPUB 格式','核对本次选定的 EPUB 包内文件和实际阅读效果。有多个版本且未选定时先询问。缺少成品或不能实测的部分标为未核验。'],
+  math:['公式','对照原页与识别结果核查式子。'],
+  images:['图片与表格','区分正文插图与扫描杂物。'],
+  scholar:['学术规范','按原页及本书已有标记核对。'],
+} as const
+export type Check=keyof typeof checklist
+export const checkIds=Object.keys(checklist) as Check[]
+export function checkGroups(layoutOnly:boolean){
+  return layoutOnly?(['punctuation',...checkIds.filter(id=>id!=='names'&&id!=='punctuation')] as Check[]):checkIds
+}
+export const details:Record<Check,Record<string,readonly [string,string]>>={
+  names:{
+    person:['人名写法',personCheck],
+    term:['术语一致性','按完整词组、已标明的义项和适用范围核对本书已确认的译名、专名与冠名写法。只报有明确对应依据的写法不一致。同形异义、合理词形变化或仅与参考表不同不报错。未明确对应时跳过，不自行合并或另定译名。'],
+    pronouns:['代词写法','对已采用 ta 或 ta 们 的位置，只查字母大小写和词内空格。ta 们 中的词内空格不受中西文间距设置影响。跳过引文、缩写、代码和公式。不推断人物身份或改换代词。'],
+    first:['首次出现与别名','按全书正文首次出现复核必要的全称、括注和后文简称。目录、标题、书目不占用正文首现，分章不重置。原名已保留时不重复括注。仅供识别的别名不可直接认作首选。缺少前文时标为未核实。'],
+  },
+  accuracy:{
+    missing:['缺段、重段与错位','用稳定段号、页码和章节核对原译对应，标出缺段、空译、重复和顺序异常。原语括注及按约定保留的外文不算漏译。不能仅凭长度差异判错。'],
+    data:['数字与单位','核对正负号、数量级、单位换算、有效数字、年份、上下标、分组和范围。保留原书单位制、精度和不确定度记法，不擅自换算。长整数从个位向左每三位用空格分组，年份、页码、编号、标识符和版本号不按长整数分组。'],
+  },
+  punctuation:{
+    marks:['标点模式','保护词内撇号、文件名、TeX 语法和源文识别字段。省略号或 OCR 符号含义不清时回看原页，不按字形猜改。'],
+    quotes:['引号样式','检查引号嵌套与配对。区分独立引文和嵌入句中的引语，核对句末点号、问号与叹号相对引号的位置。'],
+    pauses:['句末点号与分号','查中文正文句末点号的漏用、重复和错位，以及分号是否误作句末点号。分项列举中若有一项已用句号，检查其余项末是否混用分号。保留并列分句和分项间用得恰当的分号，跳过标题、代码、公式、网址及照录的外文。仅报告可定位的标点问题，不改写句子。'],
+    spacing:['中西文间距','核对跨斜体、链接、公式图片和行内标记的实际间隔，保护专名与标识符内部。'],
+  },
+  contents:{
+    placement:['目录位置与层级','核对目录位置、标题层级与正文起点。'],
+    order:['章节顺序与页码','核对章节顺序、缺章重章、起始页，区分物理页和印刷页码。'],
+    links:['导航与书签','实际验证跳转、EPUB 导航与 spine 或 PDF 书签。'],
+  },
+  notes:{
+    loss:['注释缺失与错配','逐页查丢失、孤立、重复或错配的脚注、尾注、译注及跨页续注。'],
+    anchors:['标号与锚点','核对正文注号与锚点的对应关系。'],
+    return:['跳转与返回','实际打开成品核查注释跳转和返回原段。'],
+    notePosition:['注释位置','查注释是否混入正文、跨章错位或重复出现。'],
+    noteMarker:['注号样式','核对正文注号与注释端的编号、上标范围及方括号。'],
+  },
+  epub:{
+    epubFormula:['公式格式','核实行内式的基线、独立式的换行、编号和缩放后的可读性。'],
+    epubContents:['目录格式','核对章节顺序、层级、跳转和阅读顺序，排查重复条目或混入目录的注号。'],
+  },
+  math:{
+    formulas:['数学式识别','核对数学式中的运算符、负号、定界符、根号范围、上下标、矩阵行列和 OCR 误认。'],
+    chemistry:['化学式识别','检查化学式的元素大小写、计量系数、下标、电荷、同位素和反应箭头。'],
+    render:['编号与排版','核对编号、单位、交叉引用、断行、缺失、乱码、溢出和不可见内容。'+mathPunctuation],
+  },
+  images:{
+    debris:['标志、污渍与扫描噪点','找出重复 logo、页眉水印、污渍、装订边、扫描阴影或误切出的空白图。结合图注和位置核实，不能仅因图小或重复就认定无用。'],
+    captions:['插图、图注与位置','核对缺图、重复、错位、图注指向、裁边、清晰度和顺序。'],
+    tables:['表格与识别','复核表头、跨页续表、合并单元格、列错位和图表中的文字识别。'],
+  },
+  scholar:{
+    abbreviations:['缩写与全称','核对本书明列的全称、大小写、expansion、别名和 keep_source。相同缩写可有不同全称，缩写与全称同译不算重复。'],
+    citations:['引文与文献著录','查引文和说明性注释有无缺段，核对书目署名、题名、版次和标识符。按引文链核实 ibid.、ders.、ebd. 的指向。资料性著录保留原文不算漏译。'],
+    markers:['占位符与结构标记','对照源段检查占位符、⟦AT:kind:id⟧ 等既有标记、行内标签、脚注号与相对资源路径的内容、数量及顺序。不要求原稿增加不存在的标记。'],
+  },
+}
+export const policies={
+  notePosition:{
+    source:['沿用原稿','沿用原稿的注释位置。'],
+    chapter:['章节尾注','每章结束后集中列出本章尾注，与正文分开。引用和返回原段的链接逐处对应。'],
+    foot:['脚注','印刷稿用当页脚注。EPUB 用 noteref 关联独立的 footnote 注释块，提供回链，不把注释排成正文段落。弹窗显示取决于阅读器。'],
+  },
+  noteMarker:{
+    source:['沿用原稿','沿用原稿的注号样式。'],
+    number:['数字上标','注号用纯数字上标，如 ^{1}，不加括号。'],
+    bracket:['方括号上标','注号连同半角方括号整体上标，如 ^{[1]}。'],
+  },
+  epubFormula:{
+    auto:['自动适配','简单式优先可选取的无损文本，复杂式按目标阅读器的支持情况处理。'],
+    mathml:['原生公式（MathML）','使用原生 MathML，区分行内式和独立式，声明 mathml 属性，保留可访问的公式文本。'],
+    png:['位图公式（PNG）','公式用清晰的 PNG 位图，行内式随文、独立式单列，按字号缩放，提供等价替代文本并保留公式源码。仅转换公式，不栅格化已审核的矢量插图。'],
+  },
+  epubContents:{
+    auto:['自动适配','按 EPUB 版本及目标阅读器选用导航目录。'],
+    nav:['EPUB 3 导航（nav）','采用 EPUB 3 的 nav.xhtml 导航目录，无需额外 NCX。'],
+    ncx:['兼容目录（nav + NCX）','同时提供 nav.xhtml 与 toc.ncx，在 OPF 正确登记，二者同序、同层级、同目标。'],
+  },
+  person:personModes,
+  marks:markModes,
+  quotes:{follow:['跟随标点','引号跟随本次所选标点模式，未选标点时按模组默认。'],corner:['直角引号','用「」和『』区分外内层。'],preserve:['保留原样','保留原有引号。']},
+  spacing:{mixed:['中西文间留空',mixedSpacing],compact:['中西文紧排','中西文之间不额外加空格，保留约定的词内空格。'],source:['保留原样','保留原有间距。']},
+} as const
+export type RulePolicy=keyof typeof policies
+export type Options={
+  fields:Record<Check,string[]>
+  modes:Record<RulePolicy,string>
+  inventory:'suspects'|'all'
+}
+export function checkFields(id:Check,layoutOnly=false){
+  const items=Object.keys(details[id])
+  if(!layoutOnly)return items
+  if(id==='names')return []
+  return id==='scholar'?items.filter(k=>k!=='abbreviations'):items
+}
+export function allFields(layoutOnly=false){
+  return Object.fromEntries(checkIds.map(id=>[id,checkFields(id,layoutOnly)])) as Options['fields']
+}
+export function defaultOptions(layoutOnly=false):Options{
+  const fields=allFields(layoutOnly)
+  fields.names=fields.names.filter(k=>k!=='pronouns')
+  if(!layoutOnly)fields.punctuation=fields.punctuation.filter(k=>k!=='pauses')
+  fields.notes=fields.notes.filter(k=>k!=='notePosition'&&k!=='noteMarker')
+  fields.epub=[]
+  fields.scholar=[]
+  return {fields,modes:{person:'D',marks:'full',quotes:'follow',spacing:'mixed',
+    notePosition:'source',noteMarker:'source',epubFormula:'auto',epubContents:'auto'},inventory:'suspects'}
+}
+// Only these explicitly selected settings are reused for publication. Other
+// checks (e.g. detecting missing paragraphs) are single-task instructions.
+const publicationFields={notePosition:'notes',noteMarker:'notes',epubFormula:'epub',epubContents:'epub'} as const
+type PublicationField=keyof typeof publicationFields
+type SpecMode<K extends PublicationField>=keyof (typeof policies)[K] & string
+export type PublicationSpecs={[K in PublicationField]?:SpecMode<K>}
+const formatKeys=Object.keys(publicationFields) as PublicationField[]
+
+function validMode<K extends PublicationField>(key:K,mode:unknown):mode is NonNullable<PublicationSpecs[K]>{
+  return typeof mode==='string'&&Object.hasOwn(policies[key],mode)
+}
+export function selectedSpecs(options:Options,epub=true){
+  const result:PublicationSpecs={}
+  function select<K extends PublicationField>(key:K){
+    const group=publicationFields[key]
+    if((epub||group!=='epub')&&options.fields[group]?.includes(key)){
+      const mode=options.modes[key]
+      if(!validMode(key,mode))throw Error('请重新选择排版规格。')
+      result[key]=mode
+    }
+  }
+  formatKeys.forEach(select)
+  return result
+}
+export function restoreSpecs(saved:unknown,layoutOnly=false){
+  const result=defaultOptions(layoutOnly)
+  if(saved&&typeof saved==='object')for(const key of formatKeys){
+    const mode=Reflect.get(saved,key)
+    if(validMode(key,mode)){
+      result.fields[publicationFields[key]].push(key)
+      result.modes[key]=mode
+    }
+  }
+  return result
+}
+export function publicationSpecs(options:Options,epub:boolean){
+  const selected=selectedSpecs(options,epub)
+  return formatKeys.flatMap(key=>{
+    const mode=selected[key]
+    if(!mode)return []
+    const choices:Record<string,readonly [string,string]>=policies[key]
+    const [label,instruction]=choices[mode]
+    const rule=key==='notePosition'&&mode==='foot'?
+      (epub?'用 noteref 关联独立的 footnote 注释块，提供回链，不把注释排成正文段落。':'在引用所在页下方排脚注，核对跨页续注。'):
+      instruction
+    return [{key,mode,label,rule,title:details[publicationFields[key]][key][0]}]
+  })
+}
+export function active(options:Options){
+  return checkIds.filter(id=>Object.keys(details[id]).some(field=>options.fields[id]?.includes(field)))
+}
+export function checkTip(id:Check,field:string,layoutOnly=false){
+  if(layoutOnly&&field==='missing')return '按页码、章节和段号对照原件及排版稿，排查缺段、重段、空白和阅读顺序错位。'
+  if(layoutOnly&&field==='citations')return '对照原件核对引文、说明性注释和书目中的署名、题名、版次、标识符及位置。'
+  return details[id][field][1]
+}
+export function checkText(id:Check,options:Options,layoutOnly=false){
+  const items=checkFields(id,layoutOnly).filter(k=>options.fields[id]?.includes(k))
+  if(!items.length)throw Error('请勾选需要核查的细项。')
+  const texts=items.map(key=>{
+    const text=checkTip(id,key,layoutOnly)
+    if(!Object.hasOwn(policies,key))return text
+    const mode=key as RulePolicy
+    const choices:Record<string,readonly [string,string]>=policies[mode]
+    const value=options.modes[mode]
+    if(!Object.hasOwn(choices,value))throw Error('请重新选择核查模式。')
+    const prefix=Object.hasOwn(publicationFields,key)?details[id][key][0]+'按「'+choices[value][0]+'」核对。':''
+    let rule=choices[value][1]
+    if(key==='person')rule='人名模式 '+value+'。'+rule
+    if(key==='marks'&&value!=='source')rule=markScope+rule+markDashes+texDashes
+    if(key==='quotes'&&value==='follow'){
+      if(items.includes('marks'))rule=followQuotes[options.modes.marks as keyof typeof followQuotes]
+      else if(layoutOnly)rule=followQuotes.source
+    }
+    return prefix+rule+text
+  })
+  return '**'+checklist[id][0]+'**　'+checklist[id][1]+texts.join('')
+}

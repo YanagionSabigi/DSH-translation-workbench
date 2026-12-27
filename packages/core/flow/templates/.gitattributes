@@ -1,0 +1,3 @@
+# Preserve reference bytes and Markdown line breaks from the supplied archive.
+* -text whitespace=cr-at-eol
+*/语言风格.md -whitespace

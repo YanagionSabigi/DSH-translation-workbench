@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "name": "马克思主义",
+  "title": "马克思主义文献中译",
+  "source_language": "Multilingual (German, English, French)",
+  "target_language": "简体中文",
+  "translate_prompt": "初次翻译.md",
+  "polish_prompt": "润色校对.md",
+  "glossary_locked": "glossary.locked.json",
+  "style": "语言风格.md",
+  "switches": {},
+  "origin": {
+    "type": "manual"
+  },
+  "glossary_format": "1.0.0",
+  "glossary_policy": "glossary.locked.policy.json",
+  "settings": "预设参数.md",
+  "glossary_schema": "glossary.locked.schema.json",
+  "glossary_guide": "术语表说明.md",
+  "glossary_sources": "glossary.sources.json"
+}

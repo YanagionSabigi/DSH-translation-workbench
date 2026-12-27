@@ -1,0 +1,85 @@
+// Project pages use the existing DSH theme. Task first, file name second,
+// timestamps last. Keep one main action and 8/12/16px gaps with --line and --soft.
+import React,{useEffect,useRef,useState} from 'react'
+import type {Material} from '../../contracts/book-material.ts'
+import {useFileDrop} from '../file-drop.ts'
+import {message,type Library,type UploadType} from './library.ts'
+
+const icons={
+  visual:<><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.25"/><path d="m3 17 5-4 4 3 5-6 4 5"/></>,
+  history:<><path d="M3 11a9 9 0 1 1 2.5 7M3 5v6h6"/><path d="M12 7v5l3 2"/></>,
+  glossary:<><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/><path d="M5 9h4m6 0h4M5 13h3m7 0h3"/></>,
+  back:<path d="m14 6-6 6 6 6"/>,arrow:<path d="m9 6 6 6-6 6"/>,
+  refresh:<><path d="M20 11a8 8 0 1 0-1.3 5M20 5v6h-6"/></>,
+  upload:<path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/>,
+  download:<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>,
+}
+export function Mini({name}:{name:keyof typeof icons}){
+  return <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.7">{icons[name]}</svg>
+}
+
+export function Refresh({library:l,label='刷新'}:{library:Library,label?:string}){
+  return <button type="button" className="quiet" disabled={l.loading||l.editing||!!l.progress} onClick={()=>void l.refresh()}>
+    <Mini name="refresh"/>{l.loading?'读取中…':label}</button>
+}
+export function FileState({library:l}:{library:Library}){
+  return <>{l.progress&&<div className="row spread" role="status"><small>{l.progress}</small>
+      <button className="quiet" onClick={l.cancel}>取消</button></div>}
+    {l.error&&<div className="row spread"><small role="alert">{l.error}</small><Refresh library={l}/></div>}
+    {l.truncated&&<small role="status">项目文件很多，只显示已读取的部分。完整文件请查看项目目录。</small>}
+  </>
+}
+const accept={pdf:'.pdf',weread:'.json,.txt,.md',cover:'.jpg,.jpeg,.png,.webp,.svg'}
+const titles={pdf:'上传批注 PDF',weread:'上传微信读书导出文件',cover:'上传封面图片'}
+export function AddFile({library:l,type,done}:{library:Library,type:UploadType,done:(m:Material)=>void}){
+  const file=useRef<HTMLInputElement>(null)
+  function add(pick?:File){if(pick&&!l.progress)void l.attach(pick,type,done)}
+  const drop=useFileDrop(add,!!l.progress)
+  return <div className={'q-add-file'+(drop.over?' dragging':'')} {...drop.events}>
+    {drop.problem&&<small role="alert">{drop.problem}</small>}
+    <input hidden ref={file} disabled={!!l.progress} type="file" aria-label={titles[type]} accept={accept[type]}
+      onChange={e=>{add(e.currentTarget.files?.[0]);e.currentTarget.value=''}}/>
+    <button type="button" disabled={!!l.progress} onClick={()=>file.current?.click()}>
+      <Mini name="upload"/>{titles[type]}</button>
+    <small>{type==='cover'?'JPG、PNG、WebP · 上传 SVG 会转成 PNG':type==='pdf'?'也可拖入带批注的 PDF':'JSON、Markdown 或 TXT'}</small>
+  </div>
+}
+
+export function Thumbnail({library,item,alt,onRendered}:{library:Library,item:Material,alt:string,
+  onRendered?:(image:HTMLImageElement)=>void}){
+  const [url,set]=useState(''),[error,warn]=useState('')
+  const [large,zoom]=useState(false)
+  const box=useRef<HTMLDivElement>(null)
+  useEffect(()=>{
+    const ctl=new AbortController()
+    let link=''
+    set('');warn('');zoom(false)
+    const observer=new IntersectionObserver(entries=>{
+      if(!entries.some(e=>e.isIntersecting)||ctl.signal.aborted)return
+      observer.disconnect()
+      library.preview(item,ctl.signal).then(data=>{
+        if(!ctl.signal.aborted){link=URL.createObjectURL(data);set(link)}
+      }).catch(e=>{if(!ctl.signal.aborted)warn(message(e))})
+    })
+    if(box.current)observer.observe(box.current)
+    return ()=>{observer.disconnect();ctl.abort();if(link)URL.revokeObjectURL(link)}
+  },[library.preview,item.key])
+  const image=url&&<img src={url} alt={alt} onLoad={e=>onRendered?.(e.currentTarget)}
+    onError={()=>{warn('图片无法显示');set('')}}/>
+  return <div className="q-thumb" ref={box}>
+    {image?item.group==='proof'?<button className="quiet q-zoom" type="button" aria-pressed={large}
+      aria-label={(large?'缩小':'放大')+alt} title={large?'点击缩小':'点击放大'}
+      onClick={()=>zoom(!large)}>{image}</button>:image:
+      <small title={error}>{error?'无法预览':'载入中…'}</small>}
+  </div>
+}
+
+export function Pager({total,index,pageSize,go}:{total:number,index:number,pageSize:number,go:(i:number)=>void}){
+  if(total<=pageSize)return null
+  return <div className="row spread q-pager">
+    <button className="quiet" onClick={()=>go(index-1)} disabled={index<1}><Mini name="back"/>上一页</button>
+    <small>{index+1} / {Math.ceil(total/pageSize)}</small>
+    <button className="quiet" onClick={()=>go(index+1)} disabled={(index+1)*pageSize>=total}>下一页<Mini name="arrow"/></button>
+  </div>
+}

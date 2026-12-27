@@ -1,0 +1,671 @@
+{
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "taxonomy_version": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "policy_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "categories": {
+      "const": [
+        {
+          "id": "econ.micro",
+          "name": "微观经济学"
+        },
+        {
+          "id": "econ.macro",
+          "name": "宏观经济学"
+        },
+        {
+          "id": "econ.econometrics",
+          "name": "计量经济学"
+        },
+        {
+          "id": "econ.international",
+          "name": "国际经济学"
+        },
+        {
+          "id": "econ.behavioral",
+          "name": "行为经济学"
+        },
+        {
+          "id": "econ.math",
+          "name": "数学相关术语"
+        },
+        {
+          "id": "econ.classical",
+          "name": "现代古典经济学/数理政治经济学"
+        },
+        {
+          "id": "econ.heterodox",
+          "name": "异端经济学"
+        },
+        {
+          "id": "econ.probability",
+          "name": "概率论",
+          "parent_id": "econ.math"
+        },
+        {
+          "id": "econ.statistics",
+          "name": "统计学",
+          "parent_id": "econ.math"
+        },
+        {
+          "id": "econ.game",
+          "name": "博弈论",
+          "parent_id": "econ.math"
+        },
+        {
+          "id": "econ.operations",
+          "name": "运筹论",
+          "parent_id": "econ.math"
+        },
+        {
+          "id": "econ.real",
+          "name": "实分析",
+          "parent_id": "econ.math"
+        },
+        {
+          "id": "econ.functional",
+          "name": "泛函分析",
+          "parent_id": "econ.math"
+        },
+        {
+          "id": "econ.topology",
+          "name": "拓扑学",
+          "parent_id": "econ.math"
+        },
+        {
+          "id": "econ.austrian",
+          "name": "奥地利学派",
+          "parent_id": "econ.heterodox"
+        },
+        {
+          "id": "econ.post-keynesian",
+          "name": "后凯恩斯主义",
+          "parent_id": "econ.heterodox"
+        },
+        {
+          "id": "econ.linear-algebra",
+          "name": "线性代数",
+          "parent_id": "econ.math"
+        }
+      ]
+    },
+    "persons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^person\\..+"
+          },
+          "source_form": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "language": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              }
+            },
+            "required": [
+              "text",
+              "language"
+            ],
+            "additionalProperties": false
+          },
+          "category_ids": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "econ.micro",
+                "econ.macro",
+                "econ.econometrics",
+                "econ.international",
+                "econ.behavioral",
+                "econ.math",
+                "econ.classical",
+                "econ.heterodox",
+                "econ.probability",
+                "econ.statistics",
+                "econ.game",
+                "econ.operations",
+                "econ.real",
+                "econ.functional",
+                "econ.topology",
+                "econ.austrian",
+                "econ.post-keynesian",
+                "econ.linear-algebra"
+              ]
+            },
+            "uniqueItems": true,
+            "minItems": 1,
+            "description": "至少一个所属领域；可重叠、多选。可直接选择二级领域，不要求重复父节点。"
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "language": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "usage": {
+                  "enum": [
+                    "accepted",
+                    "recognition_only"
+                  ]
+                }
+              },
+              "required": [
+                "text",
+                "language",
+                "usage"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "derived_forms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "language": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "kind": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              },
+              "required": [
+                "text",
+                "language",
+                "kind"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "references": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "uniqueItems": true
+          },
+          "note": {
+            "type": "string"
+          },
+          "latin_form": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "language": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              }
+            },
+            "required": [
+              "text",
+              "language"
+            ],
+            "additionalProperties": false
+          },
+          "chinese_translation": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "name_system": {
+            "enum": [
+              "han",
+              "latin",
+              "other",
+              "unknown"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "source_form",
+          "category_ids"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "terminology": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^term\\..+"
+          },
+          "source_form": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "language": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              }
+            },
+            "required": [
+              "text",
+              "language"
+            ],
+            "additionalProperties": false
+          },
+          "category_ids": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "econ.micro",
+                "econ.macro",
+                "econ.econometrics",
+                "econ.international",
+                "econ.behavioral",
+                "econ.math",
+                "econ.classical",
+                "econ.heterodox",
+                "econ.probability",
+                "econ.statistics",
+                "econ.game",
+                "econ.operations",
+                "econ.real",
+                "econ.functional",
+                "econ.topology",
+                "econ.austrian",
+                "econ.post-keynesian",
+                "econ.linear-algebra"
+              ]
+            },
+            "uniqueItems": true,
+            "minItems": 1,
+            "description": "至少一个所属领域；可重叠、多选。可直接选择二级领域，不要求重复父节点。"
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "language": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "usage": {
+                  "enum": [
+                    "accepted",
+                    "recognition_only"
+                  ]
+                }
+              },
+              "required": [
+                "text",
+                "language",
+                "usage"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "derived_forms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "language": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "kind": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              },
+              "required": [
+                "text",
+                "language",
+                "kind"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "references": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "uniqueItems": true
+          },
+          "note": {
+            "type": "string"
+          },
+          "target_form": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "language": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              }
+            },
+            "required": [
+              "text",
+              "language"
+            ],
+            "additionalProperties": false
+          },
+          "target_template": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "tex": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "id",
+          "source_form",
+          "category_ids"
+        ],
+        "additionalProperties": false,
+        "not": {
+          "required": [
+            "target_form",
+            "target_template"
+          ]
+        }
+      }
+    },
+    "abbreviations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^abbr\\..+"
+          },
+          "source_form": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "language": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              }
+            },
+            "required": [
+              "text",
+              "language"
+            ],
+            "additionalProperties": false
+          },
+          "category_ids": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "econ.micro",
+                "econ.macro",
+                "econ.econometrics",
+                "econ.international",
+                "econ.behavioral",
+                "econ.math",
+                "econ.classical",
+                "econ.heterodox",
+                "econ.probability",
+                "econ.statistics",
+                "econ.game",
+                "econ.operations",
+                "econ.real",
+                "econ.functional",
+                "econ.topology",
+                "econ.austrian",
+                "econ.post-keynesian",
+                "econ.linear-algebra"
+              ]
+            },
+            "uniqueItems": true,
+            "minItems": 1,
+            "description": "至少一个所属领域；可重叠、多选。可直接选择二级领域，不要求重复父节点。"
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "language": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "usage": {
+                  "enum": [
+                    "accepted",
+                    "recognition_only"
+                  ]
+                }
+              },
+              "required": [
+                "text",
+                "language",
+                "usage"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "derived_forms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "language": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "kind": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              },
+              "required": [
+                "text",
+                "language",
+                "kind"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "references": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "uniqueItems": true
+          },
+          "note": {
+            "type": "string"
+          },
+          "target_form": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "language": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              }
+            },
+            "required": [
+              "text",
+              "language"
+            ],
+            "additionalProperties": false
+          },
+          "expansion": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "language": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              }
+            },
+            "required": [
+              "text",
+              "language"
+            ],
+            "additionalProperties": false
+          },
+          "keep_source": {
+            "type": "boolean"
+          },
+          "common": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "source_form",
+          "expansion",
+          "category_ids"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "non_translate": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "marker": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "category": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "regex": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "marker"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "taxonomy_version",
+    "categories",
+    "persons",
+    "terminology",
+    "abbreviations",
+    "non_translate"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "经济学文献翻译术语表（允许多领域归属）",
+  "description": "领域是检索和归属标签，不是互斥的学科边界；同一术语、人名或缩写可归入多个领域。"
+}

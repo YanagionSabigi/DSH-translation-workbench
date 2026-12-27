@@ -1,0 +1,452 @@
+import {setTimeout as wait} from 'node:timers/promises'
+import type {BookModel} from '../../packages/core/flow/jobs.ts'
+import type {StudioJob} from '../../packages/contracts/studio.ts'
+import {editionDetails,type FlowView} from '../../packages/contracts/flow.ts'
+import {historicalSelection} from '../../packages/core/flow/legacy-layout.ts'
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {randomUUID as uuid} from 'node:crypto'
+import {mkdtempSync,renameSync,mkdirSync,existsSync,readdirSync,readFileSync,writeFileSync,symlinkSync} from 'node:fs'
+import {basename,join,resolve} from 'node:path'
+import {PublicationService} from '../../packages/core/publication.ts'
+import {hash,fingerprint} from '../../packages/core/state.ts'
+import type {RecentEdition} from '../../packages/contracts/publication.ts'
+
+function temporary(){
+  const tmp=resolve('.local/tmp')
+  mkdirSync(tmp,{recursive:true})
+  return mkdtempSync(join(tmp,'desk-'))
+}
+test('an uploading PDF keeps its intended path and progress when opening home or restarting',async t=>{
+  const root=temporary()
+  const start=()=>new PublicationService(root,resolve('workers/pdf_epub.py'))
+  let service=start()
+  t.after(()=>service.close())
+  const pdf=(command:string,extra={})=>service.dispatch({type:'publication.v1',command,...extra})
+  const id=uuid(),name='晨雾.pdf',text='%PDF-1.7 test'
+  pdf('begin',{id,name,intent:'reflow',size:text.length,sha256:hash(text)})
+  pdf('append',{id,data:Buffer.from(text.slice(0,8)).toString('base64'),offset:0})
+  const list=()=>pdf('list') as RecentEdition[]
+  assert.equal(list()[0].intent,'reflow')
+  assert.equal(list()[0].received,8)
+  assert.equal(list()[0].state,'uploading')
+  await service.close()
+  service=start()
+  assert.equal(list()[0].state,'interrupted')
+  assert.equal(list()[0].intent,'reflow')
+  assert.equal(list()[0].id,id)
+})
+function shelf(t:{after:(cb:()=>Promise<void>)=>void}){
+  const folder=temporary(),cwd=join(folder,'会话'),root=join(folder,'db')
+  mkdirSync(cwd)
+  const service=new PublicationService(root,resolve('workers/pdf_epub.py'),{live:false},undefined,cwd)
+  t.after(()=>service.close())
+  const pdf=(command:string,extra={})=>service.dispatch({type:'publication.v1',command,...extra})
+  const book=async(id:string,input:object)=>service.books.dispatch({type:'flow.v1',command:'create',id,mode:'reflow',input}) as Promise<import('../../packages/contracts/flow.ts').FlowView>
+  return {folder,cwd,root,pdf,book,service}
+}
+test('session workspace only creates a named book on import, preserves the PDF and separates same names',async t=>{
+  const {cwd,service,pdf,book}=shelf(t)
+  assert.deepEqual(service.index(),[])
+  assert.deepEqual(readdirSync(cwd),[])
+  const id=uuid(),name='流星.pdf',text='%PDF-1.7 text'
+  const req={id,name,intent:'quick',size:text.length,sha256:hash(text)}
+  pdf('begin',req)
+  pdf('begin',req)
+  const path=join(cwd,'翻译项目','流星')
+  for(const part of ['源文件','工作文件','本项目术语表','成品'])assert.ok(existsSync(join(path,part)),part)
+  assert.deepEqual(readdirSync(cwd),['翻译项目'])
+  pdf('append',{id,data:Buffer.from(text).toString('base64'),offset:0})
+  assert.equal(readFileSync(join(path,'源文件',name),'utf8'),text)
+  const input={kind:'text',title:'流星',text:'A meteor.'}
+  const key=uuid()
+  const first=await book(key,input)
+  const again=await book(key,input)
+  assert.equal(again.cacheFolder,first.cacheFolder)
+  const copy=join(cwd,'翻译项目','流星 (2)')
+  assert.equal(first.cacheFolder,join(copy,'工作文件'))
+  assert.equal(JSON.parse(readFileSync(join(copy,'工作文件','cache.json'),'utf8')).schema,'dsh.cache.v2')
+  assert.ok(existsSync(join(copy,'本项目术语表','术语表.json')))
+  assert.deepEqual(service.index(),[])
+  assert.equal(readFileSync(join(path,'源文件',name),'utf8'),text)
+})
+test('a busy PDF worker leaves a second indexed book available until inspection can start',async t=>{
+  const {cwd,service,pdf}=shelf(t)
+  for(const title of ['A','B']){
+    const dir=join(cwd,'翻译项目',title,'源文件')
+    mkdirSync(dir,{recursive:true})
+    writeFileSync(join(dir,title+'.pdf'),'%PDF-1.7 placeholder')
+  }
+  const [a,b]=service.index()
+  const first={id:uuid(),intent:'quick',key:a.key}
+  const second={id:uuid(),intent:'reflow',key:b.key}
+  pdf('indexed',first)
+  pdf('indexed',first)
+  assert.throws(()=>pdf('indexed',second),/处理另一份/)
+  assert.deepEqual(service.index(),[b])
+  assert.equal((pdf('list') as RecentEdition[]).length,1)
+  assert.equal(existsSync(join(cwd,'翻译项目',b.title,'工作文件')),false)
+})
+
+test('local, unregistered projects are discoverable and imported without overwriting supplied files',async t=>{
+  const {cwd,service,book}=shelf(t)
+  const dir=join(cwd,'翻译项目','星图','源文件')
+  mkdirSync(dir,{recursive:true})
+  writeFileSync(join(dir,'星图.md'),'# Two stars\nNorth and south.')
+  const [item]=service.index()
+  assert.equal(item.title,'星图')
+  assert.equal(item.kind,'text')
+  assert.equal(readFileSync(join(dir,'星图.md'),'utf8'),'# Two stars\nNorth and south.')
+  const result=await book(uuid(),{kind:'indexed',key:item.key})
+  assert.equal(result.title,'星图')
+  assert.equal(result.cacheFolder,join(dir,'..','工作文件'))
+  assert.equal(readFileSync(join(dir,'星图.md'),'utf8'),'# Two stars\nNorth and south.')
+  const work=join(cwd,'翻译项目','续稿','工作文件')
+  mkdirSync(work,{recursive:true})
+  const content=readFileSync(join(result.cacheFolder,'cache.json'),'utf8')
+  writeFileSync(join(work,'cache.json'),content)
+  const [next]=service.index()
+  assert.equal(next.kind,'cache')
+  const resumed=await book(uuid(),{kind:'indexed',key:next.key})
+  assert.notEqual(resumed.cacheFolder,work)
+  const write=(command:string,revision:number,extra={})=>service.books.dispatch({
+    type:'flow.v1',command,id:resumed.id,revision,op:uuid(),...extra}) as Promise<FlowView>
+  const ready=await write('prepare',resumed.revision)
+  const fromCache=()=>JSON.parse(readFileSync(join(resumed.cacheFolder,'cache.json'),'utf8'))
+  await write('edit',ready.revision,{unit:fromCache().items[1].id,layer:'target',value:'南北两星。'})
+  assert.equal(fromCache().items[1].target,'南北两星。')
+  const moved=shelf(t)
+  const dir2=join(moved.cwd,'翻译项目','续稿')
+  const branch=basename(resumed.cacheFolder)
+  mkdirSync(join(dir2,'工作文件',branch),{recursive:true})
+  writeFileSync(join(dir2,'工作文件','cache.json'),content)
+  writeFileSync(join(dir2,'工作文件',branch,'cache.json'),readFileSync(join(resumed.cacheFolder,'cache.json')))
+  const versions=moved.service.index()
+  assert.equal(versions.length,2)
+  const saved=versions.find(b=>b.variant?.includes('续作-'))
+  assert.ok(saved)
+  assert.equal(new Set(versions.map(b=>b.key)).size,2)
+  const imported=await moved.book(uuid(),{kind:'indexed',key:saved.key})
+  assert.equal(JSON.parse(readFileSync(join(imported.cacheFolder,'cache.json'),'utf8')).items[1].target,'南北两星。')
+  assert.equal(readFileSync(join(dir2,'工作文件','cache.json'),'utf8'),content)
+  assert.equal(readFileSync(join(dir2,saved.variant!,'cache.json'),'utf8'),readFileSync(join(resumed.cacheFolder,'cache.json'),'utf8'))
+  assert.equal(readFileSync(join(work,'cache.json'),'utf8'),content)
+  assert.deepEqual(service.index(),[])
+  await assert.rejects(book(uuid(),{kind:'indexed',key:'0'.repeat(64)}),/目录|项目/)
+})
+test('discovery skips a project junction and refuses a redirected project root',async t=>{
+  const {cwd,folder,service,book}=shelf(t)
+  const outside=join(folder,'elsewhere')
+  mkdirSync(outside)
+  mkdirSync(join(cwd,'翻译项目'))
+  symlinkSync(outside,join(cwd,'翻译项目','外部'),'junction')
+  assert.deepEqual(service.index(),[])
+  const other=shelf(t)
+  symlinkSync(outside,join(other.cwd,'翻译项目'),'junction')
+  await assert.rejects(other.book(uuid(),{kind:'text',title:'../a',text:'Privacy.'}),/目录|路径/)
+  assert.deepEqual(readdirSync(outside),[])
+})
+
+// The stub stands at the DSH boundary. Inspect the actual inputs to the worker.
+const recommendation={reason:'短篇观星笔记，留白并突出题名。',layout:{font:'kai',size:11,leading:1.65,palette:'ocean',indent:false,quote:'tint'},marks:[]}
+async function typesetter(t:{after:(cb:()=>Promise<void>)=>void},model:BookModel,text='望远镜\nA small planet.\nDo not reveal secrets.'){
+  const root=temporary(),cwd=temporary()
+  let route={provider:'deepseek-account',model:'chosen-model'}
+  const pub=new PublicationService(root,resolve('workers/pdf_epub.py'),{live:true,model,target:()=>route},undefined,cwd)
+  t.after(()=>pub.close())
+  const id=uuid()
+  const send=(command:string,data={})=>pub.books.dispatch({type:'flow.v1',id,command,...data}) as Promise<FlowView>
+  const draft=await send('create',{mode:'reflow',input:{kind:'text',title:'星光',text}})
+  let v=await send('prepare',{revision:draft.revision,op:uuid()})
+  const begin=(format='epub',job:string=uuid(),purpose='direct')=>pub.studio({type:'studio.v1',command:'start',id:job,
+    input:{...editionDetails(v.details,v.terms),format,source:{kind:'flow',purpose,id,revision:v.revision,...(purpose==='direct'?{copy:'current'}:{})}}}) as StudioJob
+  const inspect=(job:string,command='get')=>pub.studio({type:'studio.v1',command,id:job}) as StudioJob
+  const finish=async(job:string)=>{
+    let j=inspect(job)
+    for(let i=0;i<600&&j.state==='running';i++){await wait(75);j=inspect(job)}
+    return j
+  }
+  const change=async()=>{
+    const details=structuredClone(v.details)
+    details.settings.layout.font='hei'
+    v=await send('configure',{op:uuid(),revision:v.revision,details,layoutPrompt:'像旧报纸，保留图注。'})
+  }
+  return {root,cwd,begin,inspect,finish,change,open:()=>send('open'),
+    freeze:async()=>{v=await send('freeze',{op:uuid(),revision:v.revision})},
+    switchModel:()=>{route={provider:'deepseek-official',model:'another-model'}}}
+}
+test('AI reflow applies typography and bounded semantic marks, reuses the decision across formats',async t=>{
+  const sent:Parameters<BookModel>[0][]=[]
+  const f=await typesetter(t,async request=>{
+    sent.push(request)
+    const data=JSON.parse(request.prompt)
+    assert.equal(data.task,'图书排版')
+    const item=data.samples.find((s:{text:string})=>s.text==='望远镜')
+    return {...recommendation,marks:[{id:item.id,kind:'heading'}]}
+  })
+  assert.equal(sent.length,0)
+  const job=f.begin()
+  assert.equal(job.stage,'layout')
+  assert.equal(f.begin('epub',job.id).id,job.id)
+  const done=await f.finish(job.id)
+  assert.equal(done.state,'done',done.error)
+  assert.equal(sent.length,1)
+  assert.equal(sent[0].provider,'deepseek-account')
+  assert.equal(sent[0].model_id,'chosen-model')
+  assert.ok(!sent[0].prompt.includes(f.cwd))
+  assert.equal(done.ai?.reason,recommendation.reason)
+  const get=(file:string,id=job.id)=>JSON.parse(readFileSync(join(f.root,'studio',id,file+'.json'),'utf8'))
+  assert.equal(get('design').settings.layout.font,'kai')
+  assert.equal(get('design').settings.layout.palette,'ocean')
+  assert.equal(get('book').chapters[0].blocks[0].kind,'heading')
+  assert.equal(get('book').chapters[0].blocks[0].inline[0].text,'望远镜')
+  assert.equal(get('source').chapters[0].blocks[0].kind,'paragraph')
+  assert.ok(readdirSync(join(f.cwd,'翻译项目','星光','成品')).some(n=>n.endsWith('.epub')))
+  f.switchModel()
+  const tex=await f.finish(f.begin('tex').id)
+  assert.equal(tex.state,'done',tex.error)
+  assert.ok(tex.result?.files.tex)
+  assert.equal(tex.ai?.reused,job.id)
+  assert.equal(tex.ai?.model,'chosen-model')
+  assert.equal(tex.ai?.provider,'deepseek-account')
+  assert.equal(tex.ai?.requestHash,done.ai?.requestHash)
+  assert.equal(sent.length,1)
+  const reopened=await f.open()
+  assert.equal(reopened.currentFiles?.['current-epub'],done.id)
+  assert.equal(reopened.currentFiles?.['current-tex'],tex.id)
+  assert.equal(reopened.currentStyle?.font,'kai')
+  await f.change()
+  const changed=await f.finish(f.begin().id)
+  assert.equal(changed.state,'done',changed.error)
+  assert.equal(sent.length,2)
+  assert.equal(sent[1].model_id,'another-model')
+  assert.match(sent[1].system,/像旧报纸/)
+  assert.equal(get('design',changed.id).settings.layout.font,'hei')
+  assert.equal((await f.open()).currentFiles?.['current-tex'],undefined)
+})
+test('a model-bound layout from the first live build survives a provider change without a new request',async t=>{
+  const requests:Parameters<BookModel>[0][]=[]
+  const f=await typesetter(t,async request=>{requests.push(request);return recommendation})
+  const first=await f.finish(f.begin().id)
+  assert.equal(first.state,'done',first.error)
+  assert.ok(first.input.source.kind==='flow'&&first.ai)
+  const {chapters,notes}=JSON.parse(readFileSync(join(f.root,'studio',first.id,'book.json'),'utf8'))
+  const request=requests[0]
+  assert.equal(fingerprint(request),first.ai.requestHash)
+  const old=fingerprint({project:first.input.source.id,request,chapters,notes})
+  assert.notEqual(old,first.ai.signature)
+  // Reproduce a pre-upgrade receipt in this test's disposable database.
+  const {DatabaseSync}=await import('node:sqlite')
+  const db=new DatabaseSync(join(f.root,'publication.sqlite'))
+  try{db.prepare("UPDATE design_jobs SET payload=json_set(payload,'$.ai.signature',?) WHERE id=?").run(old,first.id)}
+  finally{db.close()}
+  f.switchModel()
+  const second=await f.finish(f.begin('tex').id)
+  assert.equal(second.state,'done',second.error)
+  assert.equal(requests.length,1)
+  assert.equal(second.ai?.reused,first.id)
+  assert.equal(second.ai?.signature,first.ai.signature)
+  assert.equal(second.ai?.requestHash,first.ai.requestHash)
+  assert.equal(f.inspect(first.id).ai?.signature,old)
+  await f.change()
+  const different=await f.finish(f.begin('tex').id)
+  assert.equal(requests.length,2)
+  assert.equal(different.ai?.model,'another-model')
+})
+test('an annotated full-length reading uses the same AI decision as direct output',async t=>{
+  let calls=0
+  const f=await typesetter(t,async()=>{calls++;return recommendation})
+  await f.freeze()
+  const job=f.begin('epub',uuid(),'reading')
+  assert.equal(job.stage,'layout')
+  const reading=await f.finish(job.id)
+  assert.equal(reading.state,'done',reading.error)
+  assert.equal(reading.ai?.model,'chosen-model')
+  assert.equal((await f.open()).currentFiles?.['current-epub'],reading.id)
+  const tex=await f.finish(f.begin('tex').id)
+  assert.equal(tex.ai?.reused,job.id)
+  assert.equal(calls,1)
+})
+test('a failed layout in the reading view never publishes a local substitute',async t=>{
+  const f=await typesetter(t,async()=>({bad:true}))
+  await f.freeze()
+  const reading=await f.finish(f.begin('epub',uuid(),'reading').id)
+  assert.equal(reading.state,'failed')
+  assert.equal((await f.open()).lastEpub,undefined)
+  assert.deepEqual(readdirSync(join(f.cwd,'翻译项目','星光','成品')),[])
+})
+test('layout refuses invalid, cancelled and stale recommendations without running the renderer',async t=>{
+  const latch=Promise.withResolvers<unknown>(),old=Promise.withResolvers<unknown>()
+  let n=0
+  const f=await typesetter(t,async()=>++n===1?{...recommendation,marks:[{id:'outside',kind:'heading'}]}:n===2?latch.promise:old.promise)
+  const failed=await f.finish(f.begin().id)
+  assert.equal(failed.state,'failed')
+  assert.match(failed.error!,/排版|段落/)
+  const pending=f.begin()
+  await wait(20)
+  f.inspect(pending.id,'cancel')
+  latch.resolve(recommendation)
+  const stale=f.begin()
+  await wait(20)
+  await f.change()
+  old.resolve(recommendation)
+  assert.equal((await f.finish(stale.id)).state,'failed')
+  assert.equal(f.inspect(pending.id).state,'cancelled')
+  assert.equal(n,3)
+  for(const job of [failed,pending,stale])assert.equal(existsSync(join(f.root,'studio',job.id,'book.epub')),false)
+})
+
+test('edited files and a moved directory cannot corrupt or block a fresh cache download',async t=>{
+  const {cwd,service,book}=shelf(t)
+  const base=join(cwd,'翻译项目','晨星'),dir=join(base,'源文件')
+  mkdirSync(dir,{recursive:true})
+  writeFileSync(join(dir,'原稿.txt'),'Hello, world.')
+  const user=join(base,'本项目术语表','术语表.json')
+  mkdirSync(join(base,'本项目术语表'))
+  writeFileSync(user,'my glossary')
+  const item=service.index()[0]
+  const id=uuid()
+  const first=await book(id,{kind:'indexed',key:item.key})
+  assert.equal(first.cache,true)
+  assert.equal(readFileSync(user,'utf8'),'my glossary')
+  assert.equal(first.cacheFolder,join(base,'工作文件'))
+  const path=join(first.cacheFolder,'cache.json')
+  writeFileSync(path,'manual text')
+  const download=async()=>service.books.dispatch({type:'flow.v1',id,revision:first.revision,command:'cache',offset:0}) as Promise<{data:string}>
+  const copy=JSON.parse(Buffer.from((await download()).data,'base64').toString())
+  assert.equal(copy.items[1].source,'Hello, world.')
+  assert.equal(readFileSync(path,'utf8'),'manual text')
+  const open=()=>service.books.dispatch({type:'flow.v1',id,command:'open'}) as Promise<FlowView>
+  assert.match((await open()).cacheIssue!,/手动|保留/)
+  renameSync(base,join(cwd,'已另存'))
+  const next=await open()
+  assert.equal(next.id,id)
+  assert.ok((await download()).data)
+  assert.equal(existsSync(path),false)
+})
+test('legacy projects stay untouched on home and acquire a project directory when explicitly exported',async t=>{
+  const cwd=temporary(),root=temporary(),id=uuid()
+  const make=(path?:string)=>new PublicationService(root,resolve('workers/pdf_epub.py'),{live:false},undefined,path)
+  let pub=make()
+  t.after(()=>pub.close())
+  const flow=async(command:string,data={})=>pub.books.dispatch({type:'flow.v1',id,command,...data}) as Promise<FlowView>
+  const old=await flow('create',{mode:'reflow',input:{kind:'text',title:'日记',text:'Early spring.'}})
+  const saved=await flow('prepare',{op:uuid(),revision:old.revision})
+  await pub.close()
+  pub=make(cwd)
+  await pub.books.dispatch({type:'flow.v1',command:'list'})
+  const p=await flow('open')
+  assert.equal(saved.revision,p.revision)
+  const dir=join(cwd,'翻译项目','日记')
+  assert.equal(existsSync(dir),false)
+  const job=uuid()
+  const input={...editionDetails(p.details,p.terms),format:'epub',source:{kind:'flow',id,purpose:'direct',copy:'current',revision:p.revision}}
+  pub.studio({type:'studio.v1',command:'start',id:job,input})
+  let state:StudioJob
+  for(let count=0;;count++){
+    state=pub.studio({type:'studio.v1',command:'get',id:job}) as StudioJob
+    if(state.state!=='running'||count>300)break
+    await wait(50)
+  }
+  assert.equal(state.state,'done',state.error)
+  assert.equal((await flow('open')).cacheFolder,join(dir,'工作文件'))
+  assert.ok(existsSync(join(dir,'工作文件','cache.json')))
+  assert.ok(readdirSync(join(dir,'成品')).some(name=>name.endsWith('.epub')))
+})
+
+test('AI layout reads every block, preserves a successful first decision and splits only at verifiable boundaries',async t=>{
+  const seen=new Set<string>()
+  const before='第二天清晨，观察员'
+  const merged='山上的一夜很漫长。'.repeat(21)+before+'换下了旧镜片。'
+  const lines=Array.from({length:160},(_,i)=>i===57?merged:'第'+(i+1)+'条记录。'+'风从开着的窗边吹过。'.repeat(26))
+  const prompts:any[]=[]
+  let first='',failed=false
+  const f=await typesetter(t,async(req,_signal,work)=>{
+    const data=JSON.parse(req.prompt)
+    prompts.push(data)
+    assert.equal(work?.name,'pdf-to-epub')
+    const head=Number(data.samples[0].id.slice(1))
+    assert.throws(()=>work!.lookup(head+data.samples.length),/本次材料/)
+    if(head>1)assert.throws(()=>work!.lookup(head-1),/本次材料/)
+    const local=work!.lookup(head) as {id:string}[]
+    assert.equal(local[0].id,data.samples[0].id)
+    if(!first)first=data.samples[0].id
+    else if(!failed){failed=true;throw Error('lost model connection')}
+    else assert.equal(data.manual.font,'kai')
+    assert.ok(!seen.has(data.samples[0].id),'already paid material was resubmitted')
+    for(const b of data.samples)seen.add(b.id)
+    const item=data.samples.find((s:any)=>s.text===merged)
+    return {...recommendation,breaks:item?[{id:item.id,before}]:[]}
+  },lines.join('\n'))
+  const initial=await f.finish(f.begin().id)
+  assert.equal(initial.state,'failed')
+  assert.equal(initial.result,undefined)
+  const result=await f.finish(f.begin().id)
+  assert.equal(result.state,'done',result.error)
+  assert.equal(result.ai?.samples,lines.length)
+  assert.equal(seen.size,lines.length)
+  assert.equal(prompts.filter(p=>p.samples[0].id===first).length,1)
+  const raw=JSON.parse(readFileSync(join(f.root,'studio',result.id,'source.json'),'utf8'))
+  const laid=JSON.parse(readFileSync(join(f.root,'studio',result.id,'book.json'),'utf8'))
+  const blocks=laid.chapters[0].blocks
+  assert.equal(blocks.length,lines.length+1)
+  assert.ok(blocks[58].inline[0].text.startsWith(before))
+  assert.equal(blocks[57].inline[0].text+blocks[58].inline[0].text,merged)
+  assert.equal(raw.chapters[0].blocks[57].inline[0].text,merged)
+  assert.equal(laid.structure_rules.paragraphs[0].from,raw.chapters[0].blocks[57].id)
+  const count=prompts.length
+  const reuse=await f.finish(f.begin('tex').id)
+  assert.equal(reuse.state,'done',reuse.error)
+  assert.equal(reuse.ai?.reused,result.id)
+  assert.equal(prompts.length,count)
+})
+
+test('an invented, ambiguous or protected paragraph break is rejected before rendering',async t=>{
+  const invalid=['文中没有的原句','这是一句重复的原文','公式旁不能拆分','1415926535','com/path']
+  const f=await typesetter(t,async req=>{
+    const data=JSON.parse(req.prompt)
+    const before=invalid.shift()
+    return {...recommendation,breaks:[{id:data.samples[before==='公式旁不能拆分'?1:0].id,before}]}
+  },'这是一句重复的原文。'.repeat(23)+'取值 3.1415926535。见 https://example.com/path 。\n'+'正文。'.repeat(60)+'$x^2$。公式旁不能拆分。')
+  while(invalid.length){
+    const job=await f.finish(f.begin().id)
+    assert.equal(job.state,'failed')
+    assert.match(job.error||'',/换段|分段/)
+    assert.equal(job.result,undefined)
+  }
+})
+
+test('real pre-agent layout fingerprints survive the upgrade, including a multi-window format switch',async t=>{
+  let calls=0
+  const f=await typesetter(t,async()=>{calls++;return recommendation},'星夜。\n'+('全书中未抽到的正文。'.repeat(48)+'\n').repeat(64))
+  const first=await f.finish(f.begin().id)
+  assert.equal(first.state,'done',first.error)
+  assert.ok(first.input.source.kind==='flow'&&first.ai&&calls>1)
+  const before=calls
+  const book=JSON.parse(readFileSync(join(f.root,'studio',first.id,'book.json'),'utf8'))
+  const {chapters,notes}=book
+  const {system,prompt}=historicalSelection(book,first.input,{})
+  const samples=JSON.parse(prompt).samples
+  assert.ok(samples.length<=32&&samples.length<chapters[0].blocks.length)
+  const request={system,prompt,provider:first.ai.provider,model_id:first.ai.model}
+  const {DatabaseSync}=await import('node:sqlite')
+  const db=new DatabaseSync(join(f.root,'publication.sqlite'))
+  try{
+    for(const shape of [request,{system,prompt}]){
+      const signature=fingerprint({project:first.input.source.id,request:shape,chapters,notes})
+      const legacy:NonNullable<StudioJob['ai']>={...first.ai,samples:samples.length,signature,requestHash:fingerprint(request),agents:undefined,fullPass:undefined}
+      db.prepare("UPDATE design_jobs SET payload=json_set(payload,'$.ai',json(?)) WHERE id=?").run(JSON.stringify(legacy),first.id)
+      f.switchModel()
+      const output=await f.finish(f.begin('tex').id)
+      assert.equal(output.state,'done',output.error)
+      assert.equal(calls,before)
+      assert.equal(output.ai?.reused,first.id)
+      assert.equal(output.ai?.requestHash,legacy.requestHash)
+      assert.equal(f.inspect(first.id).ai?.signature,signature)
+    }
+  }finally{db.close()}
+  await f.change()
+  const next=await f.finish(f.begin('tex').id)
+  assert.equal(next.state,'done',next.error)
+  assert.ok(calls>before)
+})

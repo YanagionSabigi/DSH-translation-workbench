@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "type": "string",
+      "const": "dsh.prompts.v1"
+    },
+    "roles": {
+      "type": "object",
+      "properties": {
+        "translate": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "propose_revision": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "check_rules": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "review_feedback": {
+          "$ref": "#/$defs/__schema0"
+        }
+      },
+      "required": [
+        "translate",
+        "propose_revision",
+        "check_rules",
+        "review_feedback"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema",
+    "roles"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "__schema0": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 6000,
+      "pattern": "^[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+    }
+  }
+}

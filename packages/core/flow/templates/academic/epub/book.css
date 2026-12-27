@@ -1,0 +1,92 @@
+html { font-size: 100%; }
+body { font-family: serif; line-height: 1.55; margin: 0 5%; overflow-wrap: break-word; }
+.chapter { break-before: page; page-break-before: always; }
+h1 { font-size: 1.9em; line-height: 1.2; margin: 1.2em 0 1em; }
+h2 { font-size: 1.4em; margin: 1.4em 0 .6em; break-after: avoid; page-break-after: avoid; }
+h3,h4,h5,h6 { font-size: 1.15em; margin: 1.1em 0 .5em; }
+p { margin: .65em 0; text-indent: 1.5em; }
+blockquote {
+  margin: 1em 1.5em;
+  color: inherit;
+  padding-left: 1em;
+  border-left: .15em solid #79a88a;
+  font-size: .9em;
+  font-family: "FangSong", "STFangsong", "仿宋", serif;
+}
+blockquote p, .caption, .notes p, .no-indent { text-indent: 0; }
+.verse { white-space: pre-wrap; text-indent: 0; }
+img { max-width: 100%; height: auto; object-fit: contain; }
+figure { margin: 1em 0; text-align: center; break-inside: avoid; page-break-inside: avoid; }
+figure img { break-after: avoid; page-break-after: avoid; }
+figcaption { break-before: avoid; page-break-before: avoid; }
+.chemistry { font-style: normal; font-variant: normal; }
+figcaption, .caption { font-size: .875em; text-align: center; margin-top: .4em; }
+.formula { text-align: center; margin: 1em 0; }
+.formula img { max-width: 100%; max-height: 18em; width: auto; }
+.formula-inline { height: 1.15em; width: auto; max-width: 100%; vertical-align: -.18em; }
+.equation-label { margin-left: 1em; white-space: nowrap; }
+.underline { text-decoration: underline; text-underline-position: under; }
+/* Searchable text is unchanged; underline is the compatibility fallback. */
+.emphasis-dot { text-decoration: underline; }
+@supports (text-emphasis-style: filled dot) {
+  .emphasis-dot { text-decoration: none; text-emphasis-style: filled dot; text-emphasis-position: under right; }
+}
+sup,sub { font-size: .75em; line-height: 0; }
+.noteref { font-size: .75em; vertical-align: super; line-height: 0; }
+.noteref-baseline { font-size: 1em; vertical-align: baseline; line-height: inherit; }
+.notes { margin-top: 2em; border-top: thin solid; padding-top: .7em; }
+.note { font-size: .9em; margin-bottom: 1em; }
+.backlink { margin-right: .5em; }
+table { border-collapse: collapse; max-width: 100%; font-size: .95em; margin: 1em auto; }
+th,td { border: thin solid; padding: .3em; overflow-wrap: anywhere; }
+ol,ul { padding-left: 1.6em; }
+details { margin: .6em 0; }
+summary { cursor: pointer; }
+a { text-decoration: underline; }
+.visible-toc { margin: 1.5em 0; }
+.toc-chapter { margin: .8em 0; }
+.toc-sections { margin: .4em 0 .4em 1.5em; }
+.toc-section { margin: .3em 0; }
+nav ol { list-style: none; }
+.packaging-image { margin: 0; text-align: center; }
+.packaging-image img { width: 100%; height: auto; max-height: 100vh; object-fit: contain; }
+
+body, p, h1, h2, h3, th, td, a { overflow-wrap: anywhere; word-wrap: break-word; }
+.verse { white-space: pre-wrap; }
+table { width: 100%; table-layout: fixed; }
+th, td { vertical-align: top; text-align: start; }
+
+caption { font-weight: bold; text-align: left; margin: 0 0 .6em; }
+th { background: rgba(125,125,125,.1); }
+@media (max-width: 42em) {
+  table.reflow, table.reflow tr, table.reflow caption { display: block; }
+  table.reflow tr { margin: 0 0 .85em; padding: .55em 0; border-top: thin solid; }
+  table.reflow th { display: inline-block; border: 0; padding: .1em .3em; margin: .15em; }
+  table.reflow td { display: block; border: none; padding: .25em 0; }
+  table.reflow td[data-label]::before {
+    content: attr(data-label) "　"; font-weight: bold; font-size: .9em;
+  }
+}
+
+.list-marker::before { content: "•　"; }
+.page-link { text-indent: 0; font-size: .85em; margin: 1.2em 0; }
+.facsimile { text-align: center; margin: 0; padding: .4em; }
+.facsimile h1 { font-size: 1em; }
+.facsimile img { display: block; width: 100%; margin: .6em auto; height: auto; max-height: none; }
+.record-caption { font-weight: bold; text-indent: 0; }
+.records dl { border-top: thin solid; padding: .75em 0; margin: .8em 0; }
+.records dt { font-weight: bold; break-after: avoid; page-break-after: avoid; }
+.records dd { margin: .15em 0 .75em 1.25em; }
+.records dt, .records dd { overflow-wrap: anywhere; word-wrap: break-word; }
+
+
+body { font-family:"FangSong","STFangsong",serif; font-size:0.9167em; line-height:1.55;
+       color:#172D50; background-color:#FFFFFF; }
+h1,h2,h3 { color:#28559C; font-weight:bold; }
+h1 { border-bottom:1px solid #28559C; padding-bottom:.6em; }
+p { text-indent:0; }
+blockquote { font-family:inherit; color:inherit; font-size:.94em; line-height:inherit;
+  margin:1.2em .5em; padding:.65em 1em; border:0; border:1px solid #28559C; border-radius:.35em; }
+.verse { font-family:monospace; font-size:.9em; text-indent:0; }
+body.packaging-image { margin:0; padding:0; background-color:transparent; }
+body.packaging-image img { display:block; width:100%; height:auto; max-height:100vh; object-fit:contain; }

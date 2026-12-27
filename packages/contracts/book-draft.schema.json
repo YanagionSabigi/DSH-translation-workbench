@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "book-draft.v1"
+    },
+    "source": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "book"
+            },
+            "id": {
+              "$ref": "#/$defs/__schema0"
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "revision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "pdf"
+            },
+            "id": {
+              "$ref": "#/$defs/__schema0"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "indexed"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "upload"
+            },
+            "id": {
+              "$ref": "#/$defs/__schema0"
+            },
+            "file": {
+              "type": "string",
+              "enum": [
+                "cache.json",
+                "book.json"
+              ]
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 156
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "file",
+            "title"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "stage": {
+      "type": "string",
+      "enum": [
+        "quick",
+        "resume",
+        "trial",
+        "terms",
+        "polish",
+        "layout",
+        "repair",
+        "checks",
+        "review",
+        "cover"
+      ]
+    },
+    "basis": {
+      "$ref": "#/$defs/__schema1"
+    },
+    "lexicon": {
+      "$ref": "#/$defs/__schema1"
+    },
+    "attachment": {
+      "$ref": "#/$defs/__schema1"
+    },
+    "cover": {
+      "$ref": "#/$defs/__schema1"
+    },
+    "pages": {
+      "type": "object",
+      "properties": {
+        "first": {
+          "$ref": "#/$defs/__schema2"
+        },
+        "last": {
+          "$ref": "#/$defs/__schema2"
+        }
+      },
+      "required": [
+        "first",
+        "last"
+      ],
+      "additionalProperties": false
+    },
+    "domain": {
+      "type": "string",
+      "enum": [
+        "general",
+        "math",
+        "economics",
+        "marxism"
+      ]
+    },
+    "template": {
+      "type": "string",
+      "enum": [
+        "epub",
+        "rosepine",
+        "mathtranslations",
+        "manuscript",
+        "essays",
+        "academic"
+      ]
+    }
+  },
+  "required": [
+    "type",
+    "source"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "__schema0": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "__schema1": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "__schema2": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000000
+    }
+  }
+}

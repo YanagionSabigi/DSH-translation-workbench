@@ -1,0 +1,6 @@
+# Allow-list the build context. Local env files, drafts, and manuscripts do not
+# belong in this image even if someone puts them under infra by mistake.
+*
+!Dockerfile
+!entrypoint.py
+!.dockerignore

@@ -1,0 +1,208 @@
+import type {DatabaseSync} from 'node:sqlite'
+import {join,posix} from 'node:path'
+import {ensure,WorkbenchError} from '../../contracts/index.ts'
+import type {VisualCandidate,VisualChoice,VisualOperation,VisualPublication,VisualState} from '../../contracts/visual-review.ts'
+import {fingerprint} from '../state.ts'
+import {digest} from '../files.ts'
+import {describe,type Home,type ProjectMaterials} from './materials.ts'
+import {evidence,visualInventory,visualSources,type Inventory} from './visual-inventory.ts'
+import {candidateFile,compileMath,issueVisual,publishVisual,receiveVisual,revealOutput,reviewedOutput,type StoredRound,type Output} from './visual-files.ts'
+
+type RecordState={number:number,choices:Record<string,VisualChoice>,current?:StoredRound,published?:VisualPublication}
+type RecordRow={revision:number,state:string,last_action:string}
+type Action=Exclude<VisualOperation,{kind:'open'}>
+const expired='图文底稿、证据或审核记录已变化。请刷新后再操作。'
+const pending='请先完成本轮复核，或撤回尚未返回的请求。'
+
+function edit(home:Home,book:Inventory,state:RecordState,op:Action){
+  const {current,choices}=state
+  const busy=current?.items.some(t=>!t.vote||t.vote==='redo')
+  const row=(id:string)=>{
+    const item=book.rows.find(r=>r.id===id)
+    ensure(item,'STALE',expired)
+    return item
+  }
+  if(op.kind==='mark'){
+    const r=row(op.id),choice=op.choice
+    // A pre-upgrade redraw may contain a formula no longer safe to edit.
+    // Let the reviewer resolve just that item, including an old redo.
+    const legacy=r.editIssue&&current?.status==='compare'&&current.items.find(t=>t.id===r.id)
+    if(legacy&&choice?.mode==='keep'){
+      legacy.vote='keep'
+      choices[r.id]=choice
+      delete state.published
+      return
+    }
+    ensure(!busy,'PENDING',pending)
+    if(!choice)delete choices[r.id]
+    else if(choice.mode==='edit'){
+      ensure(r.kind==='formula','INPUT','请选择一条公式进行编辑。')
+      if(r.editIssue)throw new WorkbenchError('MATH',r.editIssue)
+      choices[r.id]={...choice,tex:compileMath(choice,r.display)}
+    }else{
+      ensure(choice.mode!=='omit'||r.kind==='image','INPUT','只可删除非正文图片。')
+      choices[r.id]=choice
+    }
+    if(current?.items.some(t=>t.id===r.id))delete state.current
+    delete state.published
+    return
+  }
+  if(op.kind==='request'){
+    ensure(!busy,'PENDING',pending)
+    ensure(!op.items.some(t=>choices[t.id]),'INPUT','所选条目已有决定，请先撤销再要求改写。')
+    state.current=issueVisual(home,book,++state.number,op.items)
+    return
+  }
+  if(op.kind==='publish'){
+    ensure(!busy,'PENDING',pending)
+    if(!state.published)return publishVisual(home,book,choices)
+    return
+  }
+  ensure(current,'STALE','当前没有待处理的图文任务。')
+  if(op.kind==='cancel'){
+    ensure(current.status==='waiting','PENDING','已读取本轮结果，请核对候选。')
+    delete state.current
+    return
+  }
+  if(op.kind==='receive'){
+    ensure(current.status==='waiting','STALE','本轮已读取，不能换掉待审候选。')
+    receiveVisual(home,book,current)
+    return
+  }
+  ensure(current.status==='compare','PENDING','请先读取本轮答复。')
+  if(op.kind==='decide'){
+    const task=current.items.find(t=>t.id===op.id)
+    ensure(task?.candidate&&!task.vote,'STALE','此项不在本轮待复核范围内。')
+    const issue=row(task.id).editIssue
+    if(issue)throw new WorkbenchError('MATH',issue+'请保留原式并结束此项。')
+    if(op.vote==='approve'){
+      const candidate=task.candidate
+      if(candidate.kind==='image'){
+        try{candidateFile(home,candidate)}
+        catch{throw new WorkbenchError('STALE','本轮图片或源码已变化或缺失，无法通过。请打回重做，下一轮会保留原图。')}
+      }else ensure(compileMath(candidate,row(task.id).display)===candidate.tex,'STALE',expired)
+      choices[task.id]={mode:'accepted',candidate,round:current.number}
+      delete state.published
+    }else{
+      ensure(op.note?.trim(),'INPUT','请填写打回意见，说明需要重做的地方。')
+      task.feedback=op.note!.trim()
+    }
+    task.vote=op.vote
+    return
+  }
+  ensure(current.items.every(t=>t.vote),'PENDING','请先完成本轮所有决定。')
+  const again=current.items.filter(t=>t.vote==='redo').map(t=>({id:t.id,note:t.feedback!}))
+  ensure(again.length,'INPUT','本轮没有打回的条目。')
+  state.current=issueVisual(home,book,++state.number,again,current)
+}
+
+/** Decisions and frozen answers belong to the exact project, edition and media.
+ * JSON from the conversation describes proposals only. Human actions are kept
+ * with their revision so a stale window cannot approve a newer candidate. */
+export class VisualReviews{
+  private readonly db:DatabaseSync
+  private last?:{identity:string,book:Inventory}
+  constructor(db:DatabaseSync){
+    this.db=db
+    db.exec('CREATE TABLE IF NOT EXISTS visual_reviews (scope TEXT PRIMARY KEY, revision INTEGER NOT NULL, state TEXT NOT NULL, last_action TEXT NOT NULL);'+
+      'CREATE TABLE IF NOT EXISTS visual_outputs (directory TEXT PRIMARY KEY, basis TEXT UNIQUE, data TEXT NOT NULL);'+
+      'CREATE TABLE IF NOT EXISTS visual_history (scope TEXT NOT NULL, revision INTEGER NOT NULL, recorded INTEGER NOT NULL, action TEXT NOT NULL, result TEXT NOT NULL, PRIMARY KEY(scope, revision))')
+  }
+  list(home?:Home){
+    if(!home)return {items:[],truncated:false}
+    const {files,truncated}=visualSources(home)
+    return {items:files.map(f=>f.item),truncated}
+  }
+  verifyDraft(home:Home,basis:string,path:string){
+    // A file edited outside the workbench acquires a new key. Match the
+    // original directory too so a changed copy cannot skip verification.
+    const record=this.db.prepare('SELECT data FROM visual_outputs WHERE basis=? OR directory=?')
+      .get(basis,fingerprint([home.dir,posix.dirname(path)]))
+    if(!record)return
+    const result:Output=JSON.parse(String(record.data))
+    if(result.publication.file?.path!==path)return
+    ensure(result.publication.file.key===basis&&reviewedOutput(home,result),'STALE','排版副本、关联图片或制图源码已变化，请重新核对并另存。')
+    // The publisher copies source only for approved vector candidates.
+    // Original SVGs also live under media/ but have no such paired source.
+    const paths=new Set(result.checks.map(c=>c.path))
+    for(const path of paths){
+      const match=/^源码\/([^/]+)\.(?:html|tex)$/.exec(path)
+      if(match&&paths.has('media/'+match[1]+'.svg'))return result.checks.find(c=>c.path==='图文决定.json')?.sha
+    }
+  }
+  run(home:Home,key:string,op:VisualOperation,library:ProjectMaterials):VisualState{
+    // Do not reopen hundreds of unrelated scans for a single mark. Recheck
+    // the manuscript and this occurrence. Round boundaries and publication
+    // always rebuild the full inventory, including all dependent media.
+    const identity=fingerprint([home.dir,home.scope,home.input,key])
+    const single=op.kind==='mark'||op.kind==='decide'
+    const cached=single&&this.last?.identity===identity?this.last.book:undefined
+    const book=cached??visualInventory(home,key)
+    if(cached&&single){
+      const path=join(home.root,book.source.path)
+      ensure(describe(home,path,book.source.group).item.key===key&&digest(path,book.source.size)===book.sha,'STALE',expired)
+      const media=book.files.get(op.id)
+      if(media)ensure(evidence(home,media.path,media.sha).item.key===media.item.key,'STALE',expired)
+      else if(book.rows.find(r=>r.id===op.id)?.missing)ensure(visualInventory(home,key).scope===book.scope,'STALE',expired)
+    }
+    const {scope,rows,coverage,source,skipped,badIndices,duplicateIds}=book
+    const token=(revision:number)=>fingerprint([scope,revision])
+    const get=()=>this.db.prepare('SELECT revision,state,last_action FROM visual_reviews WHERE scope=?').get(scope) as RecordRow|undefined
+    const saved=get()
+    let revision=saved?.revision??0
+    const state:RecordState=saved?JSON.parse(saved.state):{number:0,choices:{}}
+    if(state.published){
+      const file=this.db.prepare('SELECT data FROM visual_outputs WHERE directory=?')
+        .get(fingerprint([home.dir,state.published.directory]))
+      const savedOutput:Output|undefined=file&&JSON.parse(String(file.data))
+      if(!savedOutput||!reviewedOutput(home,savedOutput))delete state.published
+      else revealOutput(home,savedOutput)
+    }
+    if(op.kind!=='open'&&fingerprint(op)!==saved?.last_action){
+      ensure(op.token===token(revision),'STALE',expired)
+      this.db.exec('BEGIN IMMEDIATE')
+      let output:Output|undefined
+      try{
+        ensure((get()?.revision??0)===revision,'STALE',expired)
+        output=edit(home,book,state,op)
+        if(op.kind==='publish'||op.kind==='request'||op.kind==='retry'||op.kind==='receive')
+          ensure(visualInventory(home,key).scope===scope,'STALE',expired)
+        if(output){
+          ensure(reviewedOutput(home,output),'STALE','保存时图文发生变化，请核对后重试。')
+          state.published=output.publication
+          this.db.prepare('INSERT INTO visual_outputs VALUES(?,?,?)')
+            .run(fingerprint([home.dir,state.published.directory]),state.published.file?.key??null,JSON.stringify(output))
+        }
+        revision++
+        this.db.prepare('INSERT OR REPLACE INTO visual_reviews VALUES(?,?,?,?)')
+          .run(scope,revision,JSON.stringify(state),fingerprint(op))
+        const result=op.kind==='publish'?state.published:op.kind==='mark'||op.kind==='decide'?
+          state.choices[op.id]:state.current
+        this.db.prepare('INSERT INTO visual_history VALUES(?,?,?,?,?)').run(scope,revision,Date.now(),JSON.stringify(op),JSON.stringify(result??null))
+        this.db.exec('COMMIT')
+      }catch(error){
+        this.db.exec('ROLLBACK')
+        if(error instanceof WorkbenchError)throw error
+        throw new WorkbenchError('IO','图文文件不可用，请检查项目目录、候选和原图是否齐全。原稿未变。')
+      }
+      if(output)revealOutput(home,output)
+    }
+    if(!cached){
+      // Do not retain the parsed manuscript or any mutable export callbacks.
+      this.last={identity,book:{...book,render:undefined}}
+      const seen=new Set<string>()
+      for(const file of book.files.values())if(!seen.has(file.item.key)){
+        seen.add(file.item.key)
+        library.registerProof(file)
+      }
+      const register=(candidate?:VisualCandidate)=>{
+        if(candidate?.kind!=='image'||seen.has(candidate.image.key))return
+        seen.add(candidate.image.key)
+        try{library.registerProof(candidateFile(home,candidate))}catch{/* Changed bytes cannot be read or approved. */}
+      }
+      for(const choice of Object.values(state.choices))if(choice.mode==='accepted')register(choice.candidate)
+      for(const task of state.current?.items??[])register(task.candidate)
+    }
+    return {source,coverage,rows,skipped,badIndices,duplicateIds,token:token(revision),...state}
+  }
+}

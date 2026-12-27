@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "project_id": {
+      "$ref": "#/$defs/__schema0"
+    },
+    "job_id": {
+      "$ref": "#/$defs/__schema0"
+    },
+    "run_id": {
+      "$ref": "#/$defs/__schema0"
+    },
+    "epoch": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "request_id": {
+      "$ref": "#/$defs/__schema0"
+    },
+    "input_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "result_id": {
+      "$ref": "#/$defs/__schema0"
+    },
+    "result": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "maxItems": 5,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/__schema1"
+          }
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "project_id",
+    "job_id",
+    "run_id",
+    "epoch",
+    "request_id",
+    "input_hash",
+    "result_id",
+    "result"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "__schema0": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "__schema1": {
+      "type": "object",
+      "properties": {
+        "segment_id": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12000,
+          "pattern": "\\S"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "review": {
+          "type": "object",
+          "properties": {
+            "outcome": {
+              "type": "string",
+              "enum": [
+                "change",
+                "keep",
+                "clarify"
+              ]
+            },
+            "category": {
+              "type": "string",
+              "enum": [
+                "meaning",
+                "name",
+                "term",
+                "punctuation",
+                "format",
+                "style",
+                "other"
+              ]
+            },
+            "source_quote": {
+              "type": "string",
+              "maxLength": 12000
+            },
+            "feedback_ids": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema2"
+              }
+            }
+          },
+          "required": [
+            "outcome",
+            "category",
+            "source_quote",
+            "feedback_ids"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "segment_id",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "__schema2": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    }
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "name": "dsh-translation-workbench",
+  "version": "0.2.0-dev.1",
+  "description": "DeepSeek Harness 学术翻译与审核侧栏",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "repository": "https://github.com/YanagionSabigi/DSH-translation-workbench",
+  "homepage": "https://github.com/YanagionSabigi/DSH-translation-workbench",
+  "icon": "./icon.svg",
+  "engines": {
+    "node": ">=24.12.0",
+    "dsh": ">=0.2.2-rc.5 <0.3.0-0 || >=0.3.0-rc.5 <0.4.0-0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-home-paths": "^0.2.2-rc.5 || ^0.3.0-rc.5",
+    "@deepseek-ai/dsh-llm": "^0.2.2-rc.5 || ^0.3.0-rc.5",
+    "@deepseek-ai/dsh-typert-protocol": "^0.2.2-rc.5 || ^0.3.0-rc.5",
+    "dsh-better-sidebar": "0.32.1 || ^0.36.0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "zod": "^4.0.0"
+  },
+  "type": "module",
+  "main": "./host.js",
+  "exports": {
+    ".": "./host.js",
+    "./client": "./client.js",
+    "./icon": "./icon.svg",
+    "./typert": "./typert.js",
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "dsh-better-sidebar",
+        "@deepseek-ai/dsh-api-remotes"
+      ],
+      "platform": "web"
+    }
+  }
+}

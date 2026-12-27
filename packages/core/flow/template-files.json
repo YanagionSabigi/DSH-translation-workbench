@@ -1,0 +1,95 @@
+{
+  "economics": {
+    "glossary.locked.json": "7e65eb898f2a6c54303ac72fbce6a6512a078c4bcfc9a2c34b15288e937871c4",
+    "glossary.locked.policy.json": "ac4eb4d0846edc258f246576fe300692361e457f43f44aeef79ead9bedf78fb9",
+    "glossary.locked.schema.json": "f86d6143e714b0fbc84ce53c496b618d3cba8729dc2fa1481d1749f3fd3f6888",
+    "module.json": "e047ee1a6f57467eeebae8e3a242b853222aab86bfa4bb6cf1900d30565cff81",
+    "初次翻译.md": "330721b7355f82dacd7f38f5407d8906d42a9945a9f0b42019cc341dcf902169",
+    "术语表说明.md": "91830f62b1ff8ec678b6dad61e09d993581f706866bd646f9fc0cdaac1420778",
+    "润色校对.md": "c06a20c3a5ca27adff8493d10c7bf3717fab104d3771b33a9d8676ab93c29486",
+    "语言风格.md": "d4ce908a86b272c95f79f6f6f93b87430747f50be60f7e38e72ebbb5c425c25d",
+    "预设参数.md": "60bbd3f506967265c5258ee0f76965a461471b4e5cfaa59d0fb13305f626f3f2"
+  },
+  "epub": {
+    "README.md": "9e18ce2d4ff23d4c188f4ecbc3bfcbf47dd676f50d26c2434693483c411209b6",
+    "book.css": "3fb34e269c794b7f9d6aaae6396a8f34a08836067e93dfcc1dc9eb3e9871d325",
+    "reference-book/README.md": "ca02427ded92b983699672788b79fc9ce1a070c507f0b78088f9a3400514dd82",
+    "reference-book/assets/cover.png": "1f59d9708044376c7e5c9bfcc8dd962451c5ca9c262d89438d265e69bc2dbaab",
+    "reference-book/assets/reading-order.png": "251f75ab7e13b4d7ac43f54e1bfa0f73296372d405925eb2e022d956b37a7039",
+    "reference-book/reference.epub": "a42734c29815e4bf6e874d84d6ff1e7f8f433b8682045a21113bdaddf53fb38f",
+    "reference-book/source.json": "1e63396de573a7f5abd3960cd8e01873d618a4b11704a4550f633f01766d18f7"
+  },
+  "general": {
+    "glossary.locked.json": "1db7fd4d7df08b51f8ff9438e2c740d8c8a5b0835de7bf4a8bd35f16283f01a0",
+    "glossary.locked.policy.json": "ac4eb4d0846edc258f246576fe300692361e457f43f44aeef79ead9bedf78fb9",
+    "glossary.locked.schema.json": "d377a92d5f404ff6f11cf27c06bdc6cd1f34090f6d06684566a91ce5d0f27e0e",
+    "module.json": "d2d86253df93a04a17cceb79ebe7e660cb5d6547aaa26623c81da4ad121f553a",
+    "初次翻译.md": "21f50d78e5cb28c53647f5065a4237d730e487d506567607472feb1d50531e9c",
+    "术语表说明.md": "ff4f15cda4c944c034d569add27c20782b174b20a5a98c350eed06ef764c0370",
+    "润色校对.md": "169b58491225ca095186bc273ea21b67b324db6930e7dca4b60493ab70762b69",
+    "语言风格.md": "96fcf2c5c503aa931c4f50ee1386810ef387f9da4ceafa80a07c1d150099e5b6",
+    "预设参数.md": "60bbd3f506967265c5258ee0f76965a461471b4e5cfaa59d0fb13305f626f3f2"
+  },
+  "marxism": {
+    "glossary.locked.json": "ec14ecb8d9e2fba3207e2a421ec2e63c5d6b52d47b822df71ff20e2eafa545bb",
+    "glossary.locked.policy.json": "ac4eb4d0846edc258f246576fe300692361e457f43f44aeef79ead9bedf78fb9",
+    "glossary.locked.schema.json": "d377a92d5f404ff6f11cf27c06bdc6cd1f34090f6d06684566a91ce5d0f27e0e",
+    "glossary.sources.json": "11fb4c8a45deddde1dc00bdb490b39903839db91bb33ea5c23e356263db596a9",
+    "module.json": "bc134a9ca0ccd02dc916e4f3c2e3266bd2417cb515cd57a90dca9e1fb2a48b40",
+    "初次翻译.md": "eba26c8dd274354671397c4fca383ffdffa678f4f88cf5dedebab9d468ba0821",
+    "术语表说明.md": "9fd0c33ce219762680a67abeae067cadf3170f4e3e989012a42437701b60541b",
+    "润色校对.md": "6f1de85378cdf215db0dc80e5dbe189e128f24c7fae5bc5caed1d263382fa2ed",
+    "语言风格.md": "76fbf8df56c52105f03229414fbf77dc435642ef3d420053e0f539ecfadd29cc",
+    "预设参数.md": "c7ce1b2a29ddf0bccde997b8cf80a907e649e7eb64c484a517bb26cfabd4c4c4"
+  },
+  "math": {
+    "glossary.locked.json": "f373925b00356f6fa744dea4ae697fd109cadbeb721f3159c3addbcd01b57180",
+    "glossary.locked.policy.json": "ac4eb4d0846edc258f246576fe300692361e457f43f44aeef79ead9bedf78fb9",
+    "glossary.locked.schema.json": "d377a92d5f404ff6f11cf27c06bdc6cd1f34090f6d06684566a91ce5d0f27e0e",
+    "glossary.metadata.json": "ec2dfa2733816201481a1ad214c78fc42d91196ca4ba777513c6a0006e343d42",
+    "module.json": "5ae46bda25f3fcd3f9a5ed0cd9357a3f43b8e2290ff2dae230084d24bf1b8056",
+    "初次翻译.md": "921168d4ca2ec9da0f9be57f12688a813e5096dfc92ae915cc2c9dac8ff99a21",
+    "术语表说明.md": "b81d967f546e6ad73d6735a3b57f649f579d40da97193ba77d7862a74de7a835",
+    "润色校对.md": "fb543a2d09f6e8a0691fa31979816ebe18dd382c275f2f411ea832eff5298412",
+    "语言风格.md": "5653dc51a0cd81c2cd9f729185c07d6b2c0e517572bbcd8b5e96ff1e0fd792c6",
+    "预设参数.md": "60bbd3f506967265c5258ee0f76965a461471b4e5cfaa59d0fb13305f626f3f2"
+  },
+  "mathtranslations": {
+    "LICENSE": "0ece9f2e1417dd9d03c108b3d469d9931a1ba8be2ca9004bb2547ef8037a6454",
+    "NOTICE.md": "5400090ed7f5eae6b07ec98d6b6348255715b5e93bbf3c376f465a3b105d9b71",
+    "README.md": "c0d285da409493922ce725bec199b3fdcfeaf584ba2e019a96d449916b1d4426",
+    "article/logo.pdf": "8b3839adbf870a8c5e825c9f004125816835bbb321617e619e5f589b672fc8d5",
+    "article/main.tex": "f97b7c030aa14264954c0c611c66cd451cc6920d13351a4715b76e2b644ce585",
+    "book/logo.pdf": "8b3839adbf870a8c5e825c9f004125816835bbb321617e619e5f589b672fc8d5",
+    "book/main.tex": "c881df94ffcdea119b57287c6eeea7bcbe6d82ea331ac53cad39c012e467b211"
+  },
+  "rosepine": {
+    "LICENSE": "9d46a45d1a368b52a26ca2c4c5d1dc1dbfc25397acc5afef272319e374facf92",
+    "NOTICE": "6cbee3bcb8abe159b578386cdb46bfbe4b92a55f58fe1a1ae1d520fe41a93318",
+    "README.md": "8625e927adb4acf56b6cbad25af031f7e9824e56e50b22fabb0679c1bbd11735",
+    "article/main.tex": "3d438f08a6b3c2ba4bf958d02d9beec4e73538d710098a864831cff468324314",
+    "article/white.tex": "4ecfbec0b0307c848595b3798de229ea536272d84b7f45c0a3ed313b8c86ed88",
+    "book/main.tex": "7dca88f277a515cb60ff5791c00cc01f24c49b375011af44d4b3522f011cded1",
+    "book/reading-sample.tex": "cd2b2630d7a7960f1252a4c7e75ac24895fb03466cff2c08e7cf91bd8f541f32",
+    "book/reading-style.tex": "4682d185c19a18714b7f37d159e53ce96a74fd1cc19c0c8f76aaa39f2d089efb",
+    "book/white.tex": "110deea98e1a77ce1eada7982fe5e2c11dd9e31696228439422d6c4a21505dc8"
+  },
+  "manuscript": {
+    "README.md": "2f4c1f55c7b9fc8bfaf580df1a812e463c6dcb7a3fe7b4ded6b18facc3d7ff1c",
+    "epub/book.css": "fa601b153288f359fb96eef4bac784728a65e5fa3f433cea36fb21cdbb45abfa",
+    "epub/chapter.xhtml": "e0c3f04301ffec3d26730020405ef64b460ddf00f4f9739ccee9c4d0cedd60ab",
+    "print/main.tex": "4fb745ee9d4717bd16d1c91f524e466278ded9af722e222379db14e9720d94e2"
+  },
+  "essays": {
+    "README.md": "10aa53d9046a1eb7568af72cd3357bfa497d92b553cc2ee7b0f825edef0ef366",
+    "epub/book.css": "ec1de70a953bf4a0dfd2b89fcbf2babc53c6754dc4119c275f53f1c6d2928402",
+    "epub/chapter.xhtml": "0ba0d65bd2cae286dd616816f200edbeb70a2840aaef955b3e3f38bb8077952e",
+    "print/main.tex": "4dc41cc7901055af967f26765ac19519e70209af6e8b46987ffd6d51f782995e"
+  },
+  "academic": {
+    "README.md": "f366e7b06e251dfbcd89cc0ff370d82c01bdd93c84b262882fccf30350740d6b",
+    "epub/book.css": "6284dfa23969226129fdf4ec255490dfdf337079143fc5e3a1b970f7cc79f859",
+    "epub/chapter.xhtml": "b5a810083bddd59421f574d8fc82ca355e73e49997ffec4351b62d1d293eaab0",
+    "print/main.tex": "0db88b9c290e9074f16117054a6a9d1b94a64f0851e99d272169613c3f12a031"
+  }
+}

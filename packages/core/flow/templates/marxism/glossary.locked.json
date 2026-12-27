@@ -1,0 +1,2219 @@
+{
+  "schema_version": "1.0.0",
+  "taxonomy_version": "2.0.0",
+  "categories": [
+    {
+      "id": "marxism.philosophy",
+      "name": "哲学"
+    },
+    {
+      "id": "marxism.economy",
+      "name": "政治经济学"
+    },
+    {
+      "id": "marxism.politics",
+      "name": "政治"
+    },
+    {
+      "id": "marxism.sociology",
+      "name": "社会学"
+    },
+    {
+      "id": "marxism.history",
+      "name": "历史"
+    },
+    {
+      "id": "marxism.soviet",
+      "name": "苏联马克思主义术语"
+    },
+    {
+      "id": "marxism.china",
+      "name": "中国马克思主义术语"
+    }
+  ],
+  "persons": [],
+  "terminology": [
+    {
+      "id": "term.marxism.absolute-grundrente",
+      "source_form": {
+        "text": "absolute Grundrente",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "absolute Rente",
+          "language": "de",
+          "usage": "accepted"
+        },
+        {
+          "text": "absolute ground rent",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "绝对地租",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.abstrakt-menschliche-arbeit",
+      "source_form": {
+        "text": "abstrakt menschliche Arbeit",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "abstract human labour",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "抽象人类劳动",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.abstrakte-arbeit",
+      "source_form": {
+        "text": "abstrakte Arbeit",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "abstract labour",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "抽象劳动",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.allgemeine-profitrate",
+      "source_form": {
+        "text": "allgemeine Profitrate",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "general rate of profit",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "一般利润率",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.aneignung",
+      "source_form": {
+        "text": "Aneignung",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "appropriation",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "领有",
+        "language": "zh-Hans"
+      },
+      "note": "明示重新取得才加“重新”。"
+    },
+    {
+      "id": "term.marxism.anerkennung",
+      "source_form": {
+        "text": "Anerkennung",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.philosophy"
+      ],
+      "aliases": [
+        {
+          "text": "recognition",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "承认",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.arbeit",
+      "source_form": {
+        "text": "Arbeit",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "labour",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "劳动",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.arbeiter",
+      "source_form": {
+        "text": "Arbeiter",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.sociology"
+      ],
+      "aliases": [
+        {
+          "text": "worker",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "劳动者",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.arbeiter.wage-worker",
+      "source_form": {
+        "text": "Arbeiter",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "target_form": {
+        "text": "工人",
+        "language": "zh-Hans"
+      },
+      "note": "资本主义雇佣关系。"
+    },
+    {
+      "id": "term.marxism.arbeitskraft",
+      "source_form": {
+        "text": "Arbeitskraft",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "labour-power",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "劳动力",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.arbeitsvermoegen",
+      "source_form": {
+        "text": "Arbeitsvermögen",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "capacity for labour",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "劳动能力",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.aufhebung",
+      "source_form": {
+        "text": "Aufhebung",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.philosophy"
+      ],
+      "aliases": [
+        {
+          "text": "sublation",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "扬弃",
+        "language": "zh-Hans"
+      },
+      "note": "既否定又以改变的方式保存。"
+    },
+    {
+      "id": "term.marxism.aufhebung.abolition",
+      "source_form": {
+        "text": "Aufhebung",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.politics"
+      ],
+      "aliases": [
+        {
+          "text": "abolition",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "废除",
+        "language": "zh-Hans"
+      },
+      "note": "废除制度。"
+    },
+    {
+      "id": "term.marxism.aufhebung.cancellation",
+      "source_form": {
+        "text": "Aufhebung",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.politics"
+      ],
+      "aliases": [
+        {
+          "text": "cancellation",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "取消",
+        "language": "zh-Hans"
+      },
+      "note": "使限制或个别规定失效。"
+    },
+    {
+      "id": "term.marxism.besitz",
+      "source_form": {
+        "text": "Besitz",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "possession",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "占有",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.bestimmung",
+      "source_form": {
+        "text": "Bestimmung",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.philosophy"
+      ],
+      "aliases": [
+        {
+          "text": "determination",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "规定",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.bodenpreis",
+      "source_form": {
+        "text": "Bodenpreis",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "price of land",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "土地价格",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.buergerliche-gesellschaft",
+      "source_form": {
+        "text": "bürgerliche Gesellschaft",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.sociology"
+      ],
+      "aliases": [
+        {
+          "text": "civil society",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "市民社会",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.buergerliche-gesellschaft.bourgeois-society",
+      "source_form": {
+        "text": "bürgerliche Gesellschaft",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.history"
+      ],
+      "aliases": [
+        {
+          "text": "bourgeois society",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "资产阶级社会",
+        "language": "zh-Hans"
+      },
+      "note": "资产阶级占支配地位的社会形态。"
+    },
+    {
+      "id": "term.marxism.charaktermaske",
+      "source_form": {
+        "text": "Charaktermaske",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "character mask",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "人格面具",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.darstellung",
+      "source_form": {
+        "text": "Darstellung",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.philosophy"
+      ],
+      "aliases": [
+        {
+          "text": "exposition",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "阐述",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.darstellung.presentation",
+      "source_form": {
+        "text": "Darstellung",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.philosophy"
+      ],
+      "aliases": [
+        {
+          "text": "presentation",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "呈现",
+        "language": "zh-Hans"
+      },
+      "note": "事物或关系自身的展现。"
+    },
+    {
+      "id": "term.marxism.darstellungsweise",
+      "source_form": {
+        "text": "Darstellungsweise",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.philosophy"
+      ],
+      "aliases": [
+        {
+          "text": "method of presentation",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "阐述方法",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.differentialrente",
+      "source_form": {
+        "text": "Differentialrente",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "differential rent",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "级差地租",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.differentialrente-i",
+      "source_form": {
+        "text": "Differentialrente I",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "differential rent I",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "级差地租 I",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.differentialrente-ii",
+      "source_form": {
+        "text": "Differentialrente II",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "differential rent II",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "级差地租 II",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.ding",
+      "source_form": {
+        "text": "Ding",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.philosophy"
+      ],
+      "aliases": [
+        {
+          "text": "thing",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "物",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.durchschnittsprofit",
+      "source_form": {
+        "text": "Durchschnittsprofit",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "average profit",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "平均利润",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.eigentum",
+      "source_form": {
+        "text": "Eigentum",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "property",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "所有",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.eigentum.title",
+      "source_form": {
+        "text": "Eigentum",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.politics"
+      ],
+      "aliases": [
+        {
+          "text": "ownership",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "所有权",
+        "language": "zh-Hans"
+      },
+      "note": "法权上的对物权利。"
+    },
+    {
+      "id": "term.marxism.eigentum.assets",
+      "source_form": {
+        "text": "Eigentum",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "target_form": {
+        "text": "财产",
+        "language": "zh-Hans"
+      },
+      "note": "可持有或移转的具体资产。"
+    },
+    {
+      "id": "term.marxism.entaeusserung",
+      "source_form": {
+        "text": "Entäußerung",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.philosophy"
+      ],
+      "aliases": [
+        {
+          "text": "externalization",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "外化",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.entaeusserung.transfer",
+      "source_form": {
+        "text": "Entäußerung",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.politics"
+      ],
+      "aliases": [
+        {
+          "text": "alienation",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "让与",
+        "language": "zh-Hans"
+      },
+      "note": "所有物转给他人。"
+    },
+    {
+      "id": "term.marxism.entaeusserung.relinquishment",
+      "source_form": {
+        "text": "Entäußerung",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.politics"
+      ],
+      "aliases": [
+        {
+          "text": "relinquishment",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "放弃",
+        "language": "zh-Hans"
+      },
+      "note": "抛弃所有物，不转给他人。"
+    },
+    {
+      "id": "term.marxism.entfremdung",
+      "source_form": {
+        "text": "Entfremdung",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.philosophy"
+      ],
+      "aliases": [
+        {
+          "text": "estrangement",
+          "language": "en",
+          "usage": "recognition_only"
+        },
+        {
+          "text": "alienation",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "异化",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.entgegenstaendlichung",
+      "source_form": {
+        "text": "Entgegenständlichung",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.philosophy"
+      ],
+      "aliases": [
+        {
+          "text": "loss of objectivity",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "对象性剥离",
+        "language": "zh-Hans"
+      },
+      "note": "限《巴黎手稿》评黑格尔的相关语境。"
+    },
+    {
+      "id": "term.marxism.erscheinen",
+      "source_form": {
+        "text": "erscheinen",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.philosophy"
+      ],
+      "aliases": [
+        {
+          "text": "to appear",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "显现",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.erscheinung",
+      "source_form": {
+        "text": "Erscheinung",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.philosophy"
+      ],
+      "aliases": [
+        {
+          "text": "appearance",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "显象",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.erscheinungsform",
+      "source_form": {
+        "text": "Erscheinungsform",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "form of appearance",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "显现形式",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.erwerbsarbeit",
+      "source_form": {
+        "text": "Erwerbsarbeit",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "gainful labour",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "营利劳动",
+        "language": "zh-Hans"
+      },
+      "note": "限《穆勒评注》通过交换取得收入的劳动。"
+    },
+    {
+      "id": "term.marxism.fetischcharakter",
+      "source_form": {
+        "text": "Fetischcharakter",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "fetish character",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "拜物教性质",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.fetischismus",
+      "source_form": {
+        "text": "Fetischismus",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "fetishism",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "拜物教",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.formbestimmung",
+      "source_form": {
+        "text": "Formbestimmung",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "form determination",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "形式规定",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.formelle-subsumtion",
+      "source_form": {
+        "text": "formelle Subsumtion",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "formal subsumption",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "形式隶属",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.forschungsweise",
+      "source_form": {
+        "text": "Forschungsweise",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.philosophy"
+      ],
+      "aliases": [
+        {
+          "text": "method of inquiry",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "研究方法",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.gattungswesen",
+      "source_form": {
+        "text": "Gattungswesen",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.philosophy"
+      ],
+      "aliases": [
+        {
+          "text": "species-being",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "类存在者",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.gattungswesen.essence",
+      "source_form": {
+        "text": "Gattungswesen",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.philosophy"
+      ],
+      "target_form": {
+        "text": "类本质",
+        "language": "zh-Hans"
+      },
+      "note": "作为类的人的共同本质。"
+    },
+    {
+      "id": "term.marxism.gegensatz",
+      "source_form": {
+        "text": "Gegensatz",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.philosophy"
+      ],
+      "aliases": [
+        {
+          "text": "opposition",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "对立",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.gemeinde",
+      "source_form": {
+        "text": "Gemeinde",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.sociology"
+      ],
+      "aliases": [
+        {
+          "text": "local community",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "地方共同体",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.gemeinde.village",
+      "source_form": {
+        "text": "Gemeinde",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.sociology"
+      ],
+      "aliases": [
+        {
+          "text": "village commune",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "村社",
+        "language": "zh-Hans"
+      },
+      "note": "村落组织。"
+    },
+    {
+      "id": "term.marxism.gemeinschaft",
+      "source_form": {
+        "text": "Gemeinschaft",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.sociology"
+      ],
+      "aliases": [
+        {
+          "text": "community",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "共同体",
+        "language": "zh-Hans"
+      },
+      "note": "有共同生活或历史联系的群体。"
+    },
+    {
+      "id": "term.marxism.gemeinwesen",
+      "source_form": {
+        "text": "Gemeinwesen",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.sociology"
+      ],
+      "aliases": [
+        {
+          "text": "community",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "共同体",
+        "language": "zh-Hans"
+      },
+      "note": "个人与生产条件发生关系所依托的整体。"
+    },
+    {
+      "id": "term.marxism.gemeinwesen.common-being",
+      "source_form": {
+        "text": "Gemeinwesen",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.philosophy"
+      ],
+      "aliases": [
+        {
+          "text": "common being",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "共同存在",
+        "language": "zh-Hans"
+      },
+      "note": "人在共同活动中的存在方式。"
+    },
+    {
+      "id": "term.marxism.gemeinwesen.polity",
+      "source_form": {
+        "text": "Gemeinwesen",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.politics"
+      ],
+      "aliases": [
+        {
+          "text": "polity",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "政治共同体",
+        "language": "zh-Hans"
+      },
+      "note": "政治组织及共同生活。"
+    },
+    {
+      "id": "term.marxism.gesellschaftlich-notwendige-arbeitszeit",
+      "source_form": {
+        "text": "gesellschaftlich notwendige Arbeitszeit",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "socially necessary labour-time",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "社会必要劳动时间",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.gesellschaftliche-form",
+      "source_form": {
+        "text": "gesellschaftliche Form",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "social form",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "社会形式",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.grundeigentum",
+      "source_form": {
+        "text": "Grundeigentum",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "landownership",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "土地所有",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.grundeigentum.title",
+      "source_form": {
+        "text": "Grundeigentum",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.politics"
+      ],
+      "target_form": {
+        "text": "土地所有权",
+        "language": "zh-Hans"
+      },
+      "note": "土地权利的归属、转让或排他行使。"
+    },
+    {
+      "id": "term.marxism.grundrente",
+      "source_form": {
+        "text": "Grundrente",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "ground rent",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "地租",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.haben",
+      "source_form": {
+        "text": "Haben",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.philosophy"
+      ],
+      "aliases": [
+        {
+          "text": "having",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "拥有",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.konkrete-nuetzliche-arbeit",
+      "source_form": {
+        "text": "konkrete nützliche Arbeit",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "concrete useful labour",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "具体有用劳动",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.kostpreis",
+      "source_form": {
+        "text": "Kostpreis",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "cost price",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "成本价格",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.lebendige-arbeit",
+      "source_form": {
+        "text": "lebendige Arbeit",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "living labour",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "活劳动",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.mehrarbeit",
+      "source_form": {
+        "text": "Mehrarbeit",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "surplus labour",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "剩余劳动",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.mehrwert",
+      "source_form": {
+        "text": "Mehrwert",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "surplus value",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "剩余价值",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.monopolrente",
+      "source_form": {
+        "text": "Monopolrente",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "monopoly rent",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "垄断地租",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.moralitaet",
+      "source_form": {
+        "text": "Moralität",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.philosophy"
+      ],
+      "aliases": [
+        {
+          "text": "morality",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "道德",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.notwendige-arbeit",
+      "source_form": {
+        "text": "notwendige Arbeit",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "necessary labour",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "必要劳动",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.pachtgeld",
+      "source_form": {
+        "text": "Pachtgeld",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "lease payment",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "租金",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.personifikation",
+      "source_form": {
+        "text": "Personifikation",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "personification",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "人格化",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.personifikation.bearer",
+      "source_form": {
+        "text": "Personifikation",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "target_form": {
+        "text": "人格化的承担者",
+        "language": "zh-Hans"
+      },
+      "note": "具体角色，如资本家。"
+    },
+    {
+      "id": "term.marxism.privateigentum",
+      "source_form": {
+        "text": "Privateigentum",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "private property",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "私人所有",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.privateigentum.assets",
+      "source_form": {
+        "text": "Privateigentum",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "target_form": {
+        "text": "私有财产",
+        "language": "zh-Hans"
+      },
+      "note": "可持有或交换的具体财物。"
+    },
+    {
+      "id": "term.marxism.privateigentum.institution",
+      "source_form": {
+        "text": "Privateigentum",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.politics"
+      ],
+      "target_form": {
+        "text": "私有制",
+        "language": "zh-Hans"
+      },
+      "note": "私有制度整体。"
+    },
+    {
+      "id": "term.marxism.produktionspreis",
+      "source_form": {
+        "text": "Produktionspreis",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "price of production",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "生产价格",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.profit",
+      "source_form": {
+        "text": "Profit",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "profit",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "利润",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.reale-widersprueche",
+      "source_form": {
+        "text": "reale Widersprüche",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.philosophy"
+      ],
+      "aliases": [
+        {
+          "text": "real contradictions",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "现实矛盾",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.reelle-subsumtion",
+      "source_form": {
+        "text": "reelle Subsumtion",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "real subsumption",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "实际隶属",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.sache",
+      "source_form": {
+        "text": "Sache",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.philosophy"
+      ],
+      "aliases": [
+        {
+          "text": "thing",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "物",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.sache.matter",
+      "source_form": {
+        "text": "Sache",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.philosophy"
+      ],
+      "aliases": [
+        {
+          "text": "matter",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "事情",
+        "language": "zh-Hans"
+      },
+      "note": "所讨论的事项或题旨。"
+    },
+    {
+      "id": "term.marxism.sache.object-form",
+      "source_form": {
+        "text": "Sache",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "target_form": {
+        "text": "物象",
+        "language": "zh-Hans"
+      },
+      "note": "社会关系呈现为物的形式。"
+    },
+    {
+      "id": "term.marxism.sache-selbst",
+      "source_form": {
+        "text": "Sache selbst",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.philosophy"
+      ],
+      "aliases": [
+        {
+          "text": "die Sache selbst",
+          "language": "de",
+          "usage": "accepted"
+        },
+        {
+          "text": "the matter itself",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "事情本身",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.sachliche-abhaengigkeit",
+      "source_form": {
+        "text": "sachliche Abhängigkeit",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.sociology"
+      ],
+      "aliases": [
+        {
+          "text": "objective dependence",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "以物为中介的依赖",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.schein",
+      "source_form": {
+        "text": "Schein",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.philosophy"
+      ],
+      "aliases": [
+        {
+          "text": "semblance",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "映像",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.setzung",
+      "source_form": {
+        "text": "Setzung",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.philosophy"
+      ],
+      "aliases": [
+        {
+          "text": "positing",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "设定",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.sittlichkeit",
+      "source_form": {
+        "text": "Sittlichkeit",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.philosophy"
+      ],
+      "aliases": [
+        {
+          "text": "ethical life",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "伦理生活",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.sittlichkeit.title",
+      "source_form": {
+        "text": "Sittlichkeit",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.philosophy"
+      ],
+      "target_form": {
+        "text": "伦理",
+        "language": "zh-Hans"
+      },
+      "note": "沿用既有书名或标题。"
+    },
+    {
+      "id": "term.marxism.stofflicher-inhalt",
+      "source_form": {
+        "text": "stofflicher Inhalt",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "material content",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "物质内容",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.subsumtion",
+      "source_form": {
+        "text": "Subsumtion",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "subsumption",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "隶属",
+        "language": "zh-Hans"
+      },
+      "note": "资本对劳动过程的支配。"
+    },
+    {
+      "id": "term.marxism.subsumtion.logic",
+      "source_form": {
+        "text": "Subsumtion",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.philosophy"
+      ],
+      "target_form": {
+        "text": "归摄",
+        "language": "zh-Hans"
+      },
+      "note": "黑格尔逻辑中的概念归属。"
+    },
+    {
+      "id": "term.marxism.surplusprofit",
+      "source_form": {
+        "text": "Surplusprofit",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "surplus profit",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "超额利润",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.tauschwert",
+      "source_form": {
+        "text": "Tauschwert",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "exchange-value",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "交换价值",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.verdinglichung",
+      "source_form": {
+        "text": "Verdinglichung",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "reification",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "物化",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.vergegenstaendlichte-arbeit",
+      "source_form": {
+        "text": "vergegenständlichte Arbeit",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "objectified labour",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "对象化劳动",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.vergegenstaendlichung",
+      "source_form": {
+        "text": "Vergegenständlichung",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.philosophy"
+      ],
+      "aliases": [
+        {
+          "text": "objectification",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "对象化",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.verkehr",
+      "source_form": {
+        "text": "Verkehr",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.sociology"
+      ],
+      "aliases": [
+        {
+          "text": "intercourse",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "交往",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.verkehr.commerce",
+      "source_form": {
+        "text": "Verkehr",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "commerce",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "交易往来",
+        "language": "zh-Hans"
+      },
+      "note": "商业贸易、买卖或货物流通。"
+    },
+    {
+      "id": "term.marxism.verkehrsform",
+      "source_form": {
+        "text": "Verkehrsform",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.history"
+      ],
+      "aliases": [
+        {
+          "text": "form of intercourse",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "交往形式",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.versachlichung",
+      "source_form": {
+        "text": "Versachlichung",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "conversion into entities",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "物象化",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.verselbstaendigung",
+      "source_form": {
+        "text": "Verselbständigung",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.sociology"
+      ],
+      "aliases": [
+        {
+          "text": "autonomization",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "独立化",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.verwertung",
+      "source_form": {
+        "text": "Verwertung",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "valorization",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "价值增殖",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.voraussetzung",
+      "source_form": {
+        "text": "Voraussetzung",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.history"
+      ],
+      "aliases": [
+        {
+          "text": "presupposition",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "前提",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.wertform",
+      "source_form": {
+        "text": "Wertform",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "value-form",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "价值形式",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.wertgegenstaendlichkeit",
+      "source_form": {
+        "text": "Wertgegenständlichkeit",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.economy"
+      ],
+      "aliases": [
+        {
+          "text": "value-objectivity",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "价值对象性",
+        "language": "zh-Hans"
+      }
+    },
+    {
+      "id": "term.marxism.widerspruch",
+      "source_form": {
+        "text": "Widerspruch",
+        "language": "de"
+      },
+      "category_ids": [
+        "marxism.philosophy"
+      ],
+      "aliases": [
+        {
+          "text": "contradiction",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "target_form": {
+        "text": "矛盾",
+        "language": "zh-Hans"
+      }
+    }
+  ],
+  "abbreviations": [],
+  "non_translate": [],
+  "policy_sha256": "ac4eb4d0846edc258f246576fe300692361e457f43f44aeef79ead9bedf78fb9"
+}

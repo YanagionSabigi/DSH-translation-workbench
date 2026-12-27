@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="176" height="144" viewBox="0 0 176 144" role="img" aria-label="DSH 翻译工作台">
+<defs>
+<pattern id="dots" width="5" height="5" patternUnits="userSpaceOnUse">
+<circle cx="1" cy="1" r=".8" fill="#1e625c">
+</circle>
+</pattern>
+</defs>
+<circle cx="100" cy="74" r="62" fill="url(#dots)" opacity=".32">
+</circle>
+<g transform="rotate(9 105 73)" stroke="#1e625c" stroke-width="1.7">
+<path d="M62 16h82v106H62z" fill="#ffffff">
+</path>
+<path d="M101 30h30M101 37h30M101 44h18M101 94h30M101 101h22" fill="none">
+</path>
+<path d="M105 64q14 29 26-9M103 80h30M112 54v31" fill="none">
+</path>
+</g>
+<g transform="rotate(-11 60 75)">
+<rect x="22" y="25" width="78" height="104" rx="4" fill="#ffffff" stroke="#1e625c" stroke-width="1.6">
+</rect>
+<rect x="22" y="21" width="78" height="102" rx="4" fill="#1e625c">
+</rect>
+<path d="M31 22v100M41 37h48m-48 4h22m-22 63h30" stroke="#ffffff" opacity=".7">
+</path>
+<text x="40" y="82" fill="#ffffff" font-family="Georgia,serif" font-size="36" font-style="italic">Aa</text>
+<path d="M75 92h11v44l-5.5-5-5.5 5Z" fill="#f59e0b">
+</path>
+</g>
+</svg>
