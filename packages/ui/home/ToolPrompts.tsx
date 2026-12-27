@@ -1,6 +1,6 @@
 import React,{useId,useState} from 'react'
 import type {SessionAccess} from '../../contracts/session.ts'
-import {DraftResult,fillDraft,type Receipt} from '../flow/Draft.tsx'
+import {DraftResult,useFillDraft,type Receipt} from '../flow/Draft.tsx'
 import {checks,configurationPrompt,presets,type Check} from './tool-prompts.ts'
 
 export function ToolPrompts({session,panel,selected,select}:{
@@ -11,6 +11,7 @@ export function ToolPrompts({session,panel,selected,select}:{
   const result=draft?.tools===selected?draft:undefined
   const help=useId()
   const text=configurationPrompt(selected)
+  const fillDraft=useFillDraft(session,selected)
   const preview=<textarea aria-label="配置提示词预览" rows={8} readOnly value={text} onFocus={e=>e.currentTarget.select()}/>
   return <details className="tg-prompts" ref={panel}>
     <summary>
@@ -41,7 +42,7 @@ export function ToolPrompts({session,panel,selected,select}:{
       </details>}
       <div className="row wrapRow">
         <button type="button" className="primary" disabled={!text} aria-describedby={help}
-          onClick={()=>receive({tools:selected,receipt:session&&fillDraft(session,text)})}>生成配置提示词</button>
+          onClick={()=>session?fillDraft(text,receipt=>receive({tools:selected,receipt})):receive({tools:selected})}>生成配置提示词</button>
       </div>
       {result&&(result.receipt?<DraftResult portable={false} value={result.receipt} session={session} label="配置提示词"/>:preview)}
     </div>

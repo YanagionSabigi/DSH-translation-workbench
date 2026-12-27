@@ -1,6 +1,6 @@
 import type {MaterialRequest} from '../../contracts/book-material.ts'
 import type {DraftRequest} from '../../contracts/book-draft.ts'
-import type {SessionAccess,SessionRequest} from '../../contracts/session.ts'
+import type {SessionAccess,SessionRequest,SessionInfo,WorkspaceBinding} from '../../contracts/session.ts'
 import type {Request as FlowRequest} from '../../contracts/flow.ts'
 import type {ToolRequest} from '../../contracts/tools.ts'
 import type {ApiRequest} from '../../contracts/index.ts'
@@ -10,23 +10,86 @@ import type {StudioRequest} from '../../contracts/studio.ts'
 import type {PublicationRequest} from '../../contracts/publication.ts'
 
 type Remote = (body: string) => Promise<{ok:boolean, value?:string}>
-export function createClient(run: Remote,scope?:{id:string}&Pick<SessionAccess,'draft'|'weReadSkill'|'creator'>): Workbench {
-  async function request(payload: FlowRequest | ToolRequest | ApiRequest | PublicationRequest | StudioRequest | DraftRequest | MaterialRequest | {type:'workspace.v1'}) {
-    const envelope:SessionRequest|typeof payload=scope?{type:'session.v1',session:scope.id,body:payload}:payload
+type Scope=Pick<SessionAccess,'draft'|'weReadSkill'|'creator'>&{
+  id:string
+  workspace?:{
+    bind:(info:WorkspaceBinding)=>void
+    check:()=>boolean
+    invalidate:()=>void
+    draftRevision:()=>number|undefined
+  }
+}
+export function createClient(run: Remote,scope?:Scope): Workbench {
+  type BookRequest=FlowRequest | PublicationRequest | StudioRequest | DraftRequest | MaterialRequest | {type:'workspace.v1'|'workspace-check.v1'}
+  type Workspace=SessionInfo&WorkspaceBinding
+  let workspace:WorkspaceBinding|undefined,opening:Promise<Workspace>|undefined
+  async function request(payload: BookRequest | ToolRequest | ApiRequest) {
+    const envelope:SessionRequest|typeof payload=scope?{type:'session.v1',session:scope.id,binding:workspace?.binding,body:payload}:payload
     const reply = await run(JSON.stringify(envelope))
     if (!reply.ok || !reply.value) throw Error('连接已中断，请刷新并核对任务记录。')
     const response = JSON.parse(reply.value)
-    if (!response.ok) throw Error(response.message)
+    if (!response.ok) {
+      if(response.code==='SESSION')scope?.workspace?.invalidate()
+      throw Error(response.message)
+    }
     return response.data
   }
+  // The three home queries start together. Only the first workspace lookup
+  // may omit the precondition. Polls must never silently rebind an open tab.
+  async function book(payload:BookRequest){
+    if(scope&&!workspace){
+      opening??=request({type:'workspace.v1'}).then((info:Workspace)=>{
+        const {workspaceId,environmentId,path,binding}=info
+        workspace={workspaceId,environmentId,path,binding}
+        scope.workspace?.bind(workspace)
+        return info
+      }).finally(()=>{opening=undefined})
+      const info=await opening
+      if(payload.type==='workspace.v1'){
+        check()
+        return info
+      }
+    }
+    check()
+    const data=await request(payload)
+    check()
+    return data
+  }
+  function check(){
+    if(scope?.workspace&&!scope.workspace.check())throw Error('会话或工作区已变化，请核对主目录并重新打开工作台。')
+  }
+  async function confirm(signal?:AbortSignal){
+    if(signal?.aborted)return false
+    if(!scope?.workspace)return true
+    if(!workspace)return false
+    try{return await book({type:'workspace-check.v1'})===true&&!signal?.aborted}
+    catch{return false}
+  }
+  // A directory can disappear before the next poll. While the host checks
+  // the binding, edits to the composer also retire a requested override.
+  const draft:SessionAccess['draft']=async(text,when='keep',signal)=>{
+    if(!scope)return 'blocked'
+    try{
+      const guard=when==='keep'?undefined:scope.workspace
+      const revision=guard?.draftRevision()
+      if(guard&&revision===undefined)return 'blocked'
+      if(!await confirm(signal)||signal?.aborted)return 'blocked'
+      if(guard&&revision!==guard.draftRevision())return 'blocked'
+      return scope.draft(text,when,signal)
+    }catch{return 'blocked'}
+  }
+  const creator=scope?.creator
   return {
-    session:scope?{info:()=>request({type:'workspace.v1'}),prepare:selection=>request({...selection,type:'book-draft.v1'}),
-      materials:(source,action)=>request({type:'book-material.v1',source,action}),draft:scope.draft,
-      weReadSkill:scope.weReadSkill,creator:scope.creator}:undefined,
-    flow:action=>request({...action,type:'flow.v1'} as FlowRequest),
+    session:scope?{info:()=>book({type:'workspace.v1'}),prepare:selection=>book({...selection,type:'book-draft.v1'}),
+      materials:(source,action)=>book({type:'book-material.v1',source,action}),draft,
+      weReadSkill:scope.weReadSkill,creator:creator&&{
+        route:creator.route,
+        load:async(route,text,signal)=>await confirm(signal)?creator.load(route,text,signal):'changed',
+      }}:undefined,
+    flow:action=>book({...action,type:'flow.v1'} as FlowRequest),
     tools:action=>request({...action,type:'tools.v1'} as ToolRequest),
-    studio:action=>request({...action,type:'studio.v1'} as StudioRequest),
-    publication:action => request({...action,type:'publication.v1'} as PublicationRequest),
+    studio:action=>book({...action,type:'studio.v1'} as StudioRequest),
+    publication:action => book({...action,type:'publication.v1'} as PublicationRequest),
     catalog:() => request({type:'catalog'}),
     init:input => request({type:'init',input}),
     open:project_id => request({type:'open',project_id}),

@@ -2,7 +2,7 @@ import React,{useEffect,useMemo,useRef,useState} from 'react'
 import type {Material} from '../../contracts/book-material.ts'
 import {repairFindingsPrompt} from '../../contracts/round-instructions.ts'
 import {visualBatchLimit,type VisualOperation,type VisualState,type VisualRow,type VisualChoice,type VisualTask} from '../../contracts/visual-review.ts'
-import {DraftResult,fillDraft,type Receipt} from './Draft.tsx'
+import {DraftResult,useFillDraft,type Receipt} from './Draft.tsx'
 import {Pager} from './Materials.tsx'
 import {editionName,fileDate,message,type Library} from './library.ts'
 import {Comparison,FormulaEditor,Proof,SourceLine} from './VisualContent.tsx'
@@ -23,6 +23,7 @@ export function VisualReview(props:Props){
   const [files,list]=useState<Material[]>([]),[chosen,choose]=useState<Material>()
   const [state,set]=useState<VisualState>()
   const [loading,load]=useState(true),[error,warn]=useState(''),[receipt,show]=useState<Receipt>()
+  const fillDraft=useFillDraft(l.session,chosen?.key)
   const seq=useRef(0),picked=useRef(initial)
   async function open(preferred?:Material,refresh=false){
     const n=++seq.current
@@ -49,7 +50,7 @@ export function VisualReview(props:Props){
     void open(picked.current,true)
     return ()=>{seq.current++}
   },[version,l.visualSources])
-  const repair=(file:Material)=>show(fillDraft(l.session,repairFindingsPrompt(file.path,state?.badIndices??[],state?.duplicateIds??[])))
+  const repair=(file:Material)=>fillDraft(repairFindingsPrompt(file.path,state?.badIndices??[],state?.duplicateIds??[]),show)
   return <div className="q-visual">
     <style>{visualStyles}</style>
     <div className="v-file">
@@ -123,6 +124,7 @@ function VisualSheet({library:l,initial,useBasis}:{library:Library,initial:Visua
   const [selected,pick]=useState<Record<string,string>>({})
   const [kind,filter]=useState('all'),[suspects,limit]=useState(false),[query,search]=useState(''),[index,page]=useState(0)
   const [busy,wait]=useState(false),[warning,warn]=useState(''),[receipt,show]=useState<Receipt>()
+  const fillDraft=useFillDraft(l.session,initial.source.key)
   const [editor,edit]=useState<VisualRow>(),[reject,rejecting]=useState<string>(),[cancel,confirm]=useState(false)
   const [compare,switchTo]=useState(initial.current?.status==='compare')
   const top=useRef<HTMLDivElement>(null),flight=useRef(false),returnTo=useRef<string>()
@@ -143,7 +145,7 @@ function VisualSheet({library:l,initial,useBasis}:{library:Library,initial:Visua
   const backToTop=()=>top.current?.scrollIntoView({block:'start'})
   function reset(){page(0);filter('all');search('');limit(false)}
   function toggle(next:boolean){reset();switchTo(next);warn('');show(undefined)}
-  function fill(text:string){show(fillDraft(l.session,text))}
+  function fill(text:string){void fillDraft(text,show)}
   async function act(op:Change<Mutation>){
     if(flight.current)return
     flight.current=true;wait(true);warn('');show(undefined)

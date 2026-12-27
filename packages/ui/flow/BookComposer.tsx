@@ -16,7 +16,7 @@ import {VisualReview} from './VisualReview.tsx'
 import {ReviewPanel,emptyReview,type ReviewDraft} from './ReviewPanel.tsx'
 import type {FlowView,Mode,TrialPages} from '../../contracts/flow.ts'
 import type {SessionAccess} from '../../contracts/session.ts'
-import {DraftResult,fillDraft,type Receipt} from './Draft.tsx'
+import {DraftResult,useFillDraft,type Receipt} from './Draft.tsx'
 
 export type TaskGroup='quick'|'layout'|'checks'|'review'
 export type ComposerContext={subpage:boolean,stage:Stage,group:TaskGroup,hasContext:boolean,editing:boolean}
@@ -201,6 +201,7 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
   const draftVersion=useRef(0)
   const bindings=[basis,withGlossary?lexicon:undefined,needsOutput(stage)?cover:undefined,
     stage==='review'?attachment:undefined].map(m=>!m?'':references.some(f=>f.key===m.key)?m.key:'stale').join('|')
+  const fillDraft=useFillDraft(session,bindings,verifiedSelection,scan?.engine,scan?.mode)
   useLayoutEffect(()=>{
     draftVersion.current++
     set(undefined)
@@ -287,12 +288,14 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
       const choice:Choice={...prefs,stage:which,layoutOnly,template,failure,checks,pages,uncertain,options,style,scan,
         delegate:useAgents(which),review:review.source,reading:review.reading,allNotes:review.allNotes}
       const text=composeBookPrompt(choice,files)
-      const result=panel.current.getClientRects().length?fillDraft(session,text):{outcome:'blocked' as const,text}
       // An older host without a per-task edition cannot safely identify a return.
       const follow=files.edition?{outputs:draftOutputs(choice,files).filter(o=>o.group),
         needsToolTip:which==='checks'||(needsOutput(which)&&format==='pdf')||useAgents(which)}:undefined
-      set({...result,follow})
-      if(result.outcome==='applied')followDraft(follow)
+      if(!panel.current.getClientRects().length)set({outcome:'blocked',text,follow})
+      else await fillDraft(text,result=>{
+        set({...result,follow})
+        if(result.outcome==='applied')followDraft(follow)
+      })
     }catch(e){if(mounted.current&&draftVersion.current===version)warn(e instanceof Error?e.message:'未能准备提示词，请重新打开项目。')}
     finally{pending.current=false;if(mounted.current)wait(false)}
   }

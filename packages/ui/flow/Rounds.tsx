@@ -3,7 +3,7 @@ import type {Material} from '../../contracts/book-material.ts'
 import {canAccept,decisionLabel,resolved,wording,type Decision,type ReviewRow,type RoundOperation,type RoundState,type SavedDecision} from '../../contracts/review-round.ts'
 import type {Sheet} from '../../contracts/round-sheet.ts'
 import {compare} from '../reading.ts'
-import {DraftResult,fillDraft,type Receipt} from './Draft.tsx'
+import {DraftResult,useFillDraft,type Receipt} from './Draft.tsx'
 import {message,type Library} from './library.ts'
 import {Mini} from './Materials.tsx'
 
@@ -35,6 +35,7 @@ function isBufferDirty(row:ReviewRow|undefined,vote:SavedDecision|undefined,buf?
 export function useRound(l:Library,file:Material|undefined,sheet:Sheet,open:(item:Material)=>void,initial?:RoundState){
   const [state,set]=useState<RoundState|undefined>(initial)
   const [busy,lock]=useState(false),[error,warn]=useState(''),[receipt,ack]=useState<Receipt&{replyTicket?:string}>()
+  const fillDraft=useFillDraft(l.session,file?.key)
   const [tailNote,setTailNote]=useState('')
   const [autoNext,setAutoNextState]=useState(loadAutoNext)
   const [filter,filterBy]=useState<Filter>(sheet.round>1&&sheet.rows.some(t=>t.question&&t.turn===sheet.round)?'reply':'all')
@@ -230,9 +231,9 @@ export function useRound(l:Library,file:Material|undefined,sheet:Sheet,open:(ite
     run()
   }
   function showDraft(text:string,replyTicket?:string){
-    const result:Receipt=region.current?.isConnected&&region.current.getClientRects().length?
-      fillDraft(l.session,text):{outcome:'blocked',text}
-    ack({...result,replyTicket})
+    if(region.current?.isConnected&&region.current.getClientRects().length)
+      void fillDraft(text,result=>ack({...result,replyTicket}))
+    else ack({outcome:'blocked',text,replyTicket})
   }
   return {
     region,session:l.session,library:l,file,sheet,error,state,receipt,showDraft,busy,send,selectVerified,choices,asked,decided,remaining,

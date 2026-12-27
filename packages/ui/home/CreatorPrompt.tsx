@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react'
 import type {CreatorOutcome,CreatorRoute,SessionAccess} from '../../contracts/session.ts'
-import {DraftResult,fillDraft} from '../flow/Draft.tsx'
+import {DraftResult,useFillDraft} from '../flow/Draft.tsx'
 
 function creatorPrompt(request:string){
   return [
@@ -32,6 +32,7 @@ export function CreatorPrompt({session}:{session?:SessionAccess}){
   const pending=useRef<AbortController>()
   const preview=useRef<HTMLTextAreaElement>(null)
   const text=creatorPrompt(request)
+  const fillDraft=useFillDraft(session,text)
   const mode=session?.creator
   const receipt=useMemo(()=>
     outcome==='applied'||outcome==='blocked'||outcome==='preserved'?{text,outcome}:undefined,[outcome,text])
@@ -44,7 +45,7 @@ export function CreatorPrompt({session}:{session?:SessionAccess}){
   async function load(){
     if(!session||pending.current)return
     if(!mode||route==='manual'){
-      report(fillDraft(session,text).outcome)
+      await fillDraft(text,result=>report(result.outcome))
       return
     }
     const ctl=new AbortController()

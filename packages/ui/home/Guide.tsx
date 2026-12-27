@@ -3,7 +3,7 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
 import type {SessionAccess} from '../../contracts/session.ts'
 import {initializeWorkspace} from '../../contracts/initialize.ts'
-import {DraftResult,fillDraft,type Receipt} from '../flow/Draft.tsx'
+import {DraftResult,useFillDraft,type Receipt} from '../flow/Draft.tsx'
 import {Bookplate,Editions} from '../BookArt.tsx'
 import {Mini} from '../flow/Materials.tsx'
 import {guideStyles} from './guide-style.ts'
@@ -146,6 +146,7 @@ export function Guide({close,settings,session}:{close:()=>void,settings?:()=>voi
   const menu=useRef<HTMLButtonElement>(null)
   const [step,choose]=useState(0)
   const [index,setIndex]=useState(false)
+  const fillDraft=useFillDraft(session,step,index)
   const [playing,play]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const current=chapters[step]
   useLayoutEffect(()=>{
@@ -197,7 +198,8 @@ export function Guide({close,settings,session}:{close:()=>void,settings?:()=>voi
       <div className="tg-bottom row">
         {settings&&<button type="button" className="quiet tg-link" onClick={settings}>配置工具</button>}
         {step===0&&session&&!index&&<button type="button" onClick={()=>{
-          show(receipt?undefined:fillDraft(session,initializeWorkspace))
+          if(receipt)show(undefined)
+          else void fillDraft(initializeWorkspace,show)
           body.current?.scrollTo(0,0)
         }}>{receipt?'返回演示':'填入初始化方案'}</button>}
         {step>0&&<button type="button" className="quiet" onClick={()=>select(step-1)}>上一步</button>}

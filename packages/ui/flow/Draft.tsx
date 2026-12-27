@@ -1,17 +1,29 @@
-import React,{useEffect,useRef,useState} from 'react'
-import type {DraftWhenExists,SessionAccess} from '../../contracts/session.ts'
+import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
+import type {DraftOutcome,DraftWhenExists,SessionAccess} from '../../contracts/session.ts'
 import {forOtherAgent} from '../../contracts/portable.ts'
 
-export type Receipt={outcome:ReturnType<SessionAccess['draft']>,text:string}
-export function fillDraft(session:SessionAccess,text:string,whenExists:DraftWhenExists='keep'):Receipt{
-  try{return {outcome:session.draft(text,whenExists),text}}
-  catch{return {outcome:'blocked',text}}
+export type Receipt={outcome:DraftOutcome,text:string}
+// A host check may still be pending when the user closes a view, picks a
+// different source or asks for a different draft. Retire the previous action.
+export function useFillDraft(session:SessionAccess|undefined,...source:unknown[]){
+  const pending=useRef<AbortController>()
+  useLayoutEffect(()=>()=>pending.current?.abort(),[session,...source])
+  return async(text:string,receive:(value:Receipt)=>void,when:DraftWhenExists='keep')=>{
+    pending.current?.abort()
+    const request=new AbortController()
+    pending.current=request
+    let outcome:DraftOutcome
+    try{outcome=await session?.draft(text,when,request.signal)??'blocked'}
+    catch{outcome='blocked'}
+    if(!request.signal.aborted)receive({outcome,text})
+  }
 }
 
 export function DraftResult({value,session,portable=true,label='提示词',onApplied}:{value:Receipt,portable?:boolean,session?:SessionAccess,label?:string,onApplied?:()=>void}){
   const [copied,mark]=useState<'original'|'agent'>()
   const [failed,warn]=useState<'original'|'agent'>()
-  const [override,setOverride]=useState<'replaced'|'appended'|'blocked'>()
+  const [override,setOverride]=useState<'checking'|'replaced'|'appended'|'blocked'>()
+  const fillDraft=useFillDraft(session,value)
   const copying=useRef(0)
   useEffect(()=>{
     mark(undefined)
@@ -44,20 +56,19 @@ export function DraftResult({value,session,portable=true,label='提示词',onApp
     {transfer}
   </div>
   const canWrite=!!session&&outcome==='preserved'&&override!=='blocked'
+  function apply(when:'replace'|'append'){
+    setOverride('checking')
+    void fillDraft(text,result=>{
+      if(result.outcome==='applied')onApplied?.()
+      setOverride(result.outcome!=='applied'?'blocked':when==='replace'?'replaced':'appended')
+    },when)
+  }
   return <div className="q-draft-result stack">
-    <small role="status">{outcome==='preserved'&&override!=='blocked'?'已有草稿，已保留原内容。':'会话暂时无法填入草稿。'}</small>
+    <small role="status">{outcome==='preserved'&&override!=='blocked'?'已有草稿，已保留原内容。':'会话暂时无法填入草稿。请核对当前会话和工作区，重新打开工作台后再试。'}</small>
     <div className="flow-actions q-draft-actions">
       {canWrite&&<>
-        <button type="button" className="q-draft-replace" onClick={()=>{
-          const res=fillDraft(session,text,'replace')
-          if(res.outcome==='applied')onApplied?.()
-          setOverride(res.outcome==='applied'?'replaced':'blocked')
-        }}>替换聊天框草稿</button>
-        <button type="button" onClick={()=>{
-          const res=fillDraft(session,text,'append')
-          if(res.outcome==='applied')onApplied?.()
-          setOverride(res.outcome==='applied'?'appended':'blocked')
-        }}>追加到末尾</button>
+        <button type="button" className="q-draft-replace" disabled={override==='checking'} onClick={()=>apply('replace')}>替换聊天框草稿</button>
+        <button type="button" disabled={override==='checking'} onClick={()=>apply('append')}>追加到末尾</button>
       </>}
       <button type="button" onClick={()=>void copy('original')}>{copied==='original'?'已复制':'复制'+label}</button>
       {transfer}

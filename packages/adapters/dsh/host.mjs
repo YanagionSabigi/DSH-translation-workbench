@@ -6,12 +6,14 @@ import {pluginName,serviceName} from './descriptor.mjs'
 import {bookAgent} from './book-agent.mjs'
 import {createModel,fixtureModel} from './model.ts'
 import {reserveProjects} from './ownership.ts'
-import {mkdirSync,realpathSync} from 'node:fs'
+import {workspacePathKey} from './workspace.ts'
+import {accessSync,constants,lstatSync,mkdirSync,realpathSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {AsyncLocalStorage} from 'node:async_hooks'
 import {isAbsolute,basename,join,relative} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {tools} from '../../core/tool-environment.ts'
+import {fingerprint} from '../../core/state.ts'
 import {PublicationService} from '../../core/publication.ts'
 import {ExecutionService} from './service.ts'
 
@@ -67,24 +69,53 @@ export default class WorkbenchHost extends TypertRemoteService {
 
   resolveSession(id) {
     if(typeof id!=='string'||!id||id.length>160)throw new WorkbenchError('SESSION','请先打开一个 DSH 会话。')
-    const entry=this.ctx.workspaceRegistry.list().find(w=>w.sessionIds.includes(id))
-    const session=this.ctx.sessions.get(id)
-    const cwd=entry?.path??session?.header.cwd
-    if(!cwd||!isAbsolute(cwd))throw new WorkbenchError('SESSION','当前会话尚未绑定目录，请在 DSH 选择工作区后重开侧栏。')
-    const path=realpathSync.native(cwd)
+    const registry=this.ctx.workspaceRegistry
+    let workspace
+    try{
+      const owners=registry.list().filter(w=>w.sessionIds.includes(id))
+      if(owners.length!==1||typeof owners[0].id!=='string'||!owners[0].id.trim())throw Error()
+      const [entry]=owners
+      const modern='environments' in registry||'defaultEnvironmentId' in entry
+      // 0.2 filters sessionIds by the stored path and has no header listing.
+      // Later hosts also expose indexed headers for sessions that are not live.
+      const session=this.ctx.sessions.get(id)
+      const header=session?session.header:entry.getSessionHeaders?.().find(h=>h.id===id)
+      if((session||modern||entry.getSessionHeaders)&&header?.id!==id)throw Error()
+      // Both host generations store physical directories. A link installed
+      // since registration must not silently grant access to a different root.
+      const environmentId=entry.defaultEnvironmentId
+      if(modern&&(typeof environmentId!=='string'||!environmentId.trim()))throw Error()
+      const cwd=modern?registry.environments.mainDirectory(environmentId):entry.path
+      if(!isAbsolute(cwd)||(process.platform==='win32'&&!/^[a-z]:[\\/]/i.test(cwd)))throw Error()
+      const path=realpathSync.native(cwd)
+      const stat=lstatSync(cwd,{bigint:true})
+      if(relative(cwd,path)!==''||!stat.isDirectory())throw Error()
+      accessSync(path,constants.R_OK|constants.W_OK|constants.X_OK)
+      // A precondition for this tab only, never an authorization or storage key.
+      const binding=fingerprint([id,entry.id,environmentId,workspacePathKey(path),String(stat.dev),String(stat.ino)])
+      const sessionCwdDiffers=typeof header?.cwd==='string'&&isAbsolute(header.cwd)&&relative(header.cwd,path)!==''
+      workspace={path,name:basename(path),workspaceId:entry.id,environmentId,binding,sessionCwdDiffers}
+    }catch{
+      throw new WorkbenchError('SESSION','无法确认会话或工作区主目录，请在 DSH 重新选择本机工作区后重开工作台页签。')
+    }
     // The Session owns the model choice. Resolving it once at dispatch also
     // pins continuations and batches, even if the user switches chats.
     const agent=this.ctx.agents.get(id)
     const target=agent?.model.current()??this.ctx.agentDefaultModel.currentSelection()
-    return {path,name:basename(path),target:{provider:target.provider,model:target.model},reasoningEffort:target.reasoningEffort}
+    return {workspace,target:{provider:target.provider,model:target.model},reasoningEffort:target.reasoningEffort}
   }
 
-  dispatchBook(req,session) {
+  dispatchBook(req,session,binding) {
     const base=this.publicationRoot
     if(!base)throw new WorkbenchError('SETUP','请检查 .local/publication.json 和项目目录设置，然后重启工作台。')
-    const {path,name,target,reasoningEffort}=this.resolveSession(session)
+    const {workspace,target,reasoningEffort}=this.resolveSession(session)
+    if((req.type!=='workspace.v1'||binding!==undefined)&&binding!==workspace.binding)
+      throw new WorkbenchError('SESSION','会话或工作区已变化，请核对主目录并重新打开工作台。')
+    // A draft check needs no book scan and must not create a publication store.
+    if(req.type==='workspace-check.v1')return true
+    const {path}=workspace
     const local=this.mode!=='session'&&relative(join(process.cwd(),'deepseek-harness','default-workspace'),path)===''
-    const key=process.platform==='win32'?path.toLowerCase():path
+    const key=workspacePathKey(path)
     // Keep the established publication store in the original default workspace.
     const dir=local?base:join(base,'workspaces',createHash('sha256').update(key).digest('hex'))
     let pub=this.publishers.get(dir)?.publisher
@@ -99,7 +130,7 @@ export default class WorkbenchHost extends TypertRemoteService {
     }
     const publisher=pub
     return this.route.run({path,session,target,reasoningEffort},()=>{
-      if(req?.type==='workspace.v1')return {path,name,live:this.engine.live,...target,books:publisher.index()}
+      if(req.type==='workspace.v1')return {...workspace,live:this.engine.live,...target,books:publisher.index()}
       if(req?.type==='book-material.v1')return publisher.materials(req)
       if(req?.type==='book-draft.v1')return publisher.prepareDraft(req)
       if(req?.type==='flow.v1')return publisher.books.dispatch(req)
@@ -113,8 +144,11 @@ export default class WorkbenchHost extends TypertRemoteService {
     if (typeof body !== 'string' || body.length > 250000) throw Error('请求过大，请分块提交。')
     try {
       const raw=JSON.parse(body)
-      const req=raw?.type==='session.v1'?raw.body:raw
-      const data=req?.type==='tools.v1'?tools.dispatch(req):['workspace.v1','book-draft.v1','book-material.v1','publication.v1','studio.v1','flow.v1'].includes(req?.type) ? await this.dispatchBook(req,raw?.type==='session.v1'?raw.session:undefined) : this.dispatchText(req)
+      const envelope=raw?.type==='session.v1'?raw:undefined
+      const req=envelope?envelope.body:raw
+      const book=['workspace.v1','workspace-check.v1','book-draft.v1','book-material.v1','publication.v1','studio.v1','flow.v1'].includes(req?.type)
+      const data=req?.type==='tools.v1'?tools.dispatch(req):book
+        ?await this.dispatchBook(req,envelope?.session,envelope?.binding):this.dispatchText(req)
       return JSON.stringify({ok:true, data})
     } catch (error) {
       if (error instanceof WorkbenchError) return JSON.stringify({ok:false, code:error.code, message:error.message})

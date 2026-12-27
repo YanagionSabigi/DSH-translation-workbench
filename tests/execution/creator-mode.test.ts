@@ -11,8 +11,8 @@ function fixture(blank=true,preset='standard'){
     source:{blank,projectionValues:{agentPreset:preset}},
     next:{blank:true,projectionValues:{agentPreset:'cordis'}},
   }
-  const bindings=new Map([['source',{id:1}],['next',{id:2}]])
-  const items=[{workspaceId:'other',sessionIds:['unrelated']},{workspaceId:'book',sessionIds:['source','next']}]
+  const bindings=new Map([['source',{sessionId:'source'}],['next',{sessionId:'next'}]])
+  const items=[{workspaceId:'other',path:'/A',sessionIds:['unrelated']},{workspaceId:'book',path:'/B',sessionIds:['source','next']}]
   const host:Host={
     sessions:{binding:id=>bindings.get(id),list:{getSnapshot:()=>({byId})}},
     workspaces:{list:{getSnapshot:()=>({items})}},
@@ -41,7 +41,7 @@ test('Creator switches one blank session only, then reuses it and keeps the exis
   assert.equal(mode.route(),'switch')
   assert.deepEqual(calls,[])
   assert.equal(await run('switch'),'applied')
-  assert.deepEqual(calls,[['select','source','cordis'],['draft',{id:1},{prompt,whenDraftExists:'keep'}]])
+  assert.deepEqual(calls,[['select','source','cordis'],['draft',{sessionId:'source'},{prompt,whenDraftExists:'keep'}]])
   assert.equal(mode.route(),'current')
   host.input={requestDraftInitialization(_,options){
     assert.equal(options.whenDraftExists,'keep')
@@ -56,7 +56,7 @@ test('A started creator session needs no navigation or preset update',async()=>{
   delete host.presets
   assert.equal(mode.route(),'current')
   assert.equal(await run('current'),'applied')
-  assert.deepEqual(calls,[['draft',{id:1},{prompt,whenDraftExists:'keep'}]])
+  assert.deepEqual(calls,[['draft',{sessionId:'source'},{prompt,whenDraftExists:'keep'}]])
 })
 
 test('Only the explicit new route selects a blank creator session from the same workspace',async()=>{
@@ -67,7 +67,7 @@ test('Only the explicit new route selects a blank creator session from the same 
   assert.deepEqual(calls,[])
   assert.equal(await run('new'),'opened')
   assert.deepEqual(calls,[
-    ['open','book',{agentPreset:'cordis'}],['draft',{id:2},{prompt,whenDraftExists:'keep'}],'navigated',
+    ['open','book',{agentPreset:'cordis'}],['draft',{sessionId:'next'},{prompt,whenDraftExists:'keep'}],'navigated',
   ])
   assert.equal(byId.source.projectionValues.agentPreset,'standard')
 })
@@ -75,7 +75,7 @@ test('Only the explicit new route selects a blank creator session from the same 
 test('A reused blank with unsent text stays intact and the previous session remains selected',async()=>{
   const {run,calls,host}=fixture(false)
   host.input={requestDraftInitialization(binding,options){
-    assert.deepEqual(binding,{id:2})
+    assert.deepEqual(binding,{sessionId:'next'})
     assert.equal(options.whenDraftExists,'keep')
     return 'preserved'
   }}
@@ -94,7 +94,7 @@ test('A stale navigation, an unexpected target or a failed binding never receive
       if(state==='missing')bindings.delete('next')
       if(state==='switched')items.pop()
       if(state==='foreign')items[0].sessionIds.push(items[1].sessionIds.pop()!)
-      if(state==='rebound')bindings.set('source',{id:3})
+      if(state==='rebound')bindings.set('source',{sessionId:'source'})
       prepare('next')
       calls.push('navigated')
     }}
@@ -111,7 +111,7 @@ test('Locked, unconfirmed or stale switches never fall through to another route'
       if(state==='wrong')return {ok:true,value:'standard'}
       if(state==='error')throw Error('sensitive detail')
       if(state==='aborted')ctl.abort()
-      if(state==='rebound')bindings.set('source',{id:3})
+      if(state==='rebound')bindings.set('source',{sessionId:'source'})
       return {ok:true,value:'cordis'}
     }}
     assert.equal(await run('switch'),state==='locked'?'locked':
@@ -136,4 +136,36 @@ test('Unsupported, missing and cancelled routes and empty prompts cause no side 
   delete blank.host.presets
   assert.equal(blank.mode.route(),'manual')
   assert.deepEqual(blank.calls,[])
+})
+
+test('preset selection cannot fill a draft after the source workspace, main directory or membership changes',async()=>{
+  for(const change of ['moved','duplicated','missing','reordered','environment','started']){
+    const {host,run,calls,items,byId}=fixture()
+    const workspace=Object.assign(items[1],{defaultEnvironmentId:undefined as string|undefined})
+    host.presets={async select(){
+      if(change==='moved')workspace.workspaceId='different'
+      if(change==='duplicated')items[0].sessionIds.push('source')
+      if(change==='missing')items.pop()
+      if(change==='reordered')workspace.path='/A'
+      if(change==='environment')workspace.defaultEnvironmentId='new'
+      if(change==='started')byId.source.blank=false
+      return {ok:true,value:'cordis'}
+    }}
+    assert.equal(await run('switch'),'changed',change)
+    assert.deepEqual(calls,[])
+  }
+})
+
+test('an unconfirmed or ambiguous navigation destination cannot receive a creator draft',async()=>{
+  for(const change of ['unknown','duplicated','unlisted']){
+    const {host,run,calls,byId,items}=fixture(false)
+    host.navigation={async openWorkspace(_,prepare){
+      if(change==='unknown')items[1].sessionIds.pop()
+      if(change==='duplicated')items[0].sessionIds.push('next')
+      if(change==='unlisted')Reflect.deleteProperty(byId,'next')
+      prepare('next')
+    }}
+    assert.equal(await run('new'),'unavailable',change)
+    assert.deepEqual(calls,[])
+  }
 })
