@@ -1,6 +1,6 @@
 {
   "name": "dsh-translation-workbench",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "DeepSeek Harness 学术翻译与审核侧栏",
   "private": true,
   "license": "AGPL-3.0-only",

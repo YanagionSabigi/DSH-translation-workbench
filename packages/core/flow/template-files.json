@@ -7,8 +7,8 @@
     "初次翻译.md": "330721b7355f82dacd7f38f5407d8906d42a9945a9f0b42019cc341dcf902169",
     "术语表说明.md": "91830f62b1ff8ec678b6dad61e09d993581f706866bd646f9fc0cdaac1420778",
     "润色校对.md": "c06a20c3a5ca27adff8493d10c7bf3717fab104d3771b33a9d8676ab93c29486",
-    "语言风格.md": "d4ce908a86b272c95f79f6f6f93b87430747f50be60f7e38e72ebbb5c425c25d",
-    "预设参数.md": "60bbd3f506967265c5258ee0f76965a461471b4e5cfaa59d0fb13305f626f3f2"
+    "语言风格.md": "b8eea4480b7bc9f7df54e65663cbd094f30e7143897254c75a4a0afbfc0ea278",
+    "预设参数.md": "4febe2d93e6d0cfb88b102b6dbe4edb71a33c2adacc04861618966fd5985b4bd"
   },
   "epub": {
     "README.md": "9e18ce2d4ff23d4c188f4ecbc3bfcbf47dd676f50d26c2434693483c411209b6",
@@ -27,8 +27,8 @@
     "初次翻译.md": "21f50d78e5cb28c53647f5065a4237d730e487d506567607472feb1d50531e9c",
     "术语表说明.md": "ff4f15cda4c944c034d569add27c20782b174b20a5a98c350eed06ef764c0370",
     "润色校对.md": "169b58491225ca095186bc273ea21b67b324db6930e7dca4b60493ab70762b69",
-    "语言风格.md": "96fcf2c5c503aa931c4f50ee1386810ef387f9da4ceafa80a07c1d150099e5b6",
-    "预设参数.md": "60bbd3f506967265c5258ee0f76965a461471b4e5cfaa59d0fb13305f626f3f2"
+    "语言风格.md": "abf2ab1fc14134cfded61638e272014e5c315e070b5a83d174a23d0a50f69a0d",
+    "预设参数.md": "4febe2d93e6d0cfb88b102b6dbe4edb71a33c2adacc04861618966fd5985b4bd"
   },
   "marxism": {
     "glossary.locked.json": "ec14ecb8d9e2fba3207e2a421ec2e63c5d6b52d47b822df71ff20e2eafa545bb",
@@ -39,8 +39,8 @@
     "初次翻译.md": "eba26c8dd274354671397c4fca383ffdffa678f4f88cf5dedebab9d468ba0821",
     "术语表说明.md": "9fd0c33ce219762680a67abeae067cadf3170f4e3e989012a42437701b60541b",
     "润色校对.md": "6f1de85378cdf215db0dc80e5dbe189e128f24c7fae5bc5caed1d263382fa2ed",
-    "语言风格.md": "76fbf8df56c52105f03229414fbf77dc435642ef3d420053e0f539ecfadd29cc",
-    "预设参数.md": "c7ce1b2a29ddf0bccde997b8cf80a907e649e7eb64c484a517bb26cfabd4c4c4"
+    "语言风格.md": "2807cead13857910119427c01e2f543767426d54ef6de58b3b842a8a9ef9b7cf",
+    "预设参数.md": "4c801654b72180131e74cd40fc5f00f7380b62992e28590b4a225b9efc670867"
   },
   "math": {
     "glossary.locked.json": "f373925b00356f6fa744dea4ae697fd109cadbeb721f3159c3addbcd01b57180",
@@ -51,8 +51,8 @@
     "初次翻译.md": "921168d4ca2ec9da0f9be57f12688a813e5096dfc92ae915cc2c9dac8ff99a21",
     "术语表说明.md": "b81d967f546e6ad73d6735a3b57f649f579d40da97193ba77d7862a74de7a835",
     "润色校对.md": "fb543a2d09f6e8a0691fa31979816ebe18dd382c275f2f411ea832eff5298412",
-    "语言风格.md": "5653dc51a0cd81c2cd9f729185c07d6b2c0e517572bbcd8b5e96ff1e0fd792c6",
-    "预设参数.md": "60bbd3f506967265c5258ee0f76965a461471b4e5cfaa59d0fb13305f626f3f2"
+    "语言风格.md": "ee50e84aca6a6624d78809f0fece2fa5633842f53846df08574252afbf5e0331",
+    "预设参数.md": "4febe2d93e6d0cfb88b102b6dbe4edb71a33c2adacc04861618966fd5985b4bd"
   },
   "mathtranslations": {
     "LICENSE": "0ece9f2e1417dd9d03c108b3d469d9931a1ba8be2ca9004bb2547ef8037a6454",

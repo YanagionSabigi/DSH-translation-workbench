@@ -104,15 +104,14 @@ function EditionForm({job,start,returnToChecks,onRescan,reset,busy,refresh,prese
       <small>按 PDF 物理页计数，含封面。</small>
     </div>
     {!job.rescan&&<label>提取方式<select aria-label="提取方式" value={mode} onChange={e=>setMode(e.target.value as EditionOptions['mode'])}>
-      <option value="auto">自动 · 仅识别缺少文字的页面</option>
-      <option value="text">仅使用文字层</option>
-      <option value="ocr">全部非空页使用本机 OCR</option>
+      <option value="auto">自动识别</option>
+      <option value="text">仅适用文本层</option>
+      <option value="ocr">全部 OCR</option>
     </select></label>}
     {!compact&&recognizers}
     {isMinerU && <div className="ed-choices">
       {job.parent&&!job.rescan&&<label><input type="checkbox" checked={reuse} onChange={e=>setReuse(e.target.checked)}/>复用上次已完成且校验一致的识别批次</label>}
-      <label><input type="checkbox" checked={keepEmpty} onChange={e=>setKeepEmpty(e.target.checked)}/>识别结果为空时保留该页原图</label>
-      {keepEmpty&&<small>适用于空白夹页。这些页不能搜索文字，成品会列出页码。缺页或全部未识别仍会停止。</small>}
+      <label><input type="checkbox" checked={keepEmpty} onChange={e=>setKeepEmpty(e.target.checked)}/>保留空白页原图</label>
     </div>}
 </>
   if(compact){

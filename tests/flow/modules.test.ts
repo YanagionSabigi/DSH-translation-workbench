@@ -15,6 +15,16 @@ const defaults:Choice={stage:'terms',domain:'math',format:'epub',template:'epub'
 const files={project:'课本',work:'课本/工作文件',input:'课本/原文.pdf',domain:'模组/数学',template:'输出模板/EPUB',lexicon:'词表.json'}
 
 const moduleText=(domain:string,name:string)=>readFileSync('packages/core/flow/templates/'+domain+'/'+name,'utf8')
+test('the referenced spacing rules in every translation module require an explicit request',()=>{
+  for(const domain of Object.keys(domains)){
+    const preset=moduleText(domain,'预设参数.md')
+    const style=moduleText(domain,'语言风格.md')
+    assert.match(preset,/## 标点符号与空格.*仅在本次任务明确要求自动添加空格时.*U\+0020.*行内公式.*数字与单位/s)
+    assert.doesNotMatch(preset+style,/默认中西文混排|默认在汉字与英文|选用紧排或原样/)
+    assert.match(style,/自动添加空格.*预设参数/)
+  }
+})
+
 test('each shipped domain is self-contained and matches the current stages and workspace initializer',()=>{
   for(const domain of ['general','math','economics','marxism'] as const){
     const config=JSON.parse(moduleText(domain,'module.json'))
@@ -320,7 +330,7 @@ test('only selected surface checks use their modes, reference glossary or image 
     const draft=one(id,field)
     assert.match(draft,required)
     assert.match(draft,/不改书/)
-    assert.doesNotMatch(draft,/核查清单|人名模式|全角|采用并开始初翻|同形异义分开处理/)
+    assert.doesNotMatch(draft,/核查清单|人名翻译模式|全角|采用并开始初翻|同形异义分开处理/)
     for(const [,other,unexpected] of cases)if(field!==other)assert.doesNotMatch(draft,unexpected)
   }
   const punct=one('punctuation','pauses')

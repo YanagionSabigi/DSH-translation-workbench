@@ -14,7 +14,7 @@ function select(group:Check,...fields:string[]){
 test('person checks select only one mode, distinguish identity from script and preserve fixed terms',()=>{
   const {modes,draft}=select('names','person')
   assert.equal(modes.person,'D')
-  assert.match(draft(),/人名模式 D.*name_system.*不能按国籍、输入字符或文件语言猜测/)
+  assert.match(draft(),/人名翻译模式 D.*name_system.*不能按国籍、输入字符或文件语言猜测/)
   assert.match(draft(),/han.*原有汉字姓名.*latin.*源文拼写.*other.*latin_form\.text.*unknown.*暂留源文.*待核实/)
   assert.match(draft(),/缺少所需写法.*不能算作已确认.*target_template.*target_form/)
   assert.match(draft(),/Levi-Civita.*庞-巴维克.*Newton–Leibniz/)
@@ -22,7 +22,7 @@ test('person checks select only one mode, distinguish identity from script and p
   for(const [mode,field] of [['A','chinese_translation'],['B','latin_form.text'],['C','source_form.text']]){
     modes.person=mode
     assert.ok(draft().includes(field))
-    assert.doesNotMatch(draft(),/人名模式 D|name_system|其他体系/)
+    assert.doesNotMatch(draft(),/人名翻译模式 D|name_system|其他体系/)
   }
   assert.throws(()=>draft(true),/勾选/)
 })
@@ -54,7 +54,7 @@ test('punctuation has its own full and half forms, quote overrides and source-pr
   assert.match(draft(),/标题.*注释.*图注.*LaTeX 不会自动改用半角.*全角标点.*不另加空格.*顿号.*——.*中括号.*全角引号/)
   modes.marks='half'
   assert.match(draft(),/半角标点.*标点组内不插空.*段末不补空格.*内缘不留空.*------.*反引号.*撇号/)
-  assert.doesNotMatch(draft(),/全角引号|U\+0020|人名模式/)
+  assert.doesNotMatch(draft(),/全角引号|U\+0020|人名翻译模式/)
   modes.quotes='corner'
   assert.match(draft(),/「」.*『』/)
   assert.doesNotMatch(draft(),/反引号|外双内单/)

@@ -264,7 +264,7 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
       }
     }catch{/* Show the storage limitation next to the settings. */}
     setTranslation({value:next,persistent:stored})
-    pick(withTranslation(checksForBook,next))
+    pick(withTranslation(checksForBook,next,translation))
   }
   function changeChecks(next:Options){
     status()

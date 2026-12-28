@@ -6,7 +6,7 @@
 
 **工作台只把整书任务填进当前会话的草稿框。** 核对底稿、页码和另存位置后，由你决定是否发送。也可以点「复制给其他 Agent」，让能访问同一书稿目录的 AI 接手，完成后回到侧栏刷新。
 
-[使用指南](docs/FLOW-01.md) · [安装与卸载](docs/INSTALL.md) · [书稿工作区约定](docs/WORKSPACE.md) · [下载 v0.2.1](https://github.com/YanagionSabigi/DSH-translation-workbench/releases/tag/v0.2.1)
+[使用指南](docs/FLOW-01.md) · [安装与卸载](docs/INSTALL.md) · [书稿工作区约定](docs/WORKSPACE.md) · [下载 v0.2.2](https://github.com/YanagionSabigi/DSH-translation-workbench/releases/tag/v0.2.2)
 
 ## 一句话让 AI 安装
 
@@ -14,33 +14,33 @@
 
 ### 给已有的 DSH 安装侧栏插件
 
-> 请按 https://github.com/YanagionSabigi/DSH-translation-workbench/blob/v0.2.1/docs/INSTALL.md 的「DSH 插件」步骤，识别我正在用的 DSH 和目标配置，核对 Better Sidebar 版本与发行包 SHA-256 后安装翻译工作台，保留已有配置，用「翻译」「排版」入口和初始化草稿验证，不发送消息。
+> 请按 https://github.com/YanagionSabigi/DSH-translation-workbench/blob/v0.2.2/docs/INSTALL.md 的「DSH 插件」步骤，识别我正在用的 DSH 和目标配置，核对 Better Sidebar 版本与发行包 SHA-256 后安装翻译工作台，保留已有配置，用「翻译」「排版」入口和初始化草稿验证，不发送消息。
 
 ### 给其他 Agent 安装独立技能
 
-> 请从 https://github.com/YanagionSabigi/DSH-translation-workbench/tree/v0.2.1/skills/dsh-translation-workbench 下载完整技能目录，核对内容，按本客户端的技能安装方式安装并确认 `$dsh-translation-workbench` 可用，不覆盖本地修改，不安装 DSH，也不上传书稿。
+> 请从 https://github.com/YanagionSabigi/DSH-translation-workbench/tree/v0.2.2/skills/dsh-translation-workbench 下载完整技能目录，核对内容，按本客户端的技能安装方式安装并确认 `$dsh-translation-workbench` 可用，不覆盖本地修改，不安装 DSH，也不上传书稿。
 
 ### 让 Agent 安装完整源码和隔离工作台
 
-> 请从 https://github.com/YanagionSabigi/DSH-translation-workbench 克隆标签 `v0.2.1` 到独立新目录，按 `docs/INSTALL.md` 的「完整源码」步骤用两份锁文件安装、构建和验证，再启动隔离演示，保留我的日常 DSH 和 OCR 配置，不提交模型任务。
+> 请从 https://github.com/YanagionSabigi/DSH-translation-workbench 克隆标签 `v0.2.2` 到独立新目录，按 `docs/INSTALL.md` 的「完整源码」步骤用两份锁文件安装、构建和验证，再启动隔离演示，保留我的日常 DSH 和 OCR 配置，不提交模型任务。
 
 ## 手动安装插件
 
-DSH **Web 0.4.0-rc.1** 和 **0.3.0-rc.5** 搭配 Better Sidebar **0.36.0**，Web **0.2.2-rc.5** 搭配 **0.32.1**。在 Web 的插件管理器中先装匹配的侧栏，再添加[插件包](https://github.com/YanagionSabigi/DSH-translation-workbench/releases/download/v0.2.1/dsh-translation-workbench-0.2.1.tgz)。请核对[校验文件](https://github.com/YanagionSabigi/DSH-translation-workbench/releases/download/v0.2.1/SHA256SUMS)，详见[安装说明](docs/INSTALL.md)。
+DSH **Web 0.4.0-rc.1** 和 **0.3.0-rc.5** 搭配 Better Sidebar **0.36.0**，Web **0.2.2-rc.5** 搭配 **0.32.1**。在 Web 的插件管理器中先装匹配的侧栏，再添加[插件包](https://github.com/YanagionSabigi/DSH-translation-workbench/releases/download/v0.2.2/dsh-translation-workbench-0.2.2.tgz)。请核对[校验文件](https://github.com/YanagionSabigi/DSH-translation-workbench/releases/download/v0.2.2/SHA256SUMS)，详见[安装说明](docs/INSTALL.md)。
 
 在已配置好对应侧栏的 Web 环境，也可以直接运行下面的命令。完成后重启相应的 DSH。桌面版使用独立配置，原生拖放和桌面会话仍待验证。
 
 ```sh
-dsh plugin --profile web add https://github.com/YanagionSabigi/DSH-translation-workbench/releases/download/v0.2.1/dsh-translation-workbench-0.2.1.tgz
+dsh plugin --profile web add https://github.com/YanagionSabigi/DSH-translation-workbench/releases/download/v0.2.2/dsh-translation-workbench-0.2.2.tgz
 ```
 
-仓库根目录是开发工程。DSH 加载发行页的 `.tgz` 或自己构建的插件包。只接收工作台任务的 Agent 可以仅下载[技能 ZIP](https://github.com/YanagionSabigi/DSH-translation-workbench/releases/download/v0.2.1/dsh-translation-workbench-skill-0.2.1.zip)。
+仓库根目录是开发工程。DSH 加载发行页的 `.tgz` 或自己构建的插件包。只接收工作台任务的 Agent 可以仅下载[技能 ZIP](https://github.com/YanagionSabigi/DSH-translation-workbench/releases/download/v0.2.2/dsh-translation-workbench-skill-0.2.2.zip)。
 
 ## 第一本书
 
 1. 在 DSH 打开一个专用书稿文件夹，进入右侧栏的 **翻译工作台**。点击 **初始化**，先读草稿再发送。执行后，书稿根目录的 `AGENTS.md` 会包含对应版本的技能下载地址。已有规则优先，初始化不会自行安装技能。
 2. 选 **翻译** 或 **排版**，拖入一份 PDF、TXT、Markdown 或 JSON。第一次处理 PDF 时先配置 [Python 组件](docs/INSTALL.md)。扫描件可按页识别，有问题的页可从「规格检查」重扫并另存。
-3. 翻译前展开 **翻译 → 规格设定**。默认人名按姓名体系（D）、全角标点、引号跟随标点、中西文留空。**规格检查** 会沿用本书设定。先试译几页或预览排版，查看任务草稿后再发送。实际模型服务可能计费。复制提示词不会传输文件。
+3. 翻译前展开 **翻译 → 规格设定**。默认人名自动识别（D）、全角标点、引号跟随标点模式、自动添加空格。关闭自动添加空格后，由模型自行处理间距。**规格检查** 会沿用本书设定。先试译几页或预览排版，查看任务草稿后再发送。实际模型服务可能计费。复制提示词不会传输文件。
 4. 查看 **历史版本**，在 **术语表** 或 **审校** 中逐项对照、追问、决定和另存。备份时同时保留书稿工作区和[工作台数据目录](docs/INSTALL.md#数据与卸载)。
 
 | 要处理的内容 | 工作台入口 |

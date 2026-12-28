@@ -45,7 +45,7 @@ export function LoadedTools({send,home=false,session}:{send:ToolClient,home?:boo
     {error&&<span role="alert">{error}</span>}
     {info?.notice&&<small>{info.notice}</small>}
   </>
-  const settings=info?.items.some(item=>item.id==='api')&&<>
+  const settings=home&&info?.items.some(item=>item.id==='api')&&<>
     <label>MinerU 本机 API 地址
       <input aria-label="MinerU 本机 API 地址" type="url" autoComplete="off" spellCheck={false} disabled={busy}
         value={address} maxLength={64} placeholder="http://127.0.0.1:8000"
@@ -77,8 +77,7 @@ export function LoadedTools({send,home=false,session}:{send:ToolClient,home?:boo
             <i aria-hidden="true"/><b>微信读书</b><small>{info.wereadConfigured?'已配置':'待设置'}</small>
           </div>}
         </div>
-        <small>在主页「设置与接口」更改程序、模型或语言后，点「刷新识别器」。</small>
-        {settings&&<details><summary>设置 MinerU 本机 API 地址</summary><div className="tool-settings">{settings}</div></details>}
+        <small>在主页加载工具</small>
       </>}
   </section>
 }

@@ -2,7 +2,7 @@
 import {domains,templates,roseLabel,isClassic,taskNames,type Stage,type Domain,type Template,type DraftFiles} from './book-draft.ts'
 import type {TrialPages,FlowView} from './flow.ts'
 import type {Material,MaterialGroup} from './book-material.ts'
-import {checkText,checkGroups,checkIds,allFields,defaultOptions,publicationSpecs,translationDefaults,translationText,withTranslation,
+import {checkText,checkSpacing,checkGroups,checkIds,allFields,defaultOptions,publicationSpecs,translationDefaults,translationText,withTranslation,
   type TranslationSpecs,type Options,type Check} from './check-options.ts'
 import {describePage,type Typography} from './typography.ts'
 import {code,shortContext} from './round-instructions.ts'
@@ -127,14 +127,16 @@ function review(o:Choice,files:DraftFiles){
 function checks(o:Choice,files:DraftFiles){
   // A caller naming whole groups without details wants all rows of those groups.
   const available=allFields(o.layoutOnly)
-  const defaults=()=>withTranslation(defaultOptions(o.layoutOnly),o.layoutOnly?translationDefaults:o.translation??translationDefaults)
-  const options=o.options?{...o.options,fields:{...o.options.fields}}:{...defaults(),fields:available}
+  const defaults={...defaultOptions(o.layoutOnly),fields:available}
+  const options=o.options?{...o.options,fields:{...o.options.fields}}:
+    o.layoutOnly?defaults:withTranslation(defaults,o.translation??translationDefaults)
   if(o.layoutOnly)for(const id of checkIds)options.fields[id]=available[id].filter(k=>options.fields[id]?.includes(k))
   const selected=checkGroups(!!o.layoutOnly).filter(k=>o.checks.includes(k)&&options.fields[k]?.length)
   if(!selected.length)throw Error('请选择至少一项检查。')
+  const spacing=checkSpacing(options,selected,o.layoutOnly)
   const scope=o.layoutOnly?'以选定底稿或原件核对排版，不翻译、不改写，不套用翻译模组。':'需要判断译意或调整行文的内容留给润色校对。'
   const steps=['只做核查，不改书。只查以下细项，自行编写并运行只读检查脚本，按原页和可定位的标记复核。'+scope,
-    ...selected.map(id=>checkText(id,options,!!o.layoutOnly,o.translation?.marks))]
+    ...selected.map(id=>checkText(id,options,!!o.layoutOnly,o.translation?.marks,spacing))]
   if(selected.includes('punctuation')&&usesGlossary(o)&&(files.glossary||files.lexicon)){
     const rules=options.fields.punctuation.flatMap(k=>k==='marks'?['标点和横线']:k==='spacing'?['空格']:[])
     if(rules.length)steps.push('同样核查所列词表中译名、说明与术语组合的'+rules.join('、')+'。源文识别字段保留实际原文，不作排印替换。')
@@ -247,7 +249,7 @@ export function composeBookPrompt(o:Choice,files:DraftFiles){
   }else if(stage==='polish')steps.push('按 `润色校对.md` 逐段对照双语稿。没有反馈也通读润色一次。复核观点归属、情态和论证，依版本与上下文核实术语及原文疑点，另存修订候选和修改理由。')
   else{
     if(stage==='terms'||stage==='quick')steps.push(stage==='quick'&&files.guide?
-      '没有已确认的词表时，先按指南另存候选术语与分歧，note 无需补充时可省略。等我说“采用并开始初翻”再继续。':
+      '若无已确认词表，按指南另存候选术语与分歧，note 可省略。等我说“采用并开始初翻”再译。':
       '提取候选术语，按义项编号，附领域、原句和位置。note 只写必要的辨义依据，原句与义项已说明时省略。只列同范围同义项仍须裁定的互斥译法。按下方路径另存完整 JSON（`candidates`、`divergences`），回读核对数量。')
     if(stage==='terms')steps.push('只交付候选词表和重点分歧，等我决定。')
     if(stage==='quick'&&!files.guide)steps.push('如已有已确认词表，跳过提词。新提取后等我说“采用并开始初翻”。确认后连续完成后续步骤。')

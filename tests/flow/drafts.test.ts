@@ -40,15 +40,15 @@ test('standalone layout excludes translation settings even with legacy or stale 
   const text=composeBookPrompt(selection,files)
   assert.match(text,/不翻译、不改写.*标点与空格.*全角标点.*句末点号的漏用.*分号/s)
   assert.match(text,/对照原件及排版稿/)
-  assert.doesNotMatch(text,/人名与术语|人名模式|不推断人物身份|the-lexicon|the-dictionary|翻译模板/)
+  assert.doesNotMatch(text,/人名与术语|人名翻译模式|不推断人物身份|the-lexicon|the-dictionary|翻译模板/)
   assert.throws(()=>composeBookPrompt({...selection,checks:['names']},files),/至少一项检查/)
   assert.throws(()=>composeBookPrompt({...selection,stage:'quick'},paths),/翻译入口/)
   const tampered=defaultOptions()
   const original=structuredClone(tampered)
   const filtered=composeBookPrompt({...selection,options:tampered},paths)
-  assert.doesNotMatch(filtered,/人名与术语|人名模式|不推断人物身份|翻译模板/)
+  assert.doesNotMatch(filtered,/人名与术语|人名翻译模式|不推断人物身份|翻译模板/)
   assert.deepEqual(tampered,original)
-  assert.match(composeBookPrompt({...selection,layoutOnly:false},paths),/人名模式.*不推断人物身份/s)
+  assert.match(composeBookPrompt({...selection,layoutOnly:false},paths),/人名翻译模式.*不推断人物身份/s)
 })
 
 test('publication settings are explicit, validate on restore and separate EPUB from print',()=>{

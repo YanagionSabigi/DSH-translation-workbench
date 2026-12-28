@@ -1,4 +1,4 @@
-import {personCheck,personModes,markModes,markScope,markDashes,texDashes,followQuotes,mixedSpacing,mathPunctuation} from './check-guidance.ts'
+import {personCheck,personModes,markModes,markScope,markRule,markDashes,texDashes,followQuotes,mixedSpacing,mathPunctuation} from './check-guidance.ts'
 
 // Each checked row contributes exactly its own instructions. The group heading
 // only identifies the scope. Expanding a category is independent of selecting it.
@@ -18,6 +18,7 @@ export const checkIds=Object.keys(checklist) as Check[]
 export function checkGroups(layoutOnly:boolean){
   return layoutOnly?(['punctuation',...checkIds.filter(id=>id!=='names'&&id!=='punctuation')] as Check[]):checkIds
 }
+const numberCheck='核对正负号、数量级、单位换算、有效数字、年份、上下标和范围。保留原书单位制、精度和不确定度记法，不擅自换算。'
 export const details:Record<Check,Record<string,readonly [string,string]>>={
   names:{
     person:['人名写法',personCheck],
@@ -27,7 +28,7 @@ export const details:Record<Check,Record<string,readonly [string,string]>>={
   },
   accuracy:{
     missing:['缺段、重段与错位','用稳定段号、页码和章节核对原译对应，标出缺段、空译、重复和顺序异常。原语括注及按约定保留的外文不算漏译。不能仅凭长度差异判错。'],
-    data:['数字与单位','核对正负号、数量级、单位换算、有效数字、年份、上下标、分组和范围。保留原书单位制、精度和不确定度记法，不擅自换算。长整数从个位向左每三位用空格分组，年份、页码、编号、标识符和版本号不按长整数分组。'],
+    data:['数字与单位',numberCheck+'长整数从个位向左每三位用空格分组，年份、页码、编号、标识符和版本号不按长整数分组。'],
   },
   punctuation:{
     marks:['标点模式','保护词内撇号、文件名、TeX 语法和源文识别字段。省略号或 OCR 符号含义不清时回看原页，不按字形猜改。'],
@@ -90,18 +91,29 @@ export const policies={
   },
   person:personModes,
   marks:markModes,
-  quotes:{follow:['跟随标点','引号跟随本次所选标点模式。'],corner:['直角引号','用「」和『』区分外内层。'],preserve:['保留原样','保留原有引号。']},
+  quotes:{follow:['跟随标点模式','引号跟随本次所选标点模式。'],corner:['直角引号','用「」和『』区分外内层。'],preserve:['保留原样','保留原有引号。']},
   spacing:{mixed:['中西文间留空',mixedSpacing],compact:['中西文紧排','中西文之间不额外加空格，保留约定的词内空格。'],source:['保留原样','保留原有间距。']},
 } as const
 export type RulePolicy=keyof typeof policies
 type SpecModes={[K in RulePolicy]:keyof (typeof policies)[K] & string}
+// Checking an existing layout can preserve source typography. A new
+// translation only offers the two punctuation systems in the writing guide.
+export const translationPolicies={
+  person:personModes,
+  marks:{full:markModes.full,half:markModes.half},
+  quotes:{follow:policies.quotes.follow,corner:policies.quotes.corner},
+  spacing:{mixed:['是','按「标点符号与空格」自动添加空格（U+0020）。'],off:['否','']},
+} as const
 export const translationDefaults={person:'D',marks:'full',quotes:'follow',spacing:'mixed'} as const
-type TranslationField=keyof typeof translationDefaults
-export type TranslationSpecs=Pick<SpecModes,TranslationField>
-export const translationFields=Object.keys(translationDefaults) as TranslationField[]
+type TranslationField=keyof typeof translationPolicies
+export type TranslationSpecs={[K in TranslationField]:keyof (typeof translationPolicies)[K] & string}
+export const translationFields=Object.keys(translationPolicies) as TranslationField[]
 
 function validMode<K extends RulePolicy>(key:K,mode:unknown):mode is SpecModes[K]{
   return typeof mode==='string'&&Object.hasOwn(policies[key],mode)
+}
+function validTranslation<K extends TranslationField>(key:K,mode:unknown):mode is TranslationSpecs[K]{
+  return typeof mode==='string'&&Object.hasOwn(translationPolicies[key],mode)
 }
 // A book's writing preferences are independent of one-off check overrides.
 // Recover each known field separately so old and partially invalid books open.
@@ -112,35 +124,51 @@ export function restoreTranslation(saved:unknown):TranslationSpecs{
   function read<K extends TranslationField>(key:K){
     if(!Object.hasOwn(data,key))return
     const value=Reflect.get(data,key)
-    if(validMode(key,value))result[key]=value
+    if(validTranslation(key,value))result[key]=value
+    else if(key==='spacing'&&(value==='source'||value==='compact'))result.spacing='off'
   }
   translationFields.forEach(read)
   return result
 }
-// The preview and the instructions use the same rules. For "preserve",
-// the fixed source sentence is 她说：“共 30 页。” No manuscript is needed.
-export function writingStyle({marks,quotes,spacing}:TranslationSpecs){
+// A fixed example, independent of the book. Show the Russian source once
+// in D so that a verified transliteration is visible beside the original.
+export function writingStyle({person,marks,quotes,spacing}:TranslationSpecs){
   const half=marks==='half'
-  const [open,close,quote]=quotes==='corner'?['「','」','直角引号'+policies.quotes.corner[1]]:
-    quotes==='preserve'?['“','”',policies.quotes.preserve[1]]:
-    [half?'"':'“',half?'"':'”','引号跟随标点。'+followQuotes[marks]]
-  const [text,space]=spacing==='compact'?['共30页','中西文紧排，保留约定的词内空格。']:
-    ['共 30 页',spacing==='mixed'?'中西文间留空（U+0020）。':policies.spacing.source[1]]
-  return {example:'她说'+(half?': ':'：')+open+text+(half?'.':'。')+close,guidance:quote+space}
+  const corner=quotes==='corner'
+  const gap=spacing==='mixed'?' ':''
+  const [open,close,inner,end]=corner?['「','」','『','』']:half?['"','"',"'","'"]:['“','”','‘','’']
+  const pad=half&&!corner?gap:''
+  const names={
+    A:['芥川龙之介、','普希金、','鲁迅和','西塞罗'],
+    B:[gap+'Akutagawa Ryūnosuke、','Pushkin、','Lu Xun'+gap+'和',gap+'Cicero'+gap],
+    C:['芥川龍之介、','Пушкин、','鲁迅和',gap+'Cicero'+gap],
+    D:['芥川龍之介、','Pushkin'+(half?gap+'(Пушкин)':'（Пушкин）')+'、','鲁迅和',gap+'Cicero'+gap],
+  }
+  const phrases=['编辑说'+(half?': ':'：'),open+'第'+gap+'3'+gap+'期的',pad+inner+'经典选读'+end+pad,
+    '收录了',...names[person],'的作品'+(half?'.':'。')+close]
+  const quote=corner?'直角引号'+policies.quotes.corner[1]:'引号跟随标点模式'+(half?'。'+followQuotes.half:'（外“…”内‘…’）。')
+  return {example:phrases.join(''),phrases,guidance:quote+translationPolicies.spacing[spacing][1]}
 }
 export function translationText(specs:TranslationSpecs){
-  if(translationFields.some(k=>!validMode(k,specs[k])))throw Error('请重新选择翻译规格。')
+  if(translationFields.some(k=>!validTranslation(k,specs[k])))throw Error('请重新选择翻译规格。')
   const {person,marks}=specs
-  return '规格设定优先于模组默认，保留人工决定。人名模式 '+policies.person[person][0]+'。'+
-    '标点模式选「'+policies.marks[marks][0]+'」。'+writingStyle(specs).guidance
+  const name=policies.person[person][0]+(person==='D'?'（按已核实的姓名体系）':'')
+  return '规格设定优先于模组默认，保留人工决定。人名翻译模式 '+name+'。'+
+    '标点模式为'+policies.marks[marks][0]+'，'+writingStyle(specs).guidance
 }
 export type Options={
   fields:Record<Check,string[]>
   modes:Record<RulePolicy,string>
   inventory:'suspects'|'all'
 }
-export function withTranslation(options:Options,translation:TranslationSpecs):Options{
-  return {...options,modes:{...options.modes,...translation}}
+export function withTranslation(options:Options,translation:TranslationSpecs,previous?:TranslationSpecs):Options{
+  const {spacing,...modes}=translation
+  // "No" leaves spacing to the translator. An explicit check can still
+  // opt in for this draft without changing the saved book preference.
+  let punctuation=options.fields.punctuation
+  if(spacing==='off')punctuation=punctuation.filter(k=>k!=='spacing')
+  else if(previous?.spacing==='off'&&!punctuation.includes('spacing'))punctuation=[...punctuation,'spacing']
+  return {...options,fields:{...options.fields,punctuation},modes:{...options.modes,...modes,spacing:'mixed'}}
 }
 export function checkFields(id:Check,layoutOnly=false){
   const items=Object.keys(details[id])
@@ -208,16 +236,20 @@ export function publicationSpecs(options:Options,epub:boolean){
 export function active(options:Options){
   return checkIds.filter(id=>Object.keys(details[id]).some(field=>options.fields[id]?.includes(field)))
 }
-export function checkTip(id:Check,field:string,layoutOnly=false){
+export function checkSpacing(options:Options,selected:Check[],layoutOnly=false){
+  return layoutOnly||(selected.includes('punctuation')&&options.fields.punctuation.includes('spacing'))
+}
+export function checkTip(id:Check,field:string,layoutOnly=false,spacing=true){
+  if(field==='data'&&!spacing)return numberCheck
   if(layoutOnly&&field==='missing')return '按页码、章节和段号对照原件及排版稿，排查缺段、重段、空白和阅读顺序错位。'
   if(layoutOnly&&field==='citations')return '对照原件核对引文、说明性注释和书目中的署名、题名、版次、标识符及位置。'
   return details[id][field][1]
 }
-export function checkText(id:Check,options:Options,layoutOnly=false,bookMarks:TranslationSpecs['marks']=translationDefaults.marks){
+export function checkText(id:Check,options:Options,layoutOnly=false,bookMarks:TranslationSpecs['marks']=translationDefaults.marks,spacing=true){
   const items=checkFields(id,layoutOnly).filter(k=>options.fields[id]?.includes(k))
   if(!items.length)throw Error('请勾选需要核查的细项。')
   const texts=items.map(key=>{
-    const text=checkTip(id,key,layoutOnly)
+    const text=checkTip(id,key,layoutOnly,spacing)
     if(!Object.hasOwn(policies,key))return text
     const mode=key as RulePolicy
     const choices:Record<string,readonly [string,string]>=policies[mode]
@@ -225,8 +257,10 @@ export function checkText(id:Check,options:Options,layoutOnly=false,bookMarks:Tr
     if(!Object.hasOwn(choices,value))throw Error('请重新选择核查模式。')
     const prefix=Object.hasOwn(publicationFields,key)?details[id][key][0]+'按「'+choices[value][0]+'」核对。':''
     let rule=choices[value][1]
-    if(key==='person')rule='人名模式 '+value+'。'+rule
-    if(key==='marks'&&value!=='source')rule=markScope+rule+markDashes+texDashes
+    if(key==='person')rule='人名翻译模式 '+value+'。'+rule
+    if(key==='marks'&&(value==='full'||value==='half')){
+      rule=markScope+markRule(value,spacing)+markDashes(spacing)+texDashes
+    }
     if(key==='quotes'&&value==='follow'){
       const marks=items.includes('marks')?options.modes.marks:layoutOnly?'source':bookMarks
       if(!validMode('marks',marks))throw Error('请重新选择核查模式。')

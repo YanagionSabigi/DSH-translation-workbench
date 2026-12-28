@@ -179,11 +179,11 @@ test('rule scopes, modes, evidence format and rendered typography stay independe
   values.modes.person='C'
   assert.deepEqual(active(values),['names'])
   const prompt=()=>composeBookPrompt({...options,stage:'checks',checks:active(values),options:values},files)
-  assert.match(prompt(),/人名模式 C/)
-  assert.doesNotMatch(prompt(),/人名模式 D|半角|缩写|核查清单|段落与数字|subagent/)
+  assert.match(prompt(),/人名翻译模式 C/)
+  assert.doesNotMatch(prompt(),/人名翻译模式 D|半角|缩写|核查清单|段落与数字|subagent/)
   values.fields.names=[];values.fields.punctuation=['quotes'];values.modes.quotes='corner'
   assert.match(prompt(),/「」/)
-  assert.doesNotMatch(prompt(),/全角|半角|人名模式|数字与单位/)
+  assert.doesNotMatch(prompt(),/全角|半角|人名翻译模式|数字与单位/)
   values.fields.punctuation=[];values.fields.images=['debris']
   assert.match(prompt(),/污渍/)
   assert.doesNotMatch(prompt(),/列错位|化学式|公式|图注指向/)
