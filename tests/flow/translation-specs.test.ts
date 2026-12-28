@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {composeBookPrompt,type Choice} from '../../packages/contracts/compose-book.ts'
-import {defaultOptions,restoreTranslation,selectedSpecs,type TranslationSpecs} from '../../packages/contracts/check-options.ts'
+import {defaultOptions,restoreTranslation,selectedSpecs,writingStyle,type TranslationSpecs} from '../../packages/contracts/check-options.ts'
 import {forOtherAgent} from '../../packages/contracts/portable.ts'
 
 const files={project:'书',work:'书/稿',input:'书/原件.pdf',domain:'模组',template:'版式',guide:'任务指南.md'}
@@ -24,6 +24,15 @@ test('translation specs follow the supplied defaults and restore only known choi
   assert.match(text,/优先于模组默认/)
   assert.match(text,/采用并开始初翻/)
   assert.throws(()=>composeBookPrompt({...choice,translation:{...custom,person:'bad'} as unknown as TranslationSpecs},files),/翻译规格/)
+})
+
+test('plain text and wrapped previews agree on nested half-width quotes and name boundaries',()=>{
+  const style=writingStyle(restoreTranslation({marks:'half'}))
+  assert.equal(style.example,`编辑说: "第 3 期的 '经典选读' 收录了芥川龍之介、Pushkin (Пушкин)、鲁迅和 Cicero 的作品."`)
+  assert.equal(style.phrases.join(''),style.example)
+  for(const name of ['芥川龍之介','Pushkin (Пушкин)','鲁迅','Cicero']){
+    assert.ok(style.phrases.some(part=>part.includes(name)))
+  }
 })
 
 test('five translation tasks use the book selection even if a one-off check disagrees or is empty',()=>{
