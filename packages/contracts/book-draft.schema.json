@@ -161,6 +161,9 @@
         "essays",
         "academic"
       ]
+    },
+    "logos": {
+      "type": "boolean"
     }
   },
   "required": [

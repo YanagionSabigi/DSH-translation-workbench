@@ -266,6 +266,45 @@ test('term extraction distinguishes senses in both the chat draft and the actual
   }
 })
 
+test('module glossary comparison delegates same-sense review and records traceable candidates',()=>{
+  const draft=composeBookPrompt({...defaults,stage:'terms'},{
+    ...files,domain:'预设配置/翻译模组/数学',lexicon:'翻译项目/课本/本项目术语表/当前词表.json',guide:'任务指南.md',
+  })
+  for(const text of [draft,guideFor('terms')]){
+    assert.match(text,/当前会话[^\n]*子智能体/)
+    assert.match(text,/glossary\.locked\.json/)
+    assert.match(text,/本书(?:现词表|当前词表|实际当前词表)[^\n]*逐项对照|逐项对照[^\n]*本书(?:现词表|当前词表|实际当前词表)/)
+    assert.match(text,/同范围人工决定[\s\S]*本书定义\/语境[\s\S]*义项吻合的模组译名[\s\S]*旧未确认候选/)
+    assert.match(text,/module_ref/)
+    assert.match(text,/预设配置\/翻译模组\/<领域>\/glossary\.locked\.json#<稳定条目id>/)
+    assert.match(text,/state[^\n]*candidate/)
+    assert.match(text,/不自动批准|不得自动批准/)
+    assert.match(text,/不同义项[^\n]*(?:分别|分开|不得|不)/)
+  }
+  assert.ok(draft.includes('翻译项目/课本/本项目术语表/当前词表.json'))
+  assert.ok(draft.includes('预设配置/翻译模组/数学'))
+})
+
+test('module comparison is exclusive to explicit terms prompts and their saved guide',()=>{
+  const comparison=/当前会话派子智能体读取本次指定翻译模组/
+  const quick=composeBookPrompt({...defaults,stage:'quick'},files)
+  assert.doesNotMatch(quick,comparison)
+  assert.doesNotMatch(guideFor('quick'),comparison)
+  assert.match(quick,/提取候选术语/)
+  assert.match(quick,/如已有已确认词表，跳过提词/)
+  assert.match(guideFor('quick'),/顶层包含 candidates 和 divergences/)
+  for(const stage of ['resume','trial'] as const){
+    const draft=composeBookPrompt({...defaults,stage,pages:{first:1,last:2}},files)
+    assert.doesNotMatch(draft,comparison)
+    assert.doesNotMatch(guideFor(stage),comparison)
+  }
+  const explicit=composeBookPrompt({...defaults,stage:'terms'},{...files,guide:'任务指南.md'})
+  assert.match(explicit,comparison)
+  assert.match(explicit,/module_ref/)
+  assert.match(guideFor('terms'),comparison)
+  assert.match(guideFor('terms'),/顶层包含 candidates 和 divergences/)
+})
+
 test('same-sense scope survives translation, temporary trials, feedback and individual questions',()=>{
   for(const stage of ['trial','resume','polish','review'] as const){
     const draft=composeBookPrompt({...defaults,stage,pages:{first:2,last:3},review:'account'},

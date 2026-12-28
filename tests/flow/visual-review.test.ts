@@ -2,16 +2,17 @@ import {test,type TestContext} from 'node:test'
 import {DatabaseSync} from 'node:sqlite'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
-import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs'
+import {existsSync,mkdirSync,readFileSync,readdirSync,writeFileSync} from 'node:fs'
 import {dirname,join} from 'node:path'
 import {crc32,deflateSync} from 'node:zlib'
 import type {VisualOperation,VisualState} from '../../packages/contracts/visual-review.ts'
 import {project} from './review-fixture.ts'
 import {checkVector} from '../../packages/core/flow/visual-vector.ts'
-import {receiveVisual,type StoredRound} from '../../packages/core/flow/visual-files.ts'
+import {receiveVisual,visualAnswerDigest,type StoredRound} from '../../packages/core/flow/visual-files.ts'
 import {visualInventory} from '../../packages/core/flow/visual-inventory.ts'
 import {readStructure,visitBook,visitMarkdown} from '../../packages/core/flow/visual-document.ts'
 import {fingerprint} from '../../packages/core/state.ts'
+import {parseVisualChecklist} from '../../packages/contracts/findings.ts'
 
 function pixel(color:number){
   function chunk(name:string,content:Buffer){
@@ -57,8 +58,254 @@ async function book(t:TestContext){
   const key=sources().find(row=>row.name==='book.json'&&row.path.endsWith('第1版/book.json'))!.key
   const run=(operation:VisualOperation):VisualState=>p.send({command:'visual',key,operation})
   const open=()=>run({kind:'open'})
-  return {...p,dir,file,original,data,sources,key,run,open}
+  const upload=(bytes:Buffer,kind:'png'|'jpg'|'txt'='png')=>{
+    const {id}=p.send({command:'begin',kind,size:bytes.length,sha256:sha(bytes),...(kind==='txt'?{}:{purpose:'visual' as const})})
+    p.send({command:'append',id,offset:0,data:bytes.toString('base64')})
+    return p.send({command:'finish',id})
+  }
+  return {...p,dir,file,original,data,sources,key,run,open,upload}
 }
+
+const jpeg=Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAABAAEDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDxuiiitjI//9k=','base64')
+
+test('visual upload candidates bind PNG and JPEG bytes, replay idempotently and publish only after approval',async t=>{
+  for(const [kind,bytes] of [['png',pixel(55)],['jpg',jpeg]] as const){
+    const p=await book(t),initial=p.open(),row=initial.rows[1],original=readFileSync(p.original)
+    const uploaded=p.upload(bytes,kind),op={kind:'upload',token:initial.token,id:row.id,key:uploaded.key} as const
+    const compared=p.run(op),task=compared.current!.items[0]
+    assert.equal(compared.current!.status,'compare')
+    assert.equal(compared.current!.prompt,'')
+    assert.equal(compared.current!.items.length,1)
+    assert.equal(task.id,row.id)
+    assert.equal(task.vote,undefined)
+    assert.equal(compared.choices[row.id],undefined)
+    assert.ok(task.candidate?.kind==='image')
+    assert.equal(task.candidate.origin,'user_upload')
+    assert.equal(task.candidate.sha,sha(bytes))
+    assert.notEqual(task.candidate.image.key,uploaded.key)
+    const frozen=p.send({command:'read',key:task.candidate.image.key,offset:0})
+    assert.deepEqual(Buffer.from(frozen.data,'base64'),bytes)
+    assert.deepEqual(readFileSync(p.original),original)
+    if(kind==='jpg')continue
+    const db=new DatabaseSync(join(p.cwd,'..','store','publication.sqlite'))
+    t.after(()=>db.close())
+    const revision=()=>db.prepare('SELECT revision FROM visual_reviews').get()!.revision
+    const history=()=>db.prepare('SELECT count(*) AS n FROM visual_history').get()!.n
+    const files=()=>readdirSync(p.chat,{recursive:true,withFileTypes:true}).filter(e=>e.isFile()).length
+    const before={revision:revision(),history:history(),files:files()}
+    assert.deepEqual(p.run(op),compared)
+    assert.deepEqual({revision:revision(),history:history(),files:files()},before)
+    assert.equal(p.open().current!.items[0].candidate!.kind,'image')
+    const accepted=p.run({kind:'decide',token:compared.token,id:row.id,vote:'approve'})
+    const published=p.run({kind:'publish',token:accepted.token}).published!
+    const output=json(join(p.cwd,published.file!.path))
+    const asset=output.chapters[0].blocks[1].asset.path
+    assert.deepEqual(readFileSync(join(p.cwd,dirname(published.file!.path),asset)),bytes)
+    assert.deepEqual(readFileSync(join(p.cwd,published.directory,'原图',row.id+'.png')),original)
+    assert.deepEqual(readFileSync(p.original),original)
+  }
+})
+
+test('visual upload rejects missing, stale and wrong-group proofs, malicious SVG and decided rounds',async t=>{
+  const p=await book(t),initial=p.open(),row=initial.rows[1]
+  const upload=(key:string,token=initial.token,id=row.id)=>p.run({kind:'upload',token,id,key})
+  assert.throws(()=>upload('a'.repeat(64)),/刷新|核验|上传/)
+  const text=p.upload(Buffer.from('not an image'),'txt')
+  assert.throws(()=>upload(text.key),/刷新|核验|上传/)
+  const malicious=Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"></svg>')
+  const begin=p.send({command:'begin',kind:'png',size:malicious.length,sha256:sha(malicious),purpose:'visual'})
+  p.send({command:'append',id:begin.id,offset:0,data:malicious.toString('base64')})
+  assert.throws(()=>p.send({command:'finish',id:begin.id}),/PNG|无效/)
+  assert.equal(p.open().current,undefined)
+  const stale=p.upload(pixel(56))
+  writeFileSync(join(p.cwd,stale.path),pixel(57))
+  assert.throws(()=>upload(stale.key),/变化|刷新|核验/)
+  const uploaded=p.upload(pixel(58)),other=p.upload(pixel(59)),op={kind:'upload',token:initial.token,id:row.id,key:uploaded.key} as const
+  const compared=p.run(op),candidate=compared.current!.items[0].candidate
+  assert.throws(()=>upload(other.key,compared.token),/完成|撤回|待|决定/)
+  assert.deepEqual(p.open().current!.items[0].candidate,candidate)
+  const accepted=p.run({kind:'decide',token:compared.token,id:row.id,vote:'approve'})
+  assert.throws(()=>upload(other.key,accepted.token),/完成|撤回|待|决定/)
+  const preserved=p.open()
+  assert.equal(preserved.current!.items[0].vote,'approve')
+  assert.deepEqual(preserved.current!.items[0].candidate,candidate)
+  assert.deepEqual(preserved.choices[row.id],accepted.choices[row.id])
+})
+
+test('visual upload receive rejects the absent session answer without changing decisions',async t=>{
+  const p=await book(t),initial=p.open(),row=initial.rows[1],uploaded=p.upload(pixel(61))
+  const compared=p.run({kind:'upload',token:initial.token,id:row.id,key:uploaded.key})
+  const accepted=p.run({kind:'decide',token:compared.token,id:row.id,vote:'approve'})
+  const db=new DatabaseSync(join(p.cwd,'..','store','publication.sqlite'))
+  t.after(()=>db.close())
+  const revision=()=>db.prepare('SELECT revision FROM visual_reviews').get()!.revision
+  const history=()=>db.prepare('SELECT count(*) AS n FROM visual_history').get()!.n
+  const before={revision:revision(),history:history()}
+  assert.throws(()=>p.run({kind:'receive',token:accepted.token}),/上传.*没有会话答复|没有会话答复/)
+  const preserved=p.open()
+  assert.deepEqual(preserved.current,accepted.current)
+  assert.deepEqual(preserved.choices,accepted.choices)
+  assert.deepEqual({revision:revision(),history:history()},before)
+})
+
+test('visual checklist sources strictly accept legacy inventories and reject unrelated or malformed JSON',async t=>{
+  const p=await book(t),file=join(p.dir,'核查清单.json')
+  const row={id:'legacy',kind:'formula',page:3,quote:'x',reason:'核对译文',
+    current_translation:'现成译文',previous_translation:'之前译文'}
+  const cases:[unknown,'all'|'suspects'|'unknown'][]=[
+    [[row],'unknown'],[{items:[row]},'unknown'],[{inventory:'all',items:[row]},'all'],
+    [{inventory:'suspects',items:[row]},'suspects'],[{inventory:'partial',items:[row]},'unknown'],
+  ]
+  for(const [data,coverage] of cases){
+    writeFileSync(file,JSON.stringify(data))
+    const source=p.sources().find(row=>row.group==='issues')
+    assert.ok(source)
+    const opened=p.send({command:'visual',key:source.key,operation:{kind:'open'}})
+    assert.equal(opened.coverage,coverage)
+    assert.equal(opened.skipped,0)
+    assert.equal(opened.rows[0].current_translation,'现成译文')
+    assert.equal(opened.rows[0].previous_translation,'之前译文')
+  }
+  const invalid=[
+    {kind:'review',items:[row]},
+    {inventory:'all',items:[{...row,kind:'paragraph'}]},
+    {inventory:'all',items:[row,{...row,id:'LEGACY'}]},
+    {inventory:'all',items:[row,{id:'broken',kind:'formula'}]},
+    {inventory:'all',items:[row,null]},
+  ]
+  for(const data of invalid){
+    const text=JSON.stringify(data)
+    assert.throws(()=>parseVisualChecklist(text),/清单|条目|编号/)
+    writeFileSync(file,text)
+    assert.equal(p.sources().find(row=>row.group==='issues'),undefined)
+  }
+  const unrelated=join(p.chat,'其他','book.json')
+  mkdirSync(dirname(unrelated),{recursive:true})
+  writeFileSync(unrelated,JSON.stringify({kind:'review',items:[]}))
+  assert.ok(!p.sources().some(row=>row.path.endsWith('其他/book.json')))
+  const listed=p.send({command:'list'}).items.find(row=>row.path.endsWith('其他/book.json'))
+  assert.ok(listed)
+  assert.throws(()=>p.send({command:'visual',key:listed.key,operation:{kind:'open'}}),/图文底稿|核查清单|结构稿/)
+  assert.deepEqual(parseVisualChecklist('[]').rows,[])
+})
+
+test('visual translation comparisons carry only checklist evidence and reject forged current text',async t=>{
+  const p=await book(t),file=join(p.dir,'核查清单.json')
+  writeFileSync(file,JSON.stringify({inventory:'partial',items:[
+    {id:'with-current',kind:'formula',page:3,quote:'x',reason:'核对译文',
+      current_translation:'现成译文',previous_translation:'之前译文'},
+    {id:'without-current',kind:'formula',page:4,quote:'y',reason:'缺少译文'},
+  ]}))
+  const key=p.sources().find(row=>row.group==='issues')!.key
+  const run=(operation:VisualOperation):VisualState=>p.send({command:'visual',key,operation})
+  const opened=run({kind:'open'})
+  const waiting=run({kind:'request',token:opened.token,items:[{id:'with-current',note:''},{id:'without-current',note:''}]})
+  const round=waiting.current!,dir=join(p.cwd,round.directory),task=json(join(dir,'本轮任务.json'))
+  assert.equal(task.items[0].current_translation,'现成译文')
+  assert.equal(task.items[0].previous_translation,'之前译文')
+  assert.equal(task.items[1].current_translation,undefined)
+  assert.match(round.prompt,/current_translation|previous_translation/)
+  assert.match(round.prompt,/translation_proposal/)
+  const answer=(forged=false)=>writeFileSync(join(dir,'图文答复.json'),JSON.stringify({request_id:round.requestId,items:[
+    {id:'with-current',kind:'formula',syntax:'tex',expression:'x+1',reason:'核对变化',translation_proposal:'本轮建议',
+      ...(forged?{current_translation:'伪造现成译文'}:{})},
+    {id:'without-current',kind:'formula',syntax:'tex',expression:'y+1',reason:'核对变化',translation_proposal:'不能伪造成对照'},
+  ]}))
+  answer(true)
+  assert.throws(()=>run({kind:'receive',token:waiting.token}),/格式|字段/)
+  answer()
+  const compared=run({kind:'receive',token:waiting.token})
+  assert.deepEqual(compared.current!.items[0].candidate!.translation,
+    {current:'现成译文',previous:'之前译文',proposal:'本轮建议'})
+  assert.equal(compared.current!.items[1].candidate!.translation,undefined)
+})
+
+test('visual answer digest binds failed retry, changed reread, replay and decided conflicts',async t=>{
+  const p=await book(t),start=p.open(),id=start.rows[2].id
+  const waiting=p.run({kind:'request',token:start.token,items:[{id,note:''}]}),round=waiting.current!
+  const dir=join(p.cwd,round.directory),receive={kind:'receive',token:waiting.token} as const
+  const db=new DatabaseSync(join(p.cwd,'..','store','publication.sqlite'))
+  t.after(()=>db.close())
+  const revision=()=>db.prepare('SELECT revision FROM visual_reviews').get()!.revision
+  const history=()=>db.prepare('SELECT count(*) AS n FROM visual_history').get()!.n
+  const answer=(expression:string,reason='核对公式')=>writeFileSync(join(dir,'图文答复.json'),JSON.stringify({
+    request_id:round.requestId,items:[{id,kind:'formula',syntax:'tex',expression,reason}],
+  }))
+  answer('a+b','')
+  assert.throws(()=>p.run(receive),/格式/)
+  assert.equal(revision(),1)
+  assert.equal(history(),1)
+  answer('a+b')
+  const first=p.run(receive),firstSha=sha(readFileSync(join(dir,'图文答复.json')))
+  assert.equal(first.current!.items[0].candidate!.kind,'formula')
+  const replayed={revision:revision(),history:history()}
+  assert.deepEqual(p.run(receive),first)
+  assert.deepEqual(p.run({kind:'receive',token:first.token}),first)
+  assert.deepEqual({revision:revision(),history:history()},replayed)
+  assert.equal((first.current as StoredRound).answerSha,firstSha)
+  assert.equal(visualAnswerDigest({root:p.cwd,dir:dirname(p.work),scope:'',common:undefined,work:p.work,input:join(p.work,'cache.json')},first.current as StoredRound),firstSha)
+  answer('a-b')
+  const changed=p.run(receive)
+  assert.notEqual((changed.current as StoredRound).answerSha,firstSha)
+  assert.equal(changed.current!.items[0].candidate!.kind,'formula')
+  assert.equal(changed.current!.items[0].candidate!.expression,'a-b')
+  const decided=p.run({kind:'decide',token:changed.token,id,vote:'approve'})
+  answer('c')
+  assert.throws(()=>p.run(receive),/人工决定/)
+  const preserved=p.open()
+  assert.deepEqual(preserved.current,decided.current)
+  assert.deepEqual(preserved.choices,decided.choices)
+  assert.equal(revision(),4)
+  assert.equal(history(),4)
+})
+
+test('legacy visual answer digests baseline once on explicit receive without replacing review state',async t=>{
+  for(const decided of [false,true]){
+    const p=await book(t),start=p.open(),id=start.rows[2].id
+    const waiting=p.run({kind:'request',token:start.token,items:[{id,note:''}]}),round=waiting.current!
+    const dir=join(p.cwd,round.directory),answer=(expression:string,reason='核对公式')=>writeFileSync(join(dir,'图文答复.json'),JSON.stringify({
+      request_id:round.requestId,items:[{id,kind:'formula',syntax:'tex',expression,reason}],
+    }))
+    answer('a+b')
+    const first=p.run({kind:'receive',token:waiting.token})
+    const db=new DatabaseSync(join(p.cwd,'..','store','publication.sqlite'))
+    try{
+      const saved=db.prepare('SELECT state FROM visual_reviews').get()!
+      const legacy=JSON.parse(String(saved.state))
+      delete legacy.current.answerSha
+      legacy.current.items[0].candidate.reason='legacy stored candidate'
+      db.prepare('UPDATE visual_reviews SET state=?').run(JSON.stringify(legacy))
+      const opened=p.open()
+      assert.equal((opened.current as StoredRound).answerSha,undefined)
+      assert.equal(opened.current!.items[0].candidate!.reason,'legacy stored candidate')
+      const before=decided?p.run({kind:'decide',token:opened.token,id,vote:'approve'}):opened
+      const revision=()=>Number(db.prepare('SELECT revision FROM visual_reviews').get()!.revision)
+      const history=()=>Number(db.prepare('SELECT count(*) AS n FROM visual_history').get()!.n)
+      const initial={revision:revision(),history:history()}
+      assert.deepEqual(p.open(),before)
+      assert.deepEqual({revision:revision(),history:history()},initial)
+      const baselined=p.run({kind:'receive',token:before.token})
+      assert.equal((baselined.current as StoredRound).answerSha,sha(readFileSync(join(dir,'图文答复.json'))))
+      assert.deepEqual(baselined.current!.items,before.current!.items)
+      assert.deepEqual(baselined.choices,before.choices)
+      assert.equal(revision(),initial.revision+1)
+      assert.equal(history(),initial.history+1)
+      assert.deepEqual(p.run({kind:'receive',token:baselined.token}),baselined)
+      assert.equal(revision(),initial.revision+1)
+      assert.equal(history(),initial.history+1)
+      answer('a-b','later changed answer')
+      if(decided){
+        assert.throws(()=>p.run({kind:'receive',token:baselined.token}),/人工决定/)
+        assert.deepEqual(p.open(),baselined)
+      }else{
+        const changed=p.run({kind:'receive',token:baselined.token}),candidate=changed.current!.items[0].candidate
+        assert.ok(candidate?.kind==='formula')
+        assert.equal(candidate.expression,'a-b')
+        assert.equal(candidate.reason,'later changed answer')
+      }
+    }finally{db.close()}
+  }
+})
 
 test('formula replacements never consume a separate label, note, image or adjacent text',()=>{
   for(const inline of [[{text:'公式（1）'},{note:'n1'}],[{note:'n1'}],[{asset:{path:'media/label.png'}}],[{text:'说明'}]]){
@@ -439,13 +686,12 @@ test('reject stale media, duplicate selections, cancelled answers and out-of-sco
   assert.throws(()=>p.run({kind:'request',token:cancelled.token,items:[item]}),/刷新|过期|变化/)
   const file=join(p.dir,'核查清单.json')
   const row={kind:'image',page:8,quote:'Chart',caption:'图 2',reason:'有污渍',suspect:true}
-  writeFileSync(file,JSON.stringify({inventory:'suspects',items:[{...row,id:'one'},{...row,id:'bad'},
-    {...row,id:'BAD'},{...row,id:'../../elsewhere'}]}))
+  writeFileSync(file,JSON.stringify({inventory:'suspects',items:[{...row,id:'one'}]}))
   const key=p.sources().find(row=>row.group==='issues')!.key
   const run=(operation:VisualOperation)=>p.send({command:'visual',key,operation})
   const list=run({kind:'open'})
   assert.equal(list.coverage,'suspects')
-  assert.equal(list.skipped,3)
+  assert.equal(list.skipped,0)
   assert.deepEqual(list.rows.map(r=>r.id),['one'])
   assert.equal(list.rows[0].original,undefined)
   assert.throws(()=>run({kind:'request',token:list.token,items:[{id:'one',note:''}]}),/原图|证据/)
@@ -485,7 +731,8 @@ test('a saved translation keeps its target prose on export and rejects a damaged
   source.checksum=fingerprint(body)
   writeFileSync(cache,JSON.stringify(source))
   const run=(operation:VisualOperation)=>{
-    const key=p.send({command:'visual_sources'}).items.find(v=>v.name==='cache.json')!.key
+    const listed=p.send({command:'list'})
+    const key=[...listed.items,...listed.visualBases??[]].find(v=>v.name==='cache.json')!.key
     return p.send({command:'visual',key,operation})
   }
   const initial=run({kind:'open'})
@@ -702,7 +949,7 @@ test('formula-only requests do not ask for vector art and reruns keep approved S
   assert.equal(readFileSync(md,'utf8'),'![Tide](media/chart.png)\n\n$x$')
 })
 
-test('pre-vector pending requests still accept only verified legacy PNGs',async t=>{
+test('visual pre-vector pending requests still accept only verified legacy PNGs',async t=>{
   const p=await book(t),start=p.open(),id=start.rows[1].id
   const current=p.run({kind:'request',token:start.token,items:[{id,note:''}]}).current!
   const dir=join(p.cwd,current.directory),path=join(dir,'本轮任务.json')
@@ -723,4 +970,196 @@ test('pre-vector pending requests still accept only verified legacy PNGs',async 
   assert.equal(legacy.status,'compare')
   const image=legacy.items[0].candidate
   assert.ok(image?.kind==='image'&&!image.drawing&&image.image.name.endsWith('.png'))
+})
+
+test('visual text candidates replace whole book figures, preserve backups and inherit mode and notes on retry',async t=>{
+  const p=await book(t),start=p.open(),[dirt,chart]=start.rows
+  const waiting=p.run({kind:'request',token:start.token,imageNote:'图片全局：先核对表格结构',items:[
+    {id:dirt.id,note:'误识别为花纹，恢复数据表',mode:'text'},
+    {id:chart.id,note:'恢复正文而不是图片',mode:'text'},
+  ]})
+  assert.equal(waiting.current?.drawing,undefined)
+  assert.equal(waiting.current?.imageNote,'图片全局：先核对表格结构')
+  assert.match(waiting.current!.prompt,/非图片.*正文|正文.*非图片/)
+  const first=waiting.current!,dir=join(p.cwd,first.directory)
+  const task=json(join(dir,'本轮任务.json'))
+  assert.equal(task.imageNote,'图片全局：先核对表格结构')
+  assert.ok(task.items.every((item:{mode:string,global_note:string})=>item.mode==='text'&&item.global_note===task.imageNote))
+  const text={kind:'text',content:'涨潮时水位按观测曲线变化。',caption:'图 1　潮汐说明',reason:'误识别图片已恢复为正文'}
+  writeFileSync(join(dir,'图文答复.json'),JSON.stringify({request_id:first.requestId,items:[
+    {kind:'text',id:dirt.id,content:'',rows:[['00','A′'],['1','2']],caption:'数据表说明',reason:'恢复矩形数据'},
+    {...text,id:chart.id},
+  ]}))
+  const compare=p.run({kind:'receive',token:waiting.token})
+  assert.ok(compare.current?.items.every(item=>item.candidate?.kind==='text'))
+  const dirtApproved=p.run({kind:'decide',token:compare.token,id:dirt.id,vote:'approve'})
+  const redo=p.run({kind:'decide',token:dirtApproved.token,id:chart.id,vote:'redo',note:'补充落潮说明'})
+  const retry=p.run({kind:'retry',token:redo.token})
+  assert.deepEqual(retry.current?.items.map(item=>({id:item.id,mode:item.mode,note:item.note})),
+    [{id:chart.id,mode:'text',note:'补充落潮说明'}])
+  assert.equal(retry.current?.imageNote,'图片全局：先核对表格结构')
+  assert.match(retry.current!.prompt,/上一版文本/)
+  const second=retry.current!,dir2=join(p.cwd,second.directory)
+  assert.equal(json(join(dir2,'本轮任务.json')).items[0].mode,'text')
+  writeFileSync(join(dir2,'图文答复.json'),JSON.stringify({request_id:second.requestId,items:[
+    {...text,id:chart.id,content:'涨潮与落潮均按观测曲线变化。'},
+  ]}))
+  const checked=p.run({kind:'receive',token:retry.token})
+  const approved=p.run({kind:'decide',token:checked.token,id:chart.id,vote:'approve'})
+  const saved=p.run({kind:'publish',token:approved.token}).published!.file!
+  const output=join(p.cwd,saved.path),blocks=json(output).chapters[0].blocks
+  assert.equal(blocks[0].kind,'table')
+  assert.deepEqual(blocks[0].rows,[['00','A′'],['1','2']])
+  assert.equal(blocks[0].header_rows,undefined)
+  assert.deepEqual(blocks[1],{kind:'paragraph',page:5,inline:[{text:'数据表说明'}]})
+  assert.equal(blocks[2].inline[0].text,'涨潮与落潮均按观测曲线变化。')
+  assert.deepEqual(blocks[3],{kind:'paragraph',page:6,inline:[{text:'图 1　潮汐说明'}]})
+  assert.ok(blocks.slice(0,4).every((block:object)=>!JSON.stringify(block).includes('"asset"')))
+  for(const [id,original] of [[dirt.id,pixel(120)],[chart.id,pixel(100)]] as const){
+    assert.deepEqual(readFileSync(join(dirname(output),'原图',id+'.png')),original)
+    assert.equal(existsSync(join(dirname(output),'media',id+'.png')),false)
+  }
+  assert.deepEqual(json(p.file),p.data)
+})
+
+test('visual text answers reject empty, ambiguous and non-rectangular content',async t=>{
+  const p=await book(t),start=p.open(),chart=start.rows[1]
+  const waiting=p.run({kind:'request',token:start.token,items:[{id:chart.id,note:'恢复表格',mode:'text'}]})
+  const dir=join(p.cwd,waiting.current!.directory),request_id=waiting.current!.requestId
+  const invalid=[
+    {content:'   '},{content:'正文',rows:[['甲']]},{content:'',rows:[]},
+    {content:'',rows:[[]]},{content:'',rows:[['00','A′'],['1']]},
+  ]
+  for(const value of invalid){
+    writeFileSync(join(dir,'图文答复.json'),JSON.stringify({request_id,items:[
+      {kind:'text',id:chart.id,caption:'说明',reason:'恢复文本',...value},
+    ]}))
+    assert.throws(()=>p.run({kind:'receive',token:waiting.token}),/格式|矩形|内容/)
+  }
+})
+
+test('visual text Markdown keeps header and headerless table rows distinct',()=>{
+  const rows=[['00','A′'],['1','2']]
+  const source='![Tide](media/chart.png "Fig 1")\n'
+  const plain=visitMarkdown(source,()=>({text:{content:'',rows,caption:'说明'}}))
+  assert.equal(plain,'|  |  |\n| --- | --- |\n| 00 | A′ |\n| 1 | 2 |\n\n说明\n')
+  const headed=visitMarkdown(source,()=>({text:{content:'',rows,header:true,caption:''}}))
+  assert.equal(headed,'| 00 | A′ |\n| --- | --- |\n| 1 | 2 |\n')
+  assert.doesNotMatch(plain,/!\[/)
+  assert.doesNotMatch(headed,/!\[/)
+})
+
+test('visual text captions become one literal Markdown paragraph and plain book inline text',()=>{
+  const source='![Tide](media/chart.png "Fig 1")\n'
+  const cases=[
+    ['# 标题',String.raw`\# 标题`],
+    ['- 项目',String.raw`\- 项目`],
+    ['+ 项目',String.raw`\+ 项目`],
+    ['* 项目',String.raw`\* 项目`],
+    ['1. 项目',String.raw`1\. 项目`],
+    ['> 引用',String.raw`\> 引用`],
+    ['---',String.raw`\-\-\-`],
+    ['*em*',String.raw`\*em\*`],
+    ['`code`','\\`code\\`'],
+    ['~~strike~~',String.raw`\~\~strike\~\~`],
+    ['<span>text</span>',String.raw`\<span\>text\<\/span\>`],
+    ['[label](https://example.invalid)',String.raw`\[label\]\(https\:\/\/example\.invalid\)`],
+    ['![alt](image.png)',String.raw`\!\[alt\]\(image\.png\)`],
+    ['第一段\n\n第二段','第一段 第二段'],
+    [String.raw`目录\图\注`,String.raw`目录\\图\\注`],
+    ['甲　乙','甲　乙'],
+  ]
+  for(const [caption,expected] of cases){
+    const output=visitMarkdown(source,()=>({text:{content:'恢复正文',caption}}))
+    assert.equal(output,'恢复正文\n\n'+expected+'\n')
+    assert.equal(output.trimEnd().split(/\r?\n/).length,3)
+  }
+  assert.equal(source,'![Tide](media/chart.png "Fig 1")\n')
+  const data=readStructure({metadata:{title:'海潮'},chapters:[{id:'c',title:'',blocks:[
+    {kind:'figure',page:4,asset:{path:'media/chart.png'},inline:[{text:'Fig 1'}]},
+  ]}]})
+  const jsonCaption='# 标题\n\n- 项目\n![alt](x) 目录\\path > quote --- *em* `code` ~~strike~~ <span>text</span> [label](https://example.invalid)'
+  const jsonText='# 标题 - 项目 ![alt](x) 目录\\path > quote --- *em* `code` ~~strike~~ <span>text</span> [label](https://example.invalid)'
+  visitBook(data,()=>({text:{content:'正文',caption:jsonCaption}}))
+  assert.equal(data.chapters[0].blocks.length,2)
+  assert.deepEqual(data.chapters[0].blocks[1],{id:undefined,kind:'paragraph',page:4,inline:[{text:jsonText}]})
+})
+
+test('visual text book tables mark only an explicit header and leave empty captions absent',()=>{
+  const data=readStructure({metadata:{title:'海潮'},chapters:[{id:'c',title:'',blocks:[
+    {kind:'figure',page:4,asset:{path:'media/chart.png'},inline:[{text:'Fig 1'}]},
+  ]}]})
+  visitBook(data,()=>({text:{content:'',rows:[['00','A′'],['1','2']],header:true,caption:''}}))
+  const blocks=data.chapters[0].blocks
+  assert.equal(blocks.length,1)
+  assert.equal(blocks[0].kind,'table')
+  assert.equal(blocks[0].header_rows,1)
+  assert.deepEqual(blocks[0].rows,[[
+    {inline:[{text:'00'}],header:true},{inline:[{text:'A′'}],header:true},
+  ],['1','2']])
+})
+
+test('visual redraw requests translate Chinese visual content, recommend external generation only and separate global notes',async t=>{
+  const p=await book(t),start=p.open(),[,chart,formula]=start.rows
+  const waiting=p.run({kind:'request',token:start.token,imageNote:'图片补充：保留原始刻度',formulaNote:'公式补充：保留编号',items:[
+    {id:chart.id,note:'翻译坐标轴'},{id:formula.id,note:'修正字体'},
+  ]})
+  const round=waiting.current!
+  assert.equal(round.imageNote,'图片补充：保留原始刻度')
+  assert.equal(round.formulaNote,'公式补充：保留编号')
+  const task=json(join(p.cwd,round.directory,'本轮任务.json'))
+  assert.equal(task.items[0].global_note,'图片补充：保留原始刻度')
+  assert.equal(task.items[1].global_note,'公式补充：保留编号')
+  assert.match(round.prompt,/表格、统计图、流程图、图注和图中正文/)
+  assert.match(round.prompt,/简体中文/)
+  assert.match(round.prompt,/推荐.*外部生成|建议.*外部生成/)
+  assert.match(round.prompt,/禁止调用.*生图模型/)
+  p.run({kind:'cancel',token:waiting.token})
+})
+
+test('visual text Markdown admits only standalone figures and rejects inline requests and publication',async t=>{
+  const p=await book(t),file=join(p.dir,'行内与独立图.md')
+  const source='前文 ![行内](media/chart.png) 后文\n\n![独立](media/chart.png "独立图注")\n'
+  writeFileSync(file,source)
+  const key=p.sources().find(row=>row.name==='行内与独立图.md')!.key
+  const run=(operation:VisualOperation):VisualState=>p.send({command:'visual',key,operation})
+  const opened=run({kind:'open'}),[inline,standalone]=opened.rows
+  assert.deepEqual(opened.rows.map(row=>row.display),[false,true])
+  assert.throws(()=>run({kind:'request',token:opened.token,items:[{id:inline.id,note:'错误恢复段落内图片',mode:'text'}]}),/独立/)
+  assert.equal(run({kind:'open'}).current,undefined)
+  const waiting=run({kind:'request',token:opened.token,items:[{id:standalone.id,note:'恢复独立图片块',mode:'text'}]})
+  assert.equal(waiting.current?.items[0].mode,'text')
+  run({kind:'cancel',token:waiting.token})
+  const text={content:'恢复正文',caption:'说明'}
+  assert.throws(()=>visitMarkdown(source,()=>({text})),/独立/)
+  const output=visitMarkdown(source,item=>item.display?{text}:undefined)
+  assert.equal(output,'前文 ![行内](media/chart.png) 后文\n\n恢复正文\n\n说明\n')
+  assert.equal(readFileSync(file,'utf8'),source)
+})
+
+test('visual mixed redraw text and formula prompts scope instructions and compose all histories',async t=>{
+  const p=await book(t),start=p.open(),[dirt,chart,formula]=start.rows
+  const waiting=p.run({kind:'request',token:start.token,items:[
+    {id:dirt.id,note:'恢复文本',mode:'text'},
+    {id:chart.id,note:'重绘图表',mode:'redraw'},
+    {id:formula.id,note:'修正公式'},
+  ]})
+  const first=waiting.current!
+  assert.doesNotMatch(first.prompt,/一律/)
+  assert.match(first.prompt,/mode 为 redraw（或缺省）的图片/)
+  assert.match(first.prompt,/mode 为 text 的图片/)
+  const dir=join(p.cwd,first.directory)
+  htmlChart(dir,chart.id,140)
+  writeFileSync(join(dir,'图文答复.json'),JSON.stringify({request_id:first.requestId,items:[
+    {id:dirt.id,kind:'text',content:'恢复正文',caption:'文本说明',reason:'恢复文本'},
+    {id:chart.id,kind:'image',drawing:'html',caption:'重绘说明',reason:'重绘图表'},
+    {id:formula.id,kind:'formula',syntax:'tex',expression:'a+b',reason:'修正公式'},
+  ]}))
+  let state=p.run({kind:'receive',token:waiting.token})
+  for(const id of [dirt.id,chart.id,formula.id])state=p.run({kind:'decide',token:state.token,id,vote:'redo',note:'继续核对'})
+  const retry=p.run({kind:'retry',token:state.token}).current!
+  assert.match(retry.prompt,/上一版成图与可用源码、上一版文本、上一版公式/)
+  assert.match(retry.prompt,/重绘图片.*备份原图.*保留源码/)
+  assert.match(retry.prompt,/文本项.*备份原图.*普通段落/)
+  assert.match(retry.prompt,/公式项.*更新公式/)
 })

@@ -24,6 +24,14 @@ async function open(t,setup,options={}){
   return {...u,book,rows:u.page.locator('.q-pairs .q-row-toggle')}
 }
 
+function open45(t){
+  return open(t,b=>{
+    const candidates=Array.from({length:45},(_,i)=>({source:'Beacon '+(i+1),target:'航标 '+(i+1),kind:'term'}))
+    writeFileSync(join(b.terms,termName),JSON.stringify({candidates}))
+    b.term=b.list().find(m=>m.name===termName)
+  })
+}
+
 test('quick selection is separate from opening a term, survives paging and saves only after confirmation',async t=>{
   const u=await open(t,b=>{
     const candidates=Array.from({length:22},(_,i)=>({source:'Beacon '+(i+1),target:'航标 '+(i+1)}))
@@ -53,6 +61,67 @@ test('quick selection is separate from opening a term, survives paging and saves
   assert.ok(await first.isDisabled())
   assert.ok(await button('批量通过').isDisabled())
   await checkLayout(u,1280)
+})
+
+test('returning from a page-bottom term restores its filtered page and list scroll position',async t=>{
+  const u=await open(t,b=>{
+    const candidates=Array.from({length:45},(_,i)=>({source:'Beacon '+(i+1),target:'航标 '+(i+1),kind:'term'}))
+    writeFileSync(join(b.terms,termName),JSON.stringify({candidates}))
+    b.term=b.list().find(m=>m.name===termName)
+  })
+  const {page,rows,label,click}=u
+  await label('搜索术语').fill('Beacon')
+  await label('词条类型').selectOption({label:'术语'})
+  await label('按审阅状态筛选').selectOption('pending')
+  await click('下一页')
+  const list=page.locator('.q-term-list')
+  const scrollTop=await list.evaluate(el=>{el.scrollTop=el.scrollHeight;return el.scrollTop})
+  assert.ok(scrollTop>0,'the second page must have a scrollable bottom')
+  const bottom=rows.last()
+  assert.equal(await bottom.locator('.q-term-number').innerText(),'40')
+  await bottom.click()
+  await page.locator('.q-term-detail').waitFor()
+  assert.match(await page.locator('.q-term-list .q-row-toggle').innerText(),/Beacon 40/)
+  await page.locator('.q-back-list').click()
+  await rows.last().waitFor()
+  assert.equal(await rows.first().locator('.q-term-number').innerText(),'21')
+  assert.match(await rows.last().innerText(),/Beacon 40/)
+  assert.equal(await label('搜索术语').inputValue(),'Beacon')
+  assert.equal(await label('词条类型').locator('option:checked').innerText(),'术语')
+  assert.equal(await label('按审阅状态筛选').inputValue(),'pending')
+  assert.ok(Math.abs(await list.evaluate(el=>el.scrollTop)-scrollTop)<=1,'list scrollTop must survive the detail round trip')
+  await click('上一页')
+  await click('下一页')
+  assert.equal(await list.evaluate(el=>el.scrollTop),0,'explicit paging must not reuse the consumed detail position')
+})
+
+test('explicit detail navigation across pages invalidates the previous list scroll position',async t=>{
+  const {page,rows,click}=await open45(t)
+  await click('下一页')
+  const list=page.locator('.q-term-list')
+  await list.evaluate(el=>{el.scrollTop=el.scrollHeight})
+  await rows.last().click()
+  await click('下一条')
+  assert.match(await page.locator('.q-term-list .q-row-toggle').innerText(),/Beacon 41/)
+  await page.locator('.q-back-list').click()
+  assert.equal(await rows.first().locator('.q-term-number').innerText(),'41')
+  await click('上一页')
+  assert.equal(await rows.first().locator('.q-term-number').innerText(),'21')
+  assert.equal(await list.evaluate(el=>el.scrollTop),0,'explicit detail navigation must not restore page 2 after returning from page 3')
+})
+
+test('changing review filters in detail invalidates the previous list scroll position',async t=>{
+  const {page,rows,label,click}=await open45(t)
+  await label('按审阅状态筛选').selectOption('pending')
+  await click('下一页')
+  const list=page.locator('.q-term-list')
+  await list.evaluate(el=>{el.scrollTop=el.scrollHeight})
+  await rows.last().click()
+  await label('按审阅状态筛选').selectOption('all')
+  await label('按审阅状态筛选').selectOption('pending')
+  await click('下一页')
+  assert.equal(await rows.first().locator('.q-term-number').innerText(),'21')
+  assert.equal(await list.evaluate(el=>el.scrollTop),0,'a new filter and explicit page must not reuse the pre-detail position')
 })
 
 test('page approval uses the filtered slice, skips protected terms and does not consume checks on other pages',async t=>{
@@ -182,7 +251,7 @@ test('detail edits retire a check, filters and source changes clear checks, whol
   await first.check()
   await label('词条类型').selectOption({index:1})
   assert.ok(await button('批量通过').isDisabled())
-  await click('采用其余 5 项')
+  await click('采取余下全部条目（5 项）')
   await page.getByText(/对整份词表中尚未处理的 5 项/).waitFor()
   await click('取消')
   await label('全选本页').check()
@@ -301,6 +370,19 @@ test('actual source, initial translation and independent evidence survive subseq
   await page.getByText('保留地貌用语。',{exact:true}).waitFor()
   await u.click('下一条')
   assert.deepEqual(await page.locator('.q-excerpts p').allTextContents(),[context,'a bank of earth'])
+})
+
+test('module provenance appears as a traceable source in term detail',async t=>{
+  const ref='预设配置/翻译模组/数学/glossary.locked.json#domain.definition'
+  const u=await open(t,b=>writeFileSync(join(b.terms,termName),JSON.stringify({candidates:[
+    {source:'domain',target:'定义域',kind:'term',sense:'函数的输入集合',module_ref:'  '+ref+'  '},
+  ]})))
+  await u.rows.first().click()
+  const source=u.page.locator('.q-term-module-ref')
+  await source.waitFor()
+  assert.match(await source.innerText(),/模组来源/)
+  assert.equal(await source.locator('code').textContent(),ref)
+  assert.equal(await u.page.locator('.q-choice-note').count(),0)
 })
 
 test('returning to reader feedback unmounts the glossary and keeps the reading discussion',async t=>{

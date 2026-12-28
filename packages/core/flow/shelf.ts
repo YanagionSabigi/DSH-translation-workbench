@@ -271,7 +271,7 @@ export class ProjectShelf{
   }
   // Hand an outside JSON to the human's chat without converting it to a
   // trusted book, adopting its approvals, or resolving paths inside the file.
-  externalDraft({source,domain,template}:DraftSelection,upload?:Uploaded):DraftFiles{
+  externalDraft({source,domain,template,logos}:DraftSelection,upload?:Uploaded):DraftFiles{
     let base:string,input:string
     if(source.kind==='upload'){
       ensure(upload,'SOURCE','原件尚未上传完成。')
@@ -293,12 +293,13 @@ export class ProjectShelf{
     child(base,'成品',true)
     const local=(path:string)=>relative(this.root,path).replaceAll('\\','/')
     return {project:local(base),work:local(work),input:local(input),external:true,
-      domain:domain&&provision(this.root,child,domain),template:template&&provision(this.root,child,template)}
+      domain:domain&&provision(this.root,child,domain),template:template&&provision(this.root,child,template),
+      logos:logos?provision(this.root,child,'aiLogos'):undefined}
   }
   // Only explicit draft requests materialise selected resources. Relative paths
   // are resolved from the bound registry, never from text in a book or a client.
   draft(selection:DraftSelection,pdf?:{name:string,size:number,sha256:string},extractedPages?:string):DraftFiles{
-    const {source:{kind,id},domain,template}=selection
+    const {source:{kind,id},domain,template,logos}=selection
     const binding=this.binding(kind,id)
     ensure(binding,'SOURCE','这份旧记录尚未关联工作区，请从已有文件导入。')
     const base=child(this.base(),binding.name)
@@ -337,7 +338,8 @@ export class ProjectShelf{
     const local=(path:string)=>relative(this.root,path).replaceAll('\\','/')
     return {project:local(base),work:local(work),input:local(input),glossary:terms&&local(terms),
       originalPdf:originalPdf&&originalPdf!==input?local(originalPdf):undefined,
-      domain:domain&&provision(this.root,child,domain),template:template&&provision(this.root,child,template),extractedPages}
+      domain:domain&&provision(this.root,child,domain),template:template&&provision(this.root,child,template),
+      logos:logos?provision(this.root,child,'aiLogos'):undefined,extractedPages}
   }
   private replace(id:string,part:string,dest:string,value:Buffer){
     const last=this.db.prepare('SELECT sha FROM workspace_outputs WHERE id=? AND part=?').get(id,part)

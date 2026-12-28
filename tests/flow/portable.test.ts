@@ -4,10 +4,15 @@ import {mkdirSync,mkdtempSync,readFileSync,writeFileSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {join} from 'node:path'
 import {initializeWorkspace} from '../../packages/contracts/initialize.ts'
-import {forOtherAgent,skillGithub,workbenchSkill,workspaceAgentBlock} from '../../packages/contracts/portable.ts'
+import {forOtherAgent,skillGithub,workbenchSkill,workbenchSource,workspaceAgentBlock} from '../../packages/contracts/portable.ts'
 import {composeBookPrompt,type Choice} from '../../packages/contracts/compose-book.ts'
 
 test('workspace and portable skill point to the matching public release without altering task copies',()=>{
+  const rootPkg=JSON.parse(readFileSync('package.json','utf8'))
+  const lock=JSON.parse(readFileSync('package-lock.json','utf8'))
+  assert.equal(rootPkg.version,'0.2.2-rc')
+  assert.equal(lock.version,rootPkg.version)
+  assert.equal(lock.packages[''].version,rootPkg.version)
   const file=(path:string)=>readFileSync(join('skills',workbenchSkill,path),'utf8')
   const doc=file('SKILL.md').replaceAll('\r\n','\n')
   assert.ok(doc.startsWith('---\nname: '+workbenchSkill+'\ndescription: '))
@@ -15,8 +20,11 @@ test('workspace and portable skill point to the matching public release without 
   assert.equal(file('LICENSE'),readFileSync('LICENSE','utf8'))
   const pkg=JSON.parse(readFileSync('packages/adapters/dsh/package.json','utf8'))
   assert.equal(pkg.name,workbenchSkill)
-  assert.equal(pkg.version,JSON.parse(readFileSync('package.json','utf8')).version)
-  assert.equal(skillGithub,'https://github.com/YanagionSabigi/DSH-translation-workbench/tree/v'+pkg.version+'/skills/'+workbenchSkill)
+  assert.equal(pkg.version,'0.2.2-rc')
+  assert.equal(pkg.version,rootPkg.version)
+  assert.equal(pkg.engines.dsh,'>=0.2.2-rc.5 <0.3.0-0 || >=0.3.0-rc.5 <0.4.0-0 || 0.4.0-rc.1')
+  assert.equal(workbenchSource,'https://github.com/YanagionSabigi/DSH-translation-workbench/tree/v0.2.2-rc')
+  assert.equal(skillGithub,'https://github.com/YanagionSabigi/DSH-translation-workbench/tree/v0.2.2-rc/skills/'+workbenchSkill)
   assert.deepEqual(workspaceAgentBlock.match(/^WORKBENCH_SKILL_GITHUB=.*$/gm),['WORKBENCH_SKILL_GITHUB='+skillGithub])
   assert.ok(doc.includes('WORKBENCH_SKILL_GITHUB='+skillGithub))
   assert.ok(readFileSync('docs/WORKSPACE.md','utf8').replaceAll('\r\n','\n').includes(workspaceAgentBlock))

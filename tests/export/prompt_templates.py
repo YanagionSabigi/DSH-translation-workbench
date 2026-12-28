@@ -116,6 +116,41 @@ def main():
             assert not path.is_symlink() and path.resolve().is_relative_to(base.resolve())
             assert hashlib.sha256(path.read_bytes()).hexdigest() == expected, path
     print(sum(map(len, FILES.values())), "packaged resources match the archive manifest", flush=True)
+    expected_logos = {
+        "openai.svg": "5a28b637ffcde9e25fcac5790b7ac24fbaa3fd591f955062ec2c6021618e400a",
+        "anthropic.svg": "c89653a9edd5cb712368cde82196cd50914fb9e28a77cb5723a7f71a60ac5fc0",
+        "gemini.svg": "cda2df6631d5fa227de3fa04ed78cf354f910ba92a9f086e7455655c10ad9d09",
+        "qwen.svg": "31b4be86e7c19494e81823892e608ab161026c4bdd08474b55834fec1767ba8c",
+    }
+    assert set(FILES["aiLogos"]) == {*expected_logos, "NOTICE.md"}
+    for name, expected in expected_logos.items():
+        assert FILES["aiLogos"][name] == expected, name
+        raw = (base / "aiLogos" / name).read_bytes()
+        assert b"<!DOCTYPE" not in raw.upper() and b"<!ENTITY" not in raw.upper(), name
+        root = ET.fromstring(raw)
+        assert root.tag == "{http://www.w3.org/2000/svg}svg", name
+        for element in root.iter():
+            tag = element.tag.rsplit("}", 1)[-1].lower()
+            assert tag not in {"script", "foreignobject", "iframe", "object", "embed", "animate",
+                              "animatemotion", "animatetransform", "set", "a", "image"}, (name, tag)
+            for key, value in element.attrib.items():
+                attr = key.rsplit("}", 1)[-1].lower()
+                assert not attr.startswith("on"), (name, attr)
+                if attr in {"href", "src"}:
+                    assert not urlsplit(value).scheme and not value.startswith("//"), (name, value)
+            assert "javascript:" not in (element.text or "").lower(), name
+            assert "url(" not in (element.text or "").lower() and "@import" not in (element.text or "").lower(), name
+    notice = (base / "aiLogos" / "NOTICE.md").read_text(encoding="utf-8")
+    for url in (
+        "https://commons.wikimedia.org/wiki/File:OpenAI_wordmark_2017.svg",
+        "https://commons.wikimedia.org/wiki/File:Anthropic_logo.svg",
+        "https://commons.wikimedia.org/wiki/File:Google_Gemini_icon_2025.svg",
+        "https://commons.wikimedia.org/wiki/File:Qwen_Logo.svg",
+        "https://github.com/QwenLM/Qwen/blob/main/LICENSE",
+    ):
+        assert url in notice, url
+    assert "Apache-2.0" in notice and "trademark" in notice.lower() and "endorsement" in notice.lower()
+    print("4 exact static logo SVGs, hashes, sources and license notices checked", flush=True)
     for group in ("epub", "mathtranslations", "rosepine", "manuscript", "essays", "academic"):
         assert "README.md" in FILES[group], group
     assert [name for name in FILES["epub"] if name.endswith(".epub")] == ["reference-book/reference.epub"]

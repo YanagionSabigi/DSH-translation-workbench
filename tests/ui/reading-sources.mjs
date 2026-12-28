@@ -73,3 +73,147 @@ test('reading feedback exposes only PDF, WeRead and Zotero and preserves the cha
   await source.selectOption('zotero')
   await page.getByText(/灯塔与潮汐 · 三校版 · 1 条/).waitFor()
 })
+
+test('weread selector admits text exports but never visual replacement images',async t=>{
+  const b=await sample()
+  t.after(()=>b.pub.close())
+  const inbox=join(b.project,'工作文件','审校反馈')
+  mkdirSync(inbox)
+  for(const name of ['摘录.json','摘录.md','微信读书.txt'])writeFileSync(join(inbox,name),name.endsWith('.json')?'{}':'划线')
+  const images=['替代图-1.png','替代图-2.jpg'].map((name,index)=>({
+    key:String(index+1).repeat(64),name,path:'翻译项目/灯塔与潮汐/工作文件/审校反馈/'+name,
+    group:'feedback',size:8,updated:Date.now(),
+  }))
+  const u=await preview.mount(b,{width:1280,snapshot:true,after(q,data){
+    if(q.type==='book-material.v1'&&q.action.command==='list')data.items.push(...images)
+  }})
+  const {page,label,click}=u
+  t.after(async()=>{await page.close();assert.deepEqual(u.errors,[])})
+  await u.openBook()
+  await click('审校')
+  await label('审校来源').selectOption('weread')
+  const options=label('审校文件').locator('option')
+  const text=(await options.allTextContents()).join('\n')
+  assert.equal(await options.count(),4)
+  for(const name of ['摘录.json','摘录.md','微信读书.txt'])assert.ok(text.includes(name),name)
+  assert.doesNotMatch(text,/替代图|\.png|\.jpe?g/i)
+})
+
+test('weread custom controls render local product previews, validate groups and restore selections without requests',async t=>{
+  const b=await sample()
+  t.after(()=>b.pub.close())
+  const u=await preview.mount(b,{width:1280,snapshot:true})
+  const {page,label,click,button,chat}=u
+  t.after(async()=>{await page.close();assert.deepEqual(u.errors,[])})
+  await u.openBook()
+  await click('审校')
+  await label('审校来源').selectOption('weread')
+  await click('让会话读取')
+  const requests=[]
+  page.on('request',request=>requests.push(request.url()))
+  const custom=page.getByRole('radio',{name:'自定义',exact:true})
+  const all=page.getByRole('radio',{name:'全部划线与想法',exact:true})
+  await custom.waitFor()
+  assert.equal(await custom.isChecked(),true)
+  const kinds=page.getByRole('group',{name:'线型',exact:true})
+  const colors=page.getByRole('group',{name:'颜色',exact:true})
+  assert.equal(await kinds.getByRole('checkbox',{name:'波浪线',exact:true}).isChecked(),true)
+  assert.equal(await colors.getByRole('checkbox',{name:'浅蓝色',exact:true}).isChecked(),true)
+  await kinds.getByRole('checkbox',{name:'下划线',exact:true}).check()
+  await colors.getByRole('checkbox',{name:'黄色',exact:true}).check()
+  const previews=page.locator('.q-weread-preview')
+  assert.equal(await previews.count(),4)
+  assert.deepEqual(await previews.locator('figcaption').allTextContents(),[
+    '下划线 × 浅蓝色','下划线 × 黄色','波浪线 × 浅蓝色','波浪线 × 黄色',
+  ])
+  await page.getByText('本地样式示意，不是微信读书界面截图',{exact:true}).waitFor()
+  assert.equal(await previews.locator('svg').count(),4)
+  assert.equal(await previews.locator('img').count(),0)
+  for(const name of ['下划线','波浪线'])await kinds.getByRole('checkbox',{name,exact:true}).uncheck()
+  await kinds.getByRole('alert').waitFor()
+  assert.match(await kinds.getByRole('alert').innerText(),/至少.*线型/)
+  assert.equal(await button('生成审校提示词').isDisabled(),true)
+  await kinds.getByRole('checkbox',{name:'波浪线',exact:true}).check()
+  for(const name of ['浅蓝色','黄色'])await colors.getByRole('checkbox',{name,exact:true}).uncheck()
+  await colors.getByRole('alert').waitFor()
+  assert.match(await colors.getByRole('alert').innerText(),/至少.*颜色/)
+  assert.equal(await button('生成审校提示词').isDisabled(),true)
+  await kinds.getByRole('checkbox',{name:'波浪线',exact:true}).uncheck()
+  await kinds.getByRole('checkbox',{name:'下划线',exact:true}).check()
+  await colors.getByRole('checkbox',{name:'红色',exact:true}).check()
+  await all.check()
+  assert.equal(await kinds.count(),0)
+  assert.equal(await button('生成审校提示词').isDisabled(),false)
+  await custom.check()
+  assert.equal(await kinds.getByRole('checkbox',{name:'下划线',exact:true}).isChecked(),true)
+  assert.equal(await kinds.getByRole('checkbox',{name:'波浪线',exact:true}).isChecked(),false)
+  assert.equal(await colors.getByRole('checkbox',{name:'红色',exact:true}).isChecked(),true)
+  await chat.fill('')
+  await click('生成审校提示词')
+  await page.getByText(/提示词已填入当前会话/).waitFor()
+  assert.match(await chat.inputValue(),/下划线 × 红色/)
+  assert.doesNotMatch(await chat.inputValue(),/核对全部划线与想法。/)
+  assert.deepEqual(requests,[])
+  await label('审校来源').selectOption('pdf')
+  assert.equal(await custom.count(),0)
+  assert.deepEqual(requests,[])
+  await label('审校来源').selectOption('zotero')
+  assert.equal(await custom.count(),0)
+  assert.deepEqual(requests,[])
+})
+
+test('weread labels keep native controls and whole words together at 320 and 692',async t=>{
+  for(const width of [320,692]){
+    const b=await sample()
+    t.after(()=>b.pub.close())
+    const u=await preview.mount(b,{width,snapshot:true})
+    const {page,label,click}=u
+    t.after(async()=>{await page.close();assert.deepEqual(u.errors,[])})
+    await u.openBook()
+    await click('审校')
+    await label('审校来源').selectOption('weread')
+    const labels=page.locator('.q-weread-mode label,.q-weread-options label')
+    const metrics=await labels.evaluateAll(nodes=>nodes.map(label=>{
+      const text=[...label.childNodes].find(node=>node.nodeType===Node.TEXT_NODE&&node.textContent.trim())
+      const range=document.createRange()
+      range.selectNode(text)
+      const rect=range.getBoundingClientRect(),control=label.querySelector('input').getBoundingClientRect(),style=getComputedStyle(label)
+      return {name:text.textContent.trim(),flex:style.flex,whiteSpace:style.whiteSpace,lines:range.getClientRects().length,
+        horizontal:rect.left>=control.left+control.width&&rect.top<control.bottom&&rect.bottom>control.top}
+    }))
+    assert.equal(metrics.length,10)
+    for(const metric of metrics){
+      assert.equal(metric.flex,'0 0 auto',width+' '+metric.name)
+      assert.equal(metric.whiteSpace,'nowrap',width+' '+metric.name)
+      assert.equal(metric.lines,1,width+' '+metric.name)
+      assert.equal(metric.horizontal,true,width+' '+metric.name)
+    }
+    assert.deepEqual(await page.locator('.q-weread-mode,.q-weread-options').evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node).flexWrap)),
+      ['wrap','wrap','wrap'])
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+    assert.equal(await page.getByRole('radio',{name:'自定义',exact:true}).count(),1)
+    assert.equal(await page.getByRole('radio',{name:'全部划线与想法',exact:true}).count(),1)
+    assert.equal(await page.locator('.q-weread-preview svg').count(),1)
+    assert.equal(await page.locator('.q-weread-preview img').count(),0)
+  }
+})
+
+test('weread malformed and null scopes show a scope error and keep generation disabled',async t=>{
+  for(const wereadScope of [null,{kinds:'wave',colors:['blue']}]){
+    const b=await sample()
+    t.after(()=>b.pub.close())
+    const u=await preview.mount(b,{width:1280,snapshot:true,wereadScope})
+    const {page,label,click,button}=u
+    t.after(async()=>{await page.close();assert.deepEqual(u.errors,[])})
+    await u.openBook()
+    await click('审校')
+    await label('审校来源').selectOption('weread')
+    await click('让会话读取')
+    const custom=page.locator('.q-weread-custom')
+    const alert=custom.getByRole('alert').filter({hasText:'微信读书反馈范围无效。'})
+    await alert.waitFor()
+    assert.equal(await alert.isVisible(),true)
+    assert.equal(await custom.getByRole('checkbox',{name:'波浪线',exact:true}).isChecked(),false)
+    assert.equal(await button('生成审校提示词').isDisabled(),true)
+  }
+})

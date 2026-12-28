@@ -62,6 +62,8 @@ function EditionForm({job,start,returnToChecks,onRescan,reset,busy,refresh,prese
     ocr && !engine ? '请选择本次使用的本地识别器。' : ''
   const [expanded,expand]=useState(!!invalid||!!preserved)
   useEffect(()=>{if(invalid)expand(true)},[invalid])
+  const [ocrExpanded,expandOcr]=useState(!!invalid||!!preserved||!!job.rescan)
+  useEffect(()=>{if(invalid||preserved||job.rescan)expandOcr(true)},[invalid,preserved,job.rescan])
   const submit=()=>start({title:title.trim(),author:author.trim(),pages:range.trim()||'all',mode,
     ...(ocr && engine ? {engine} : {}),...(ocr && apiPort ? {apiPort} : {}),
     ...(isMinerU && keepEmpty?{keepEmptyScans:true as const}:{}),
@@ -85,6 +87,8 @@ function EditionForm({job,start,returnToChecks,onRescan,reset,busy,refresh,prese
       {info.engines.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}
     </select>:<small>尚未检测到工具。请在「设置与接口」配置后刷新。</small>}
   </div>
+  const pickerDisclosure=chat&&compact?<details className="q-ocr-tools" open={!!invalid||!!preserved||!!job.rescan||ocrExpanded}
+    onToggle={e=>{if(invalid||preserved||job.rescan)e.currentTarget.open=true;else expandOcr(e.currentTarget.open)}}><summary>OCR 工具</summary>{picker}</details>:picker
   const recognizers=<>
     {ocr>0&&mode!=='text'&&!(chat&&compact)&&picker}
     {ocr>0 && engine==='mineru-api' && mode!=='text' &&
@@ -123,7 +127,7 @@ function EditionForm({job,start,returnToChecks,onRescan,reset,busy,refresh,prese
         <p>所选非空页全部重新识别，跳过旧批次。结果另存，原件和旧稿保留。</p>
         {job.priorOptions?.engine&&<small>上次工具 · {info.engines.find(e=>e.id===job.priorOptions?.engine)?.label??job.priorOptions.engine}</small>}
       </div>
-      {picker}
+      {pickerDisclosure}
       {settings}
       {ocr>0&&engine==='mineru-api'&&<small>仅提交这 {ocr} 页到你启动的本机服务 http://127.0.0.1:{apiPort}。</small>}
       {(invalid||!title.trim())&&<p role="alert">{invalid||'请填写书名。'}</p>}
@@ -149,7 +153,7 @@ function EditionForm({job,start,returnToChecks,onRescan,reset,busy,refresh,prese
     return <div className="stack">
       {file}
       {chat?<>{showLocalTools&&<section className="ed-scan">
-          {mode!=='text'&&picker}
+          {mode!=='text'&&pickerDisclosure}
           <small>{mode==='text'?'仅使用文字层。':ocr>0?ocr+' 页需 OCR。'+(engine?'直接读原 PDF 的提示词也采用所选工具。':'请选择本次工具。'):'当前选页可读取文字层。要强制 OCR，请在下方展开提取设置。'}</small>
           <details className="q-local-tools" open={preserved?true:undefined}><summary>先在本机提取文字或 OCR</summary>
             <div className="stack"><small>下方页码只控制本机提取。直接生成提示词时，以会话任务的处理范围为准。</small>{local}</div>

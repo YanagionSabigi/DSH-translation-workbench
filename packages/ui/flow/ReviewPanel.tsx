@@ -1,5 +1,5 @@
 import React from 'react'
-import type {ReviewSource} from '../../contracts/compose-book.ts'
+import {wereadColors,wereadKinds,wereadScopeErrors,type ReviewSource,type WereadColor,type WereadKind,type WereadScope} from '../../contracts/compose-book.ts'
 import type {Material} from '../../contracts/book-material.ts'
 import {zoteroSnapshot} from '../../contracts/reader-sources.ts'
 import {fileDate,displayName,type Library} from './library.ts'
@@ -7,9 +7,22 @@ import {AddFile,Refresh} from './Materials.tsx'
 import {PdfPreview,SavedZotero,ZoteroPicker} from './ReaderNotes.tsx'
 
 export type ReviewDraft={source:Exclude<ReviewSource,'issues'>,pdf?:Material,weread?:Material,zotero?:Material,
-  reading:string,allNotes:boolean}
+  reading:string,allNotes:boolean,wereadScope?:WereadScope}
 type Props={library:Library,value:ReviewDraft,change:(v:ReviewDraft)=>void}
-export const emptyReview:ReviewDraft={source:'pdf',reading:'',allNotes:false}
+export const emptyReview:ReviewDraft={source:'pdf',reading:'',allNotes:false,wereadScope:{kinds:['wave'],colors:['blue']}}
+const previewColors:Record<WereadColor,string>={blue:'#3978a8',yellow:'#c28a00',red:'#bd4040',green:'#32845c',purple:'#8156a3'}
+function StylePreview({kind,color}:{kind:WereadKind,color:WereadColor}){
+  const label=wereadKinds[kind]+' × '+wereadColors[color],stroke=previewColors[color]
+  return <figure className="q-weread-preview">
+    <svg viewBox="0 0 180 64" role="img" aria-label={'本地样式示意：'+label}>
+      {kind==='highlight'&&<rect x="9" y="12" width="122" height="26" rx="3" fill={stroke} opacity="0.35"/>}
+      <text x="12" y="31" fontSize="17" fill="currentColor">示例文字</text>
+      {kind==='underline'&&<path d="M10 40H94" fill="none" stroke={stroke} strokeWidth="3"/>}
+      {kind==='wave'&&<path d="M10 40Q16 34 22 40T34 40T46 40T58 40T70 40T82 40T94 40" fill="none" stroke={stroke} strokeWidth="2.5"/>}
+    </svg>
+    <figcaption>{label}</figcaption>
+  </figure>
+}
 const styles=`
 .dwt .q-compose .q-reading-inbox{display:grid;gap:10px;padding:14px;border:1px solid var(--line);border-radius:var(--round);background:var(--paper)}
 .dwt .q-reading-inbox .row :is(input,select){flex:1 1 190px;margin:0}
@@ -18,15 +31,37 @@ const styles=`
 .dwt .q-reading-inbox blockquote{margin:5px 0;padding:4px 12px;border-left:3px solid var(--pine);background:var(--paperwash)}
 .dwt .q-reading-inbox details{max-height:340px;overflow:auto}
 .dwt .q-reading-inbox summary{cursor:pointer;color:var(--pine)}
+.dwt .q-weread-mode,.dwt .q-weread-custom fieldset{padding:10px;border:1px solid var(--line);border-radius:var(--round)}
+.dwt .q-weread-mode{display:flex;gap:16px;flex-wrap:wrap}
+.dwt .q-weread-mode label,.dwt .q-weread-options label{display:flex;flex:none;align-items:center;gap:6px;font-weight:400;white-space:nowrap}
+.dwt .q-weread-mode input,.dwt .q-weread-options input{flex:0 0 auto;margin:0}
+.dwt .q-weread-custom{display:grid;gap:10px}
+.dwt .q-weread-options{display:flex;gap:10px 16px;flex-wrap:wrap}
+.dwt .q-weread-previews{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.dwt .q-weread-preview{margin:0;padding:8px;border:1px solid var(--line);border-radius:var(--round);background:var(--paper)}
+.dwt .q-weread-preview svg{display:block;width:100%;height:64px;color:var(--ink)}
+.dwt .q-weread-preview figcaption{text-align:center;font-size:12px}
+.dwt .q-weread-scope-error{display:block;margin-top:8px}
 `
 
 export function ReviewPanel({library:l,value:v,change}:Props){
   const source=v.source,reading=source==='account'||source==='weread'
+  const scope:WereadScope|undefined=v.wereadScope===undefined?{kinds:['wave'],colors:['blue']}:v.wereadScope
+  const selectedKinds=Array.isArray(scope?.kinds)?scope.kinds:[],selectedColors=Array.isArray(scope?.colors)?scope.colors:[]
+  const scopeErrors=wereadScopeErrors(scope)
+  const kindOrder=(Object.keys(wereadKinds) as WereadKind[]).filter(kind=>selectedKinds.includes(kind))
+  const colorOrder=(Object.keys(wereadColors) as WereadColor[]).filter(color=>selectedColors.includes(color))
   const picked=source==='account'?undefined:v[source]
   const items=l.items.filter(item=>item.group==='feedback'&&(source==='zotero'?zoteroSnapshot(item.name):
-    !zoteroSnapshot(item.name)&&(/\.pdf$/i.test(item.name)===(source==='pdf'))))
+    source==='pdf'?/\.pdf$/i.test(item.name):!zoteroSnapshot(item.name)&&/\.(?:json|md|txt)$/i.test(item.name)))
   const stale=picked&&!items.some(i=>i.key===picked.key)&&!l.loading
   function choose(file?:Material){change({...v,[source]:file})}
+  function chooseKinds(kind:WereadKind,checked:boolean){
+    change({...v,allNotes:false,wereadScope:{kinds:checked?[...selectedKinds,kind]:selectedKinds.filter(k=>k!==kind),colors:selectedColors}})
+  }
+  function chooseColors(color:WereadColor,checked:boolean){
+    change({...v,allNotes:false,wereadScope:{kinds:selectedKinds,colors:checked?[...selectedColors,color]:selectedColors.filter(c=>c!==color)}})
+  }
   return <div className="stack q-review-panel">
     <style>{styles}</style>
     <label>审校来源<select aria-label="审校来源" value={reading?'weread':source}
@@ -56,9 +91,31 @@ export function ReviewPanel({library:l,value:v,change}:Props){
       {source==='pdf'&&picked&&!stale&&<PdfPreview key={picked.key} library={l} file={picked}/>}
       {source==='zotero'&&picked&&!stale&&<SavedZotero key={picked.key} library={l} file={picked}/>}
     </>}
-    {reading&&<label>反馈范围<select aria-label="反馈范围" value={v.allNotes?'all':'wave'}
-      onChange={e=>change({...v,allNotes:e.target.value==='all'})}>
-      <option value="wave">浅蓝色波浪线及关联想法</option><option value="all">全部划线与想法</option>
-    </select></label>}
+    {reading&&<>
+      <fieldset className="q-weread-mode" aria-describedby={!v.allNotes&&scopeErrors.scope?'weread-scope-error':undefined}>
+        <legend>反馈范围</legend>
+        <label><input type="radio" name="weread-feedback-mode" checked={!v.allNotes} onChange={()=>change({...v,allNotes:false})}/>自定义</label>
+        <label><input type="radio" name="weread-feedback-mode" checked={v.allNotes} onChange={()=>change({...v,allNotes:true})}/>全部划线与想法</label>
+      </fieldset>
+      {!v.allNotes&&<div className="q-weread-custom">
+        {scopeErrors.scope&&<small className="q-weread-scope-error" id="weread-scope-error" role="alert">{scopeErrors.scope}</small>}
+        <fieldset aria-describedby={scopeErrors.kinds?'weread-kinds-error':undefined}>
+          <legend>线型</legend>
+          <div className="q-weread-options">{Object.entries(wereadKinds).map(([kind,label])=><label key={kind}>
+            <input type="checkbox" checked={selectedKinds.includes(kind as WereadKind)} onChange={e=>chooseKinds(kind as WereadKind,e.target.checked)}/>{label}
+          </label>)}</div>
+          {scopeErrors.kinds&&<small className="q-weread-scope-error" id="weread-kinds-error" role="alert">{scopeErrors.kinds}</small>}
+        </fieldset>
+        <fieldset aria-describedby={scopeErrors.colors?'weread-colors-error':undefined}>
+          <legend>颜色</legend>
+          <div className="q-weread-options">{Object.entries(wereadColors).map(([color,label])=><label key={color}>
+            <input type="checkbox" checked={selectedColors.includes(color as WereadColor)} onChange={e=>chooseColors(color as WereadColor,e.target.checked)}/>{label}
+          </label>)}</div>
+          {scopeErrors.colors&&<small className="q-weread-scope-error" id="weread-colors-error" role="alert">{scopeErrors.colors}</small>}
+        </fieldset>
+        <small>本地样式示意，不是微信读书界面截图</small>
+        <div className="q-weread-previews">{kindOrder.flatMap(kind=>colorOrder.map(color=><StylePreview key={kind+'-'+color} {...{kind,color}}/>))}</div>
+      </div>}
+    </>}
   </div>
 }

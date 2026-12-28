@@ -72,6 +72,52 @@ test('candidate records remain proposals even if an AI marked them approved',()=
   assert.equal(vocabulary(text,'候选.json').terms[0].state,'candidate')
 })
 
+test('glossary module references are traceable and malformed provenance fails closed',()=>{
+  const ref='预设配置/翻译模组/数学/glossary.locked.json#domain.definition'
+  const valid=vocabulary(JSON.stringify({candidates:[
+    {source:'domain',target:'定义域',state:'approved',module_ref:'  '+ref+'  '},
+    {source:'legacy',target:'旧译名',state:'approved'},
+  ]}),'候选.json').terms
+  assert.equal(valid[0].module_ref,ref)
+  assert.equal(valid[0].state,'candidate')
+  assert.equal(valid[0].truncated,false)
+  assert.equal(valid[1].module_ref,undefined)
+  assert.equal(valid[1].state,'candidate')
+  assert.equal(valid[1].truncated,false)
+  const invalid=[
+    42,null,'预设配置/翻译模组/数学/other.json#domain.definition',
+    '预设配置/翻译模组/数学/glossary.locked.json',
+    '../预设配置/翻译模组/数学/glossary.locked.json#domain.definition',
+    ref+'\n','预设配置/翻译模组/'+'数'.repeat(513)+'/glossary.locked.json#domain.definition',
+  ]
+  const parsed=vocabulary(JSON.stringify({candidates:invalid.map((module_ref,i)=>({
+    id:'bad-'+i,source:'term-'+i,target:'候选-'+i,state:'approved',module_ref,
+  }))}),'候选.json')
+  assert.equal(parsed.terms.length,invalid.length)
+  for(const [i,term] of parsed.terms.entries()){
+    assert.equal(term.source,'term-'+i)
+    assert.equal(term.state,'candidate')
+    assert.equal(term.module_ref,undefined)
+    assert.equal(term.truncated,true)
+  }
+})
+
+test('glossary module references reject Unicode format controls without dropping candidates',()=>{
+  const controls=['\u200e','\u200f','\u2060']
+  const parsed=vocabulary(JSON.stringify({candidates:controls.map((control,i)=>({
+    id:'format-'+i,source:'format-'+i,target:'候选-'+i,state:'approved',
+    module_ref:'预设配置/翻译模组/数'+control+'学/glossary.locked.json#domain.definition',
+  }))}),'候选.json')
+  assert.deepEqual(parsed.terms.map(term=>[term.source,term.state,term.module_ref,term.truncated]),
+    controls.map((_,i)=>['format-'+i,'candidate',undefined,true]))
+})
+
+test('legacy flat dictionaries keep a word named module_ref without rebinding rows',()=>{
+  const value={source:'源头',target:'目标',module_ref:'模组引用'}
+  const parsed=vocabulary(JSON.stringify(value),'terms.json')
+  assert.deepEqual(parsed.terms.map(term=>[term.source,term.target]),Object.entries(value))
+})
+
 test('domain metadata is searchable in the preview and does not replace a term type or a real dispute',()=>{
   const rows={categories:[{id:'sets',name:'集合论'}],candidates:[
     {source:'domain',target:'定义域',sense:'函数输入',category_ids:['sets'],note:'依据原句',divergence_id:'分-1'},

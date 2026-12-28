@@ -16,6 +16,9 @@ export type Home=NonNullable<ReturnType<ProjectShelf['project']>>
 export type Local={item:Material,path:string}
 type Incoming={path:string,source:string,received:number,meta:Extract<MaterialAction,{command:'begin'}>}
 const image=/\.(png|jpe?g|webp)$/i
+const feedback=/\.(pdf|json|md|txt)$/i
+const weread=/\.(json|md|txt)$/i
+const attachmentError='请选择批注 PDF、Zotero 批注或微信读书导出的 JSON、Markdown 或 TXT。'
 const doc=/\.(pdf|epub|tex|zip|md|txt|json|docx|tsv|csv|html?)$/i
 const glossary=/\.(json|jsonl|ndjson|csv|tsv|md|txt)$/i
 // Only explicitly named glossaries are references outside the project's glossary folder.
@@ -84,7 +87,7 @@ export function scan(home:Home){
         }else if(group==='proof'){
           if(!image.test(name))continue
         }else if(group==='feedback'){
-          if(!/\.(pdf|json|md|txt)$/i.test(name))continue
+          if(!feedback.test(name))continue
         }else if(group==='terms'){
           if(!glossary.test(name))continue
         }else if(group==='work'&&name==='审校建议.json')kind='review'
@@ -202,6 +205,7 @@ export class ProjectMaterials{
   // A read key is a short-lived snapshot, never a path supplied by the caller.
   private readonly recent=new Map<string,Local>()
   private readonly proofs=new Map<string,Local>()
+  private readonly uploadProofs=new Map<string,Local>()
   constructor(base:string){this.base=base}
 
   selected(home:Home,q:DraftSelection):Partial<DraftFiles>{
@@ -213,15 +217,25 @@ export class ProjectMaterials{
       ensure(row&&groups.includes(row.item.group),'STALE',expired)
       return row.item
     }
+    const recent=q.attachment?this.recent.get(q.attachment):undefined
+    ensure(!recent||recent.item.group!=='feedback'||feedback.test(recent.item.name),'INPUT',attachmentError)
     const attachment=get(q.attachment,'feedback','issues')
     if(attachment?.group==='feedback'&&zoteroSnapshot(attachment.name)){
       const row=entries.find(r=>r.item.key===attachment.key)!
       ensure(attachment.name==='Zotero批注-'+checkedText(home,row).sha+'.json','STALE','Zotero 批注已变化，请重新读取。')
     }
+    let attachmentKind:DraftFiles['attachmentKind']
+    if(attachment){
+      if(attachment.group==='issues')attachmentKind='issues'
+      else if(/\.pdf$/i.test(attachment.name))attachmentKind='pdf'
+      else if(zoteroSnapshot(attachment.name))attachmentKind='zotero'
+      else{
+        ensure(weread.test(attachment.name),'INPUT',attachmentError)
+        attachmentKind='weread'
+      }
+    }
     return {basis:get(q.basis,'work','product')?.path,lexicon:get(q.lexicon,'terms')?.path,
-      cover:get(q.cover,'cover')?.path,attachment:attachment?.path,
-      attachmentKind:!attachment?undefined:attachment.group==='issues'?'issues':/\.pdf$/i.test(attachment.name)?'pdf':
-        zoteroSnapshot(attachment.name)?'zotero':'weread'}
+      cover:get(q.cover,'cover')?.path,attachment:attachment?.path,attachmentKind}
   }
 
   // The caller is the trusted inventory walker. Every actual read rechecks
@@ -230,6 +244,14 @@ export class ProjectMaterials{
     ensure(row.item.group==='proof','STALE',expired)
     if(this.proofs.size>=100000)this.proofs.delete(this.proofs.keys().next().value!)
     this.proofs.set(row.item.key,row)
+  }
+
+  proof(home:Home,key:string){
+    const row=this.uploadProofs.get(key)
+    ensure(row?.item.group==='feedback'&&/\.(?:png|jpe?g)$/i.test(row.item.name),'STALE','请重新选择已上传的 PNG 或 JPEG 图片。')
+    const fresh=describe(home,row.path,row.item.group)
+    ensure(fresh.item.key===key,'STALE',expired)
+    return {...fresh,sha:digest(fresh.path,fresh.item.size)}
   }
 
   run(shelf:ProjectShelf,source:BookSource,a:Exclude<MaterialAction,{command:'round'|'zotero'|'pdf_notes'|'visual'|'visual_sources'}>,
@@ -272,6 +294,7 @@ export class ProjectMaterials{
     }
     if(a.command==='begin'){
       ensure(this.pending.size<12,'BUSY','请先完成正在上传的文件。')
+      ensure(a.purpose!=='visual'||a.kind==='png'||a.kind==='jpg','INPUT','视觉候选只接受 PNG、JPEG 或转换后的静态 SVG。')
       ensure(a.size<=fileLimit(a.kind),'SIZE','附件过大，请拆分后上传。')
       const id=randomUUID(),path=join(child(this.base,'review-inbox',true),id+'.part')
       writeFileSync(path,'',{flag:'wx'})
@@ -298,13 +321,17 @@ export class ProjectMaterials{
     try{
       validate(upload)
       const {kind}=upload.meta
-      const cover=image.test('.'+kind)
+      const visual=upload.meta.purpose==='visual',cover=image.test('.'+kind)&&!visual
       const folder=child(home.work!,cover?'封面':'审校反馈',true)
-      const title=cover?'自选封面':kind==='pdf'?'批注稿':'微信读书'
+      const title=visual?'替代图':cover?'自选封面':kind==='pdf'?'批注稿':'微信读书'
       const path=join(folder,title+'-'+stamp()+'-'+a.id.slice(0,8)+'.'+kind)
       copyFileSync(upload.path,path,constants.COPYFILE_EXCL)
       const row=describe(home,path,cover?'cover':'feedback')
       this.recent.set(row.item.key,row)
+      if(visual){
+        if(this.uploadProofs.size>=1000)this.uploadProofs.delete(this.uploadProofs.keys().next().value!)
+        this.uploadProofs.set(row.item.key,row)
+      }
       return row.item
     }finally{this.discard(a.id)}
   }

@@ -3,7 +3,7 @@ import type {Material} from '../../contracts/book-material.ts'
 import {repairFindingsPrompt} from '../../contracts/round-instructions.ts'
 import {visualBatchLimit,type VisualOperation,type VisualState,type VisualRow,type VisualChoice,type VisualTask} from '../../contracts/visual-review.ts'
 import {DraftResult,useFillDraft,type Receipt} from './Draft.tsx'
-import {Pager} from './Materials.tsx'
+import {AddFile,Pager} from './Materials.tsx'
 import {editionName,fileDate,message,type Library} from './library.ts'
 import {Comparison,FormulaEditor,Proof,SourceLine} from './VisualContent.tsx'
 import {visualStyles} from './visual-style.ts'
@@ -16,6 +16,7 @@ const name=(file:Material)=>editionName(file)+' / '+file.name+' · '+fileDate(fi
 const sourceOrder=(file:Material)=>file.name==='book.json'||file.name==='cache.json'||file.group==='issues'?0:1
 type Mutation=Exclude<VisualOperation,{kind:'open'}>
 type Change<T>=T extends Mutation?Omit<T,'token'>:never
+type Selection={note:string,mode:'redraw'|'text'}
 const rowEditable=(item:VisualRow,v?:VisualChoice)=>!v&&!item.editIssue&&(!!item.original||item.kind==='formula'&&!!item.quote.trim())
 
 export function VisualReview(props:Props){
@@ -78,9 +79,9 @@ export function VisualReview(props:Props){
   </div>
 }
 
-type CardProps={library:Library,row:VisualRow,value?:VisualChoice,busy:boolean,selected?:string,allow:boolean,
-  select:(v?:string)=>void,edit:()=>void,mark:(choice:{mode:'keep'|'omit'}|null)=>void}
-function Item({library,row,value,busy,allow,selected,select,edit,mark}:CardProps){
+type CardProps={library:Library,row:VisualRow,value?:VisualChoice,busy:boolean,selected?:Selection,allow:boolean,
+  select:(v?:Selection)=>void,edit:()=>void,mark:(choice:{mode:'keep'|'omit'}|null)=>void,upload:(key:string)=>void}
+function Item({library,row,value,busy,allow,selected,select,edit,mark,upload}:CardProps){
   const image=row.kind==='image'
   const active=selected!==undefined
   const available=rowEditable(row,value)
@@ -103,7 +104,7 @@ function Item({library,row,value,busy,allow,selected,select,edit,mark}:CardProps
     <div className="v-foot">
       {!value&&<label className="q-tick" title={row.editIssue??(!available?'缺少原图或公式，暂不能请求修改':undefined)}>
         <input type="checkbox" aria-label={'选择 '+row.id} checked={active} disabled={busy||!available||!allow&&!active}
-          onChange={e=>select(e.target.checked?'':undefined)}/>{image?'重绘并翻译':'让 AI 改写'}
+          onChange={e=>select(e.target.checked?{note:'',mode:'redraw'}:undefined)}/>{image?'重绘并翻译':'让 AI 改写'}
       </label>}
       <div className="v-actions">
         {value?<button type="button" disabled={busy} onClick={()=>mark(null)}>撤销决定</button>:!active&&<>
@@ -113,15 +114,24 @@ function Item({library,row,value,busy,allow,selected,select,edit,mark}:CardProps
         {!image&&!active&&<button type="button" disabled={busy||!!row.editIssue} onClick={edit}>编辑公式</button>}
       </div>
     </div>
-    {active&&<textarea aria-label={'修改要求 '+row.id} rows={2} maxLength={2000} disabled={busy} value={selected}
-      placeholder={image?'补充要求（可选），如用 TikZ 重画坐标轴、译出图例':'补充要求（可选），如改成分式、修复上下标'}
-      onChange={e=>select(e.target.value)}/>}
+    {image&&!value&&!busy&&available&&<AddFile library={library} type="visual" done={item=>upload(item.key)}/>}
+    {active&&image&&<div className="v-mode" role="group" aria-label={'任务模式 '+row.id}>
+      <button type="button" aria-pressed={selected.mode==='redraw'} disabled={busy}
+        onClick={()=>select({...selected,mode:'redraw'})}>重绘并翻译</button>
+      {row.display&&<button type="button" aria-pressed={selected.mode==='text'} disabled={busy}
+        onClick={()=>select({...selected,mode:'text'})}>非图片，建议修改</button>
+      }
+    </div>}
+    {active&&<textarea aria-label={'修改要求 '+row.id} rows={2} maxLength={2000} disabled={busy} value={selected.note}
+      placeholder={image?selected.mode==='text'?'补充要求（可选），如恢复中文表格或正文，不生成图片':'补充要求（可选），如用 TikZ 重画坐标轴、译出图例':'补充要求（可选），如改成分式、修复上下标'}
+      onChange={e=>select({...selected,note:e.target.value})}/>}
   </article>
 }
 
 function VisualSheet({library:l,initial,useBasis}:{library:Library,initial:VisualState,useBasis:Props['useBasis']}){
   const [data,set]=useState(initial)
-  const [selected,pick]=useState<Record<string,string>>({})
+  const [selected,pick]=useState<Record<string,Selection>>({})
+  const [imageNote,setImageNote]=useState(''),[formulaNote,setFormulaNote]=useState('')
   const [kind,filter]=useState('all'),[suspects,limit]=useState(false),[query,search]=useState(''),[index,page]=useState(0)
   const [busy,wait]=useState(false),[warning,warn]=useState(''),[receipt,show]=useState<Receipt>()
   const fillDraft=useFillDraft(l.session,initial.source.key)
@@ -134,7 +144,7 @@ function VisualSheet({library:l,initial,useBasis}:{library:Library,initial:Visua
   const count=Object.keys(selected).length,unresolved=current?.items.filter(t=>!t.vote||needsOriginal(t)).length??0
   const returned=current?.items.filter(t=>t.vote==='redo'&&!needsOriginal(t)).length??0
   const blocked=!!(unresolved||returned),waiting=current?.status==='waiting',diff=current?.status==='compare'&&compare
-  const dirty=!!(count||editor||reject),locked=dirty||busy
+  const dirty=!!(count||editor||reject||imageNote||formulaNote),locked=dirty||busy
   useEffect(()=>{l.edit(locked);return ()=>l.edit(false)},[locked,l.edit])
   useEffect(()=>{
     if(editor||!returnTo.current)return
@@ -156,7 +166,9 @@ function VisualSheet({library:l,initial,useBasis}:{library:Library,initial:Visua
       if(op.kind==='mark'){edit(undefined);return}
       if(op.kind==='decide')return
       if(op.kind==='request'||op.kind==='retry'){
-        pick({});fill(result.current!.prompt)
+        pick({});setImageNote('');setFormulaNote('');fill(result.current!.prompt)
+      }else if(op.kind==='upload'){
+        pick({});setImageNote('');setFormulaNote('')
       }else if(op.kind==='publish'){
         await l.refresh({silent:true,afterSave:true})
         if(top.current&&result.published?.prompt)fill(result.published.prompt)
@@ -181,13 +193,14 @@ function VisualSheet({library:l,initial,useBasis}:{library:Library,initial:Visua
   const images=rows.filter(r=>r.kind==='image').length
   const issueCount=rows.filter(r=>r.suspect).length
   const selectedImages=Object.keys(selected).filter(id=>catalog.get(id)?.kind==='image').length
+  const selectedTexts=Object.values(selected).filter(value=>value.mode==='text').length
   const outside=count-visible.filter(r=>r.id in selected).length
-  const tooMuch=JSON.stringify(selected).length>220000
+  const tooMuch=JSON.stringify(selected).length+imageNote.length+formulaNote.length>220000
   function batch(){
     const next={...selected}
     for(const r of eligible){
       if(all)delete next[r.id]
-      else if(Object.keys(next).length<visualBatchLimit)next[r.id]??=''
+      else if(Object.keys(next).length<visualBatchLimit)next[r.id]??={note:'',mode:'redraw'}
     }
     pick(next)
   }
@@ -202,6 +215,8 @@ function VisualSheet({library:l,initial,useBasis}:{library:Library,initial:Visua
     </div>
     <div className="v-actions">
       {current?.status==='compare'&&<button type="button" disabled={locked} onClick={()=>toggle(!diff)}>{diff?'查看原清单':'前后对比'}</button>}
+      {current?.status==='compare'&&current.requestId?.startsWith('user-upload-')!==true&&
+        <button type="button" disabled={locked} onClick={()=>void act({kind:'receive'})}>重新读取本轮结果</button>}
       {changed>0&&!blocked&&!published&&<button type="button" className="primary" disabled={locked} onClick={()=>void act({kind:'publish'})}>{applyName}</button>}
     </div>
   </div>
@@ -220,7 +235,8 @@ function VisualSheet({library:l,initial,useBasis}:{library:Library,initial:Visua
         <div><b>第 {current.number} 轮 · 等待 {current.items.length} 项结果</b>
           <p>把提示词发送到当前会话。完成后读取答复，再逐项比较。原书保持不变。</p>
           {current.drawing?<small>用 HTML 或 TeX 绘制静态 SVG，保留制图源码。</small>:
-            current.items.some(t=>catalog.get(t.id)?.kind==='image')&&<small>旧版请求只收 PNG。可撤回后改用矢量制图。</small>}
+            current.items.some(t=>t.mode==='text')?<small>非图片项恢复为正文、表格或公式，非空图注改为普通段落。</small>:
+              current.items.some(t=>catalog.get(t.id)?.kind==='image')&&<small>旧版请求只收 PNG。可撤回后改用矢量制图。</small>}
           <details><summary>查看请求和输出位置</summary>
             <small>{current.directory}/图文答复.json</small>
             <ul>{current.items.map(t=><li key={t.id}>{t.id}　{t.note||catalog.get(t.id)?.caption||catalog.get(t.id)?.quote}</li>)}</ul>
@@ -263,16 +279,26 @@ function VisualSheet({library:l,initial,useBasis}:{library:Library,initial:Visua
             {outside>0&&kind!=='selected'&&<button type="button" className="quiet" onClick={()=>{reset();filter('selected')}}>另有 {outside} 项未显示 · 查看已选</button>}
             {!!count&&<button type="button" className="quiet" disabled={busy} onClick={()=>{pick({});if(kind==='selected')filter('all')}}>清空已选</button>}
           </div>
+          <div className="v-global-notes">
+            {selectedImages>0&&<label>图片全局补充提示词<textarea aria-label="图片全局补充提示词" rows={2} maxLength={2000}
+              disabled={busy} value={imageNote} placeholder="只用于本轮已选图片，不扩大选择范围" onChange={e=>setImageNote(e.target.value)}/></label>}
+            {count-selectedImages>0&&<label>公式全局补充提示词<textarea aria-label="公式全局补充提示词" rows={2} maxLength={2000}
+              disabled={busy} value={formulaNote} placeholder="只用于本轮已选公式，不扩大选择范围" onChange={e=>setFormulaNote(e.target.value)}/></label>}
+          </div>
           <button type="button" className="primary" disabled={!count||busy||tooMuch} onClick={()=>void act({kind:'request',
-            items:Object.entries(selected).map(([id,note])=>({id,note}))})}>生成重绘与改写提示词</button>
+            ...(selectedImages?{imageNote}:{}),...(count-selectedImages?{formulaNote}:{}),
+            items:Object.entries(selected).map(([id,value])=>({id,note:value.note,mode:value.mode}))})}>生成重绘与改写提示词</button>
         </div>}
-        {!blocked&&selectedImages>0&&<small>用 HTML 内嵌 SVG 或 TeX / TikZ 重绘。保留原图和制图源码。</small>}
+        {!blocked&&selectedImages>0&&<small>{selectedTexts===selectedImages?'非图片项恢复为正文、表格或公式，原图保留。':
+          selectedTexts?'重绘项用 HTML 内嵌 SVG 或 TeX / TikZ；非图片项恢复为正文、表格或公式。原图和制图源码保留。':
+            '用 HTML 内嵌 SVG 或 TeX / TikZ 重绘。保留原图和制图源码。'}</small>}
         {count===visualBatchLimit&&<small>本轮最多选择 {visualBatchLimit} 项。</small>}
         {tooMuch&&<small role="alert">修改要求过长，请分成两轮提交，或缩短单项意见。</small>}
         {total?<div className="v-grid">
           {visible.map(row=><Item key={row.id} row={row} library={l} value={choices[row.id]} selected={selected[row.id]}
             allow={count<visualBatchLimit} busy={busy||blocked} edit={()=>{returnTo.current=row.id;edit(row);backToTop()}}
             mark={choice=>void act({kind:'mark',id:row.id,choice})}
+            upload={key=>void act({kind:'upload',id:row.id,key})}
             select={value=>{const next={...selected};if(value===undefined)delete next[row.id];else next[row.id]=value;pick(next)}}/>)}
         </div>:<div className="v-empty"><b>{rows.length?'当前条件下没有匹配项':'此稿没有识别出图片或公式'}</b>
           {rows.length?<button type="button" onClick={reset}>清除筛选</button>:

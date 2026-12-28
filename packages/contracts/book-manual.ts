@@ -36,12 +36,14 @@ const senses={candidates:[
   {id:'d2',source:'domain',target:'领域',kind:'term',state:'candidate',category:'知识表示',sense:'研究或应用的范围',location:'§5 ¶8',context:'Each domain has its own vocabulary.'},
 ],divergences:[]}
 
-const termsGuide=`## 术语表
+export const moduleTermRule='当前会话派子智能体读取本次指定翻译模组内的 glossary.locked.json，只提取与本书有关的词条，并与本书实际当前词表逐项对照。仅比较同一义项和适用范围的相关条目；相同原文的不同义项分别保留，不按字符串合并。权威次序为同范围人工决定、本书定义/语境、义项吻合的模组译名、旧未确认候选。优先提出有来源、更权威的模组译名，同时保留冲突。实际查阅模组条目的候选记录 module_ref，格式为 `预设配置/翻译模组/<领域>/glossary.locked.json#<稳定条目id>`；没有查阅来源时省略，不得声称已核实。每条 state 恒为 candidate，模组锁定数据只作参考，不自动批准、合写或覆盖人工决定，等待人工逐项决定。'
+
+const termsGuide=(moduleComparison:boolean)=>`## 术语表
 
 1. 从本次原文提取作者定义的概念、关键低频词、反复出现的专名、术语、人名及缩写。先看完整短语、词性、指代、公式、年代、学派和局部定义，再查模组及项目词表。普通用词按句翻译，别因命中参考表就收录。不要整表抄入、凭空补词或从复合词机械拆出短词。
 2. 逐处辨义再归并。同一概念的确证别名、单复数可合并并保留出处。不同对象、不同义项或全称不同的缩写分别给唯一 id，即使拼写、领域或中文译名相同。领域只缩小查找范围，不能单独决定译名。译法与参考表不同，原句和义项已能解释时不用重复说明。证据不足则标明待核实，target 可留空，不冒充已确认。
 3. 只有同一对象、同一适用范围、同一义项仍有互斥译法且需要用户裁定，才列重点分歧。例如本书同一定义下两处人工决定不一致。顺畅的语法变化、不同义项、仅与模组不同或尚缺上下文都不自动构成分歧。不能静默改写人工决定。
-
+${moduleComparison?`4. ${moduleTermRule}\n`:''}
 按任务指定的“本项目术语表”路径另存一份完整的 UTF-8 JSON。顶层包含 candidates 和 divergences 两个数组。每条候选写 id、实际原词 source、建议译名 target、kind（term、name、place、abbr 等）、state（恒为 candidate）、领域 category（有对应类别时附原表 category_ids）、义项 sense、原文位置 location、原文短引 context。note 可省略。仅在仍需说明特殊适用条件、易混例外或待核原因时简记一句，不重复译名、领域、义项、原句或来源。缩写尽量补全称 expansion。没有证据的字段留空，不能编造编号、位置或引文。
 
 示例只演示两个义项如何共存，不把例词或示例位置带入本书。
@@ -88,7 +90,7 @@ export function guideFor(stage:Stage){
     else if(stage==='polish')parts.push('## 润色\n\n已有反馈只作参考。逐段对照原文通读一次，核对观点归属、语义与逻辑、情态与证据强度、版本与原文疑点、概念和术语，按本书文体复核指代、语气及断句。改善流畅度和准确性，不改变文意或删减事实。保留原译与人工改动，另存校润候选、理由、段号和词表建议，返回对照稿路径。',reviewGuide)
     else{
       parts.push('## 核对材料\n\n'+prepare)
-      if(stage==='terms'||stage==='quick')parts.push(termsGuide)
+      if(stage==='terms'||stage==='quick')parts.push(termsGuide(stage==='terms'))
       if(stage==='quick'||stage==='resume'||stage==='trial')parts.push('## 翻译\n\n'+translate)
       if(stage!=='terms')parts.push(outputGuide)
     }

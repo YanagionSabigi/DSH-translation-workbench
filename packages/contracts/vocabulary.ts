@@ -45,6 +45,16 @@ function location(item:Row){
 }
 const keyFields=[...sources,...targets,'id','divergence_id',...columns.category,...columns.sense,...columns.expansion,...columns.note]
 const tooLong=(v:unknown)=>raw(record(v)?v.text:v).length>4000
+const moduleRefPattern=/^预设配置\/翻译模组\/([^\/\\#]+)\/glossary\.locked\.json#([a-zA-Z0-9._-]+)$/
+const moduleRefControls=/[\p{Cc}\p{Cf}\u2028\u2029]/u
+function moduleReference(item:Row){
+  if(!Object.hasOwn(item,'module_ref'))return {}
+  if(typeof item.module_ref!=='string')return {invalid:true}
+  const value=item.module_ref.trim(),match=moduleRefPattern.exec(value)
+  if(value.length>512||moduleRefControls.test(item.module_ref)||!match||match[1].trim()!==match[1]||match[1]==='.'||match[1]==='..')
+    return {invalid:true}
+  return {value}
+}
 // Older exports also used category for a row type. Domain labels are
 // evidence about the sense, never an identity, a merge key or an approval.
 const legacyKinds=new Set(['term','name','person','abbr','keep','place','event','alias','title','organization','术语','人名','缩写','地名','机构'])
@@ -77,13 +87,15 @@ function meaning(item:Row,group:string,names?:Map<string,string>){
 }
 function word(item:Row,group:string,candidate:boolean,names?:Map<string,string>){
   const {kind,scope,overflow}=meaning(item,group,names)
+  const provenance=moduleReference(item)
   return {
     source:first(item,sources),
     original:first(item,originals),
     // Retain the bounded legacy preview, but never publish its shortened key
     // or translation. This also covers source_form and structured text rows.
-    truncated:overflow||keyFields.some(k=>tooLong(item[k]))||record(item.revision)&&
+    truncated:overflow||provenance.invalid===true||keyFields.some(k=>tooLong(item[k]))||record(item.revision)&&
       (tooLong(item.revision.before)||tooLong(item.revision.baseline)),
+    module_ref:provenance.value,
     target:first(item,targets),
     kind,scope,
     // Read-only hints for the built-in glossary. Never copied to a project choice.

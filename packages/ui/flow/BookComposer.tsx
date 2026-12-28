@@ -1,7 +1,7 @@
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {classics,domains,roseLabel,isClassic,type Classic,type DraftSelection,type Domain} from '../../contracts/book-draft.ts'
-import {canDelegate,defaultDelegation,composeBookPrompt,copyName,draftOutputs,matchDraftOutput,failureLocation,formats,needsDomain,needsOutput,usesGlossary,stages,
-  type Stage,type Choice,type Format} from '../../contracts/compose-book.ts'
+import {canDelegate,defaultDelegation,composeBookPrompt,copyName,draftOutputs,matchDraftOutput,failureLocation,formats,needsDomain,needsOutput,usesGlossary,stages,wereadScopeErrors,
+  defaultTitlePage,restoreTitlePage,type Stage,type Choice,type Format,type TitlePageChoice} from '../../contracts/compose-book.ts'
 import type {Material} from '../../contracts/book-material.ts'
 import {active,checkIds,defaultOptions,publicationSpecs,restoreSpecs,selectedSpecs,restoreTranslation,translationDefaults,
   withTranslation,type TranslationSpecs,type Options} from '../../contracts/check-options.ts'
@@ -18,6 +18,7 @@ import {ReviewPanel,emptyReview,type ReviewDraft} from './ReviewPanel.tsx'
 import type {FlowView,Mode,TrialPages} from '../../contracts/flow.ts'
 import type {SessionAccess} from '../../contracts/session.ts'
 import {DraftResult,useFillDraft,type Receipt} from './Draft.tsx'
+import {TitlePage} from './TitlePage.tsx'
 
 export type TaskGroup='quick'|'layout'|'checks'|'review'
 export type ComposerContext={subpage:boolean,stage:Stage,group:TaskGroup,hasContext:boolean,editing:boolean}
@@ -26,7 +27,7 @@ type Props={source:DraftSelection['source'],mode:Mode,session:SessionAccess,init
   archive?:React.ReactNode,termArchive?:React.ReactNode,failure?:FlowView['formulaFailure'],uncertain?:boolean,
   range?:TrialPages,suggested?:TrialPages,onContextChange?:(ctx:ComposerContext)=>void}
 type Preferences=Pick<Choice,'domain'|'format'|'article'|'white'>&{
-  epub?:Classic,tex:'rosepine'|'mathtranslations'|Classic
+  epub?:Classic,tex:'rosepine'|'mathtranslations'|Classic,titlePage:TitlePageChoice
 }
 const classicOptions=Object.entries(classics).map(([id,name])=><option key={id} value={id}>{name}</option>)
 type SavedRef={key:string,path:string,label:string}
@@ -36,7 +37,7 @@ type FollowUp={outputs:ReturnType<typeof draftOutputs>,needsToolTip:boolean}
 type Expectation=FollowUp&{createdAt:number,baselineKeys:Set<string>}
 
 function settings(key:string):Preferences{
-  const defaults:Preferences={domain:'general',format:'epub',tex:'rosepine',article:false,white:false}
+  const defaults:Preferences={domain:'general',format:'epub',tex:'rosepine',article:false,white:false,titlePage:defaultTitlePage()}
   try{
     const value=JSON.parse(localStorage.getItem(key)??'null')
     if(value&&typeof value.domain==='string'&&Object.hasOwn(domains,value.domain)&&
@@ -44,7 +45,7 @@ function settings(key:string):Preferences{
       const tex=value.tex==='mathtranslations'||isClassic(value.tex)?value.tex:'rosepine'
       const epub=isClassic(value.epub)?value.epub:undefined
       return {domain:value.domain,format:value.format,tex,epub,article:value.article===true,
-        white:tex==='rosepine'&&value.white===true}
+        white:tex==='rosepine'&&value.white===true,titlePage:restoreTitlePage(value.titlePage)}
     }
   }catch{/* Private browsing can disable storage. */}
   return defaults
@@ -302,8 +303,10 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
   const missingLexicon=withGlossary&&!!savedRefs.lexicon&&
     (!lexicon||lexicon.key!==savedRefs.lexicon.key||!termFiles.some(f=>f.key===lexicon.key))
   const missingBasis=stage!=='repair'&&!!savedRefs.basis&&basis?.key!==savedRefs.basis.key
+  const invalidWereadScope=stage==='review'&&(review.source==='account'||review.source==='weread')&&!review.allNotes&&
+    Object.keys(wereadScopeErrors(review.wereadScope)).length>0
   const blocked=!valid||stage==='checks'&&!checks.length||missingReview||missingLexicon||missingBasis||!!library.progress||
-    stage==='resume'&&(!library.loaded||library.loading||!!latestRevised&&!lexicon&&!savedRefs.inheritLexicon)
+    stage==='resume'&&(!library.loaded||library.loading||!!latestRevised&&!lexicon&&!savedRefs.inheritLexicon)||invalidWereadScope
   function followDraft(plan?:FollowUp){
     if(plan)setExpectation({...plan,createdAt:Date.now(),baselineKeys:new Set(library.items.map(i=>i.key))})
   }
@@ -316,10 +319,11 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
       const files=await session.prepare({source,pages,stage:which,domain:needsDomain(which,layoutOnly)?prefs.domain:undefined,
         template:needsOutput(which)?template:undefined,basis:which==='repair'?undefined:basis?.key,
         lexicon:usesGlossary({stage:which,checks,options,layoutOnly})?lexicon?.key:undefined,attachment:which==='review'?attachment?.key:undefined,
-        cover:needsOutput(which)?cover?.key:undefined})
+        cover:needsOutput(which)?cover?.key:undefined,logos:needsOutput(which)&&prefs.titlePage.enabled?true:undefined})
       if(!mounted.current||!panel.current?.isConnected||draftVersion.current!==version)return
       const choice:Choice={...prefs,stage:which,layoutOnly,template,failure,checks,pages,uncertain,options,style,scan,translation,
-        delegate:useAgents(which),review:review.source,reading:review.reading,allNotes:review.allNotes}
+        delegate:useAgents(which),review:review.source,reading:review.reading,allNotes:review.allNotes,
+        wereadScope:review.source==='account'||review.source==='weread'?review.wereadScope:undefined}
       const text=composeBookPrompt(choice,files)
       // An older host without a per-task edition cannot safely identify a return.
       const follow=files.edition?{outputs:draftOutputs(choice,files).filter(o=>o.group),
@@ -376,7 +380,7 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
     {page==='visuals'?<VisualReview library={library} initial={visualFile??basis} storageKey={key+':visual'} version={visualVersion}
       select={inspectVisual} prepare={checkVisuals} useBasis={item=>{setRef('basis',item);task('layout')}}/>:
       page==='readReview'?<ReviewReader library={library} initial={report} useBasis={item=>{setRef('basis',item);task('layout')}}/>:page==='versions'?<Versions {...{library,archive,select,layoutOnly}}/>:<Lexicon library={library} initial={termsFile} domain={prefs.domain}
-      archive={termArchive} continueWith={file=>{setRef('lexicon',file);task('resume')}} extract={()=>task('terms')} select={file=>{setRef('lexicon',file);task(needsDomain(stage)?stage:'quick')}}/>}
+      archive={termArchive} continueWith={file=>{setRef('lexicon',file);task('resume')}} extract={file=>{if(file)setRef('lexicon',file);task('terms')}} select={file=>{setRef('lexicon',file);task(needsDomain(stage)?stage:'quick')}}/>}
   </section>
   return <div className="flow q-compose stack" ref={panel}>
     <div className="q-resources row spread">
@@ -513,13 +517,13 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
         </div>}
         {template==='mathtranslations'&&<div className="q-math-brand">
           <img src={mathTranslationsLogo} alt="数译 MathTranslations"/>
-          <small>{prefs.article?'文章首页':'书籍题名页'}使用数译标志。模板附 logo.pdf 和使用说明。</small>
         </div>}
         {(epub||specs.length>0)&&<small className="q-spec-line">
           {specs.length?specs.map(s=>s.title+' · '+s.label).join('　'):'公式、目录和注释可在「规格检查」中设置。'}
         </small>}
       </>}
       {group==='layout'&&<>
+        <TitlePage value={prefs.titlePage} change={titlePage=>update({titlePage})}/>
         <PagePreview {...{template,epub}} article={prefs.article} white={prefs.white}
           notes={selectedSpecs(checksForBook,epub)} value={style} change={adjust}/>
         <CoverGallery library={library} value={cover} reveal={reveal} shown={()=>showCover(undefined)}

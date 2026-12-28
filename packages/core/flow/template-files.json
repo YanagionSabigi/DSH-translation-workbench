@@ -91,5 +91,12 @@
     "epub/book.css": "6284dfa23969226129fdf4ec255490dfdf337079143fc5e3a1b970f7cc79f859",
     "epub/chapter.xhtml": "b5a810083bddd59421f574d8fc82ca355e73e49997ffec4351b62d1d293eaab0",
     "print/main.tex": "0db88b9c290e9074f16117054a6a9d1b94a64f0851e99d272169613c3f12a031"
+  },
+  "aiLogos": {
+    "NOTICE.md": "fb885ce3cba1681ed8632b478e4b853a04169b71f869d5379216812b22d4dfe6",
+    "anthropic.svg": "c89653a9edd5cb712368cde82196cd50914fb9e28a77cb5723a7f71a60ac5fc0",
+    "gemini.svg": "cda2df6631d5fa227de3fa04ed78cf354f910ba92a9f086e7455655c10ad9d09",
+    "openai.svg": "5a28b637ffcde9e25fcac5790b7ac24fbaa3fd591f955062ec2c6021618e400a",
+    "qwen.svg": "31b4be86e7c19494e81823892e608ab161026c4bdd08474b55834fec1767ba8c"
   }
 }

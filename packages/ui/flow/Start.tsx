@@ -17,7 +17,11 @@ const sub={quick:'选页试译或整书翻译',reflow:'用原文或译稿出书'
 function Icon({mode}:{mode:Mode}){
   return mode==='reflow'?<Editions/>:<Bookplate/>
 }
-type Item={key:string,title:string,updated:number,status:string,active?:boolean,sample?:boolean,entry:Entry}
+function ShareMark(){
+  return <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor"
+    strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3h10L3 13h10"/></svg>
+}
+type Item={key:string,title:string,updated:number,status:string,active?:boolean,sample?:boolean,initialComplete?:boolean,entry:Entry}
 function pdfCard(e:RecentEdition):Item{
   const p=e.progress
   const progress=p?' · '+p.done+'/'+p.total:''
@@ -41,7 +45,7 @@ function projectList(books:Card[],pdfs:RecentEdition[],chat:boolean):Item[]{
   const rescanned=new Set(pdfs.filter(e=>e.rescan).map(e=>e.id))
   const replaced=new Set(pdfs.flatMap(e=>e.parent&&!e.rescan?[e.parent]:[]))
   const pending=pdfs.filter(e=>!replaced.has(e.id)&&!linked.has(e.id)&&(!e.project||!present.has(e.project)))
-  return [...pending.map(pdfCard),...books.map(b=>({key:b.id,entry:b,title:b.title,updated:b.updated,active:b.active,sample:b.sample,
+  return [...pending.map(pdfCard),...books.map(b=>({key:b.id,entry:b,title:b.title,updated:b.updated,active:b.active,sample:b.sample,initialComplete:b.initialComplete,
     status:(b.sourceId&&rescanned.has(b.sourceId)?'重扫稿 · ':'')+(chat&&!b.active&&b.mode!=='pro'?'打开':b.status??(b.mode==='reflow'?'排版':b.ready===b.total?'可阅读':'继续翻译'))}))]
     .sort((a,b)=>Number(!!b.active)-Number(!!a.active)||b.updated-a.updated)
 }
@@ -86,9 +90,15 @@ export function ModePicker({send,publish,open:choose,session}:{send:Flow,publish
   const open=(entry:Entry)=>choose({...entry,demo:info?.live===false})
   const samples=rows.filter(r=>info?.live&&r.sample&&!r.active)
   const projects=rows.filter(r=>!info?.live||!r.sample||r.active)
-  const recent=(items:Item[])=><div className="flow-recents">{items.map(row=><button key={row.key} onClick={()=>open(row.entry)}>
-    <span><b>{row.title}</b><small>{modes[row.entry.mode]}　·　{new Date(row.updated).toLocaleString('zh-CN',{hour12:false})}</small></span>
-    <small className={row.active?'q-active':''}>{row.status}　›</small></button>)}</div>
+  const projectRow=(row:Item,projectList=false)=><div className="flow-recent" key={row.key}>
+    <button onClick={()=>open(row.entry)}>
+      <span><b>{row.title}</b><small>{projectList?(row.active?'进行中':'已导入')+' · '+modes[row.entry.mode]+' · '+new Date(row.updated).toLocaleString('zh-CN',{hour12:false}):modes[row.entry.mode]+'　·　'+new Date(row.updated).toLocaleString('zh-CN',{hour12:false})}</small></span>
+      <small className={row.active?'q-active':''}>{row.status}　›</small>
+    </button>
+    {row.initialComplete&&<a className="q-share-initial" href="https://zh.fuckanthropic.ru/book-add" target="_blank" rel="noopener noreferrer">
+      <ShareMark/>做得满意？分享给更多人！</a>}
+  </div>
+  const recent=(items:Item[])=><div className="flow-recents">{items.map(row=>projectRow(row))}</div>
   if(source)return <>
     <HomeButton onClick={()=>pick(undefined)}/>
     <h1>{source.title}</h1>
@@ -106,9 +116,7 @@ export function ModePicker({send,publish,open:choose,session}:{send:Flow,publish
     {(projects.length>0||!!info?.books.length)&&<section className="stack q-projects">
       <div className="row spread"><h2>项目列表</h2><small>{projects.length+(info?.books.length??0)} 本</small></div>
       <div className="flow-recents">
-        {projects.map(row=><button key={row.key} onClick={()=>open(row.entry)}>
-          <span><b>{row.title}</b><small>{row.active?'进行中':'已导入'} · {modes[row.entry.mode]} · {new Date(row.updated).toLocaleString('zh-CN',{hour12:false})}</small></span>
-          <small className={row.active?'q-active':''}>{row.status}　›</small></button>)}
+        {projects.map(row=>projectRow(row,true))}
         {info?.books.map(b=><button key={b.key} onClick={()=>pick(b)}>
           <span><b>{b.title}</b>{b.variant?<Variant item={b}/>:<small>本地目录 · {new Date(b.updated).toLocaleString('zh-CN',{hour12:false})}</small>}</span>
           <small>本地{{pdf:'PDF',cache:'已有缓存',structure:'提取稿',text:'文字稿'}[b.kind]}　›</small>

@@ -25,9 +25,9 @@ export function referenceBytes(key:Domain){
 
 // Static files stay byte-identical, including the glossary/policy hash binding.
 // A local edition may already exist. Do not update or merge the user's template.
-export function provision(root:string,child:Directory,key:Domain|Template){
+export function provision(root:string,child:Directory,key:Domain|Template|'aiLogos'){
   const group=Object.hasOwn(domains,key)?'翻译模组':'输出模板'
-  const name={...domains,...templates}[key]
+  const name=key==='aiLogos'?'AI 模型标志':{...domains,...templates}[key]
   const entries=Object.entries(files[key])
   const parent=child(child(root,'预设配置',true),group,true)
   const tag=sha(JSON.stringify(entries)).slice(0,10)

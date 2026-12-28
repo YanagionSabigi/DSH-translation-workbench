@@ -17,6 +17,7 @@ export const reviewGuide=[
   '- basis 填本次实际核对的项目内底稿相对路径。用工具计算该底稿的 SHA-256，填在同层 basis_sha256。不能核实就省略摘要并单独说明，不能用建议文件代替底稿。首轮不填写 baseline、round、turn。填写的 before 必须与底稿完全一致。',
   '- 这是结构示例，请替换为实际材料。id 与 target_id 使用 1 至 96 个英文字母、数字、点、短横线或下划线，分别唯一。底稿是双语缓存时，target_id 必须沿用实际单元编号，before 摘自对应单元的译文。相同位置合并意见，保留不同读者原话。不能定位的意见在报告单列。',
   '- before 原样抄录目标句，proposal 提供可直接替换的完整文字。不同意修改时写原句，无可靠方案写 null。每条保留 location、context、comment（读者意见原话，无则空字符串）、evidence（原文或原页证据）和 rationale（逐条答复和修改理由）。不要在原文或建议中插入差异标记。每个文本字段至多 4000 字符。',
+  '- 用既有 before/proposal/rationale/baseline 逐项列出相对上一版的变化；首轮没有 baseline 时以 before 为对照，不另造重复 diff 数据层。',
   '- 公式及插图仍按原页和编号核实，图片处置只记录建议，不把图片路径当正文替换。逐项回读核验，报告条数与准确路径。没有匹配的建议时写空 items。',
 ].join('\n')
 

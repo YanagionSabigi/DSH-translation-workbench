@@ -3,7 +3,7 @@ import {test,before,after} from 'node:test'
 import assert from 'node:assert/strict'
 import {join} from 'node:path'
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
-import {sample,renderer,prepareQuestions,publish,cacheTitle,scanTitle} from '../../tools/ui-preview/workbench.mjs'
+import {sample,renderer,prepareQuestions,publish,cacheTitle,scanTitle,title} from '../../tools/ui-preview/workbench.mjs'
 
 let preview
 before(async()=>{preview=await renderer()})
@@ -407,6 +407,92 @@ test('portable handoff · applied and protected drafts copy the generated versio
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
 })
 
+test('home share · only an eligible project has an independent safe CTA',async t=>{
+  const b=await sample()
+  t.after(()=>b.pub.close())
+  await b.pub.books.dispatch({type:'flow.v1',command:'create',id:crypto.randomUUID(),mode:'quick',
+    input:{kind:'text',title:'未完成合成书',text:'# Chapter\nBody'}})
+  const {page,errors,label,requests}=await preview.mount(b,{after(q,data){
+    if(q.type==='flow.v1'&&q.command==='list')for(const card of data)card.initialComplete=card.title===title
+  }})
+  t.after(async()=>{await page.close();assert.deepEqual(errors,[])})
+  const share=page.getByRole('link',{name:'做得满意？分享给更多人！',exact:true})
+  await share.waitFor()
+  assert.equal(await share.count(),1)
+  assert.equal(await share.getAttribute('href'),'https://zh.fuckanthropic.ru/book-add')
+  assert.equal(await share.getAttribute('target'),'_blank')
+  assert.equal(await share.getAttribute('rel'),'noopener noreferrer')
+  assert.equal(await share.locator('svg[aria-hidden="true"] path').count(),1)
+  assert.equal(await share.locator('image,use,button').count(),0)
+  assert.deepEqual(await share.evaluate(el=>({insideButton:!!el.closest('button'),hasOpenSibling:[...el.parentElement.children].some(x=>x.tagName==='BUTTON')})),
+    {insideButton:false,hasOpenSibling:true})
+  assert.match(await share.locator('..').innerText(),/灯塔与潮汐/)
+  assert.doesNotMatch(await share.locator('..').innerText(),/未完成合成书/)
+  await page.evaluate(()=>{
+    window.shareClicks=0
+    document.addEventListener('click',event=>{
+      if(event.target instanceof Element&&event.target.closest('a[href="https://zh.fuckanthropic.ru/book-add"]')){
+        event.preventDefault()
+        window.shareClicks++
+      }
+    })
+  })
+  const opens=()=>requests.filter(q=>q.type==='flow.v1'&&q.command==='open').length
+  const before=opens()
+  await share.click()
+  assert.equal(await page.evaluate(()=>window.shareClicks),1)
+  assert.equal(opens(),before,'sharing must not open the project')
+  await page.locator('.q-projects button').filter({hasText:title}).first().click()
+  await label('翻译任务').waitFor()
+  assert.equal(await page.evaluate(()=>window.shareClicks),1,'opening must not activate sharing')
+})
+
+test('PDF OCR · chat picker starts closed, preserved settings reopen it, home OCR is unchanged',async t=>{
+  const b=await sample()
+  t.after(()=>b.pub.close())
+  const refreshed=Promise.withResolvers()
+  const {page,errors,button,label,click}=await preview.mount(b,{pdfState:'ready',async before(q){
+    if(q.type==='publication.v1'&&q.command==='refresh'){
+      q.command='get'
+      await refreshed.promise
+    }
+  },after(q,job){
+    if(q.type==='publication.v1'&&job.inspection){
+      job.inspection.engines=[{id:'tesseract',label:'Tesseract'}]
+      job.inspection.ocrAvailable=true
+    }
+  }})
+  t.after(async()=>{await page.close();assert.deepEqual(errors,[])})
+  const settings=page.locator('.flow-settings')
+  await settings.locator(':scope > summary').click()
+  const homeGroup=page.getByRole('region',{name:'OCR 工具',exact:true})
+  await homeGroup.getByText('PaddleOCR',{exact:true}).waitFor()
+  const originalHome=await homeGroup.innerText()
+  await settings.locator(':scope > summary').click()
+  await page.locator('.q-projects button').filter({hasText:scanTitle}).first().click()
+  const disclosure=page.locator('details.q-ocr-tools')
+  await disclosure.waitFor()
+  const picker=label('本地识别器')
+  assert.equal(await disclosure.evaluate(e=>e.open),false)
+  assert.equal(await picker.isVisible(),false)
+  await disclosure.locator('summary').click()
+  await picker.waitFor()
+  assert.equal(await picker.inputValue(),'tesseract')
+  await disclosure.locator('summary').click()
+  assert.equal(await disclosure.evaluate(e=>e.open),false)
+  await disclosure.locator('summary').click()
+  await click('刷新识别器')
+  await disclosure.locator('summary').click()
+  assert.equal(await disclosure.evaluate(e=>e.open),false)
+  refreshed.resolve()
+  await page.waitForFunction(()=>document.querySelector('.q-ocr-tools')?.open===true)
+  assert.ok(await picker.isVisible(),'preserved settings force the picker open')
+  await click('返回主页')
+  await settings.locator(':scope > summary').click()
+  assert.equal(await homeGroup.innerText(),originalHome)
+  assert.equal(await button('刷新识别器').count(),0,'home OCR keeps its own controls')
+})
+
 test('PDF · select OCR before opening advanced options, preserve the draft, rescan from checks only',async t=>{
   const b=await sample()
   t.after(()=>b.pub.close())
@@ -418,6 +504,8 @@ test('PDF · select OCR before opening advanced options, preserve the draft, res
   }})
   t.after(async()=>{await page.close();assert.deepEqual(errors,[])})
   await page.locator('.q-projects button').filter({hasText:scanTitle}).first().click()
+  const disclosure=page.locator('details.q-ocr-tools')
+  assert.equal(await disclosure.evaluate(e=>e.open),true,'invalid OCR selection forces the disclosure open')
   const picker=label('本地识别器')
   await picker.waitFor()
   assert.equal(await picker.inputValue(),'','a configured API must not be selected implicitly')
@@ -441,6 +529,7 @@ test('PDF · select OCR before opening advanced options, preserve the draft, res
   assert.doesNotMatch(await label('提示词').inputValue(),/本机 OCR 工具/)
   await click('重新扫描')
   await page.locator('.ed-rescan').waitFor()
+  assert.equal(await disclosure.evaluate(e=>e.open),true,'rescan forces the disclosure open')
   const reopen=requests.filter(q=>q.command==='reopen')
   assert.equal(reopen.length,1)
   assert.equal(reopen[0].rescan,true)
@@ -637,6 +726,67 @@ test('dual cover · recognize two exact variants separately and select the compo
   await page.waitForFunction(()=>document.getElementById('chat').value.includes('指定封面'))
   assert.ok((await chat.inputValue()).includes(name))
   assert.doesNotMatch(await chat.inputValue(),/-绘制\.png|-来源\.md/)
+})
+
+test('title page · defaults, local-only model names, exact logo flag and safe restoration',async t=>{
+  const {page,click,label,chat,openBook,requests,b}=await start(t,{width:375})
+  await click('排版')
+  const fold=()=>page.locator('summary').filter({hasText:'模型扉页声明'})
+  await fold().click()
+  const enabled=label('启用模型扉页声明')
+  assert.equal(await enabled.isChecked(),false)
+  for(const role of ['初翻模型','校润模型','排版模型','封面模型']){
+    assert.equal(await label(role).inputValue(),'')
+    assert.equal(await label(role).isDisabled(),true)
+  }
+  await enabled.check()
+  await label('初翻模型').fill('  OpenAI  ')
+  await label('校润模型').fill('Anthropic')
+  await label('排版模型').fill('Google Gemini')
+  await label('封面模型').fill('Qwen')
+  await click('PDF')
+  await click('输出为 PDF')
+  await page.waitForFunction(()=>document.getElementById('chat').value.includes('初翻模型「OpenAI」'))
+  const request=requests.filter(q=>q.type==='book-draft.v1').at(-1)
+  assert.equal(request.logos,true)
+  assert.equal('titlePage' in request,false)
+  for(const name of ['OpenAI','Anthropic','Google Gemini','Qwen'])assert.equal(JSON.stringify(request).includes(name),false)
+  assert.match(await chat.inputValue(),/初翻模型「OpenAI」[\s\S]*校润模型「Anthropic」[\s\S]*排版模型「Google Gemini」[\s\S]*封面模型「Qwen」/)
+  await click('返回主页')
+  await openBook()
+  await click('排版')
+  await fold().click()
+  assert.equal(await enabled.isChecked(),true)
+  assert.equal(await label('初翻模型').inputValue(),'OpenAI')
+  await click('恢复扉页默认')
+  assert.equal(await enabled.isChecked(),false)
+  for(const role of ['初翻模型','校润模型','排版模型','封面模型'])assert.equal(await label(role).inputValue(),'')
+  await click('返回主页')
+  await page.evaluate(id=>{
+    const key='dwt:book-prompt:'+id
+    const saved=JSON.parse(localStorage.getItem(key))
+    localStorage.setItem(key,JSON.stringify({...saved,titlePage:{enabled:true,initial:'  Qwen  ',polish:'bad\nname',layout:'x'.repeat(161),cover:17}}))
+  },b.source.id)
+  await openBook()
+  await click('排版')
+  await fold().click()
+  assert.equal(await enabled.isChecked(),true)
+  assert.equal(await label('初翻模型').inputValue(),'Qwen')
+  assert.equal(await label('校润模型').inputValue(),'')
+  assert.equal(await label('排版模型').inputValue(),'')
+  assert.equal(await label('封面模型').inputValue(),'')
+})
+
+test('mathtranslations cover · removes only the two explanations and retains branding controls',async t=>{
+  const {page,click,label,button}=await start(t)
+  await click('排版')
+  await click('PDF')
+  await label('排版模板').selectOption('mathtranslations')
+  await page.getByAltText('数译 MathTranslations').evaluate(img=>img.decode())
+  assert.equal(await page.getByText(/使用数译标志。模板附 logo\.pdf/).count(),0)
+  await page.locator('summary').filter({hasText:'封面'}).click()
+  assert.equal(await page.getByText(/可让会话分别绘制/).count(),0)
+  assert.equal(await button('生成封面提示词').isVisible(),true)
 })
 
 test('publication specs · selections persist by book and stay separate from the visual inventory and print',async t=>{
@@ -1061,24 +1211,69 @@ test('reply · a newly arrived glossary does not switch the edition under a pend
   await u.button('载入第 2 轮答复').waitFor()
 })
 
-test('terms · choose the alternative or save the question once and auto-advance only after success',async t=>{
+test('glossary · reference and extraction controls explain their distinct behavior',async t=>{
+  const u=await start(t)
+  const {b,page,click,button}=u
+  await click('术语表')
+  await page.locator('.q-round-tools:enabled').waitFor()
+  for(const old of ['作为任务参考','引用原文件','为本书提取术语','采用其余 5 项'])assert.equal(await button(old).count(),0)
+  await button('采取余下全部条目（5 项）').waitFor()
+  assert.match(await page.locator('.q-term-reference-note').innerText(),/只把路径加入提示词，不采用译名/)
+  await click('选作任务参考词表')
+  await page.locator('.q-chip').filter({hasText:b.term.name}).waitFor()
+  await click('术语表')
+  await button('与模组比对并提取术语').waitFor()
+})
+
+test('glossary · extraction draft binds the glossary being viewed',async t=>{
+  const u=await start(t)
+  const {b,click,button,label,chat,page}=u
+  await click('术语表')
+  await page.locator('.q-round-tools:enabled').waitFor()
+  await page.locator('.q-lexicon-footer > .flow-actions:not(.q-file-actions) > button').first().click()
+  assert.equal(await label('翻译任务').inputValue(),'terms')
+  await click('提取术语表')
+  await button('复制给其他 Agent').waitFor()
+  const prompt=await chat.inputValue()
+  assert.match(prompt,/选定参考词表/)
+  assert.ok(prompt.includes(b.term.path),'the extraction prompt must reference the viewed glossary path')
+})
+
+test('round · shared review keeps its auto-next control and existing bulk wording',async t=>{
+  const u=await start(t)
+  const {page,click,button,label}=u
+  await click('审校')
+  await click('查看审校建议')
+  await page.locator('.q-round-tools:enabled').waitFor()
+  await label('选后自动下一条').waitFor()
+  assert.equal(await button('采用其余 2 项').count(),1)
+  assert.equal(await button('采取余下全部条目（2 项）').count(),0)
+})
+
+test('terms · seeded auto-next preference never advances one-click decisions but explicit navigation works',async t=>{
   const u=await start(t)
   const {b,click,label,page,requests}=u
+  await page.evaluate(()=>sessionStorage.setItem('dwt:round:auto-next','1'))
   await inspect(u,true)
+  assert.equal(await label('选后自动下一条').count(),0)
+  assert.equal(await page.getByText('展开词条可修改或提问',{exact:true}).count(),0)
   await click('提问或建议')
   await label('给 AI 的意见').fill('这个地名在哪章首次出现？')
   await click('采用译名')
   await click('仅保存意见')
   await page.locator('.q-choice-note').waitFor()
   assert.equal(b.round(b.term).choices.t1.mode,'ask')
-  await label('选后自动下一条').check()
   await click('手动改译名')
   await label('我的译名').fill('未定译名')
   await click('采用译名')
   await click('放弃输入并采用译名')
-  await page.locator('.q-term-list .q-row-toggle').filter({hasText:'harbour'}).waitFor()
+  await page.locator('.q-choice-note').waitFor()
+  assert.match(await page.locator('.q-term-list .q-row-toggle').innerText(),/Grey Cape/)
+  assert.equal(await page.locator('.q-term-list .q-row-toggle').filter({hasText:'harbour'}).count(),0)
   assert.equal(b.round(b.term).choices.t1.mode,'accept')
   assert.equal(requests.filter(v=>v.action?.operation?.kind==='choose').length,2)
+  await click('下一条')
+  await page.locator('.q-term-list .q-row-toggle').filter({hasText:'harbour'}).waitFor()
 })
 
 for(const route of ['ready','interrupted','indexed'])test('exit guard · '+route,async t=>{

@@ -34,6 +34,7 @@ export const draftRequest=z.strictObject({
   pages:trialPages.optional(),
   domain:domainId.optional(),
   template:z.enum(Object.keys(templates) as Template[]).optional(),
+  logos:z.boolean().optional(),
 })
 export type DraftRequest=z.infer<typeof draftRequest>
 export type DraftSelection=Omit<DraftRequest,'type'>
@@ -42,5 +43,5 @@ export type DraftFiles={
   guide?:string, edition?:string, basis?:string, lexicon?:string, attachment?:string, cover?:string,
   reviewedGlossary?:string,reviewedVectors?:true,reviewedVectorManifest?:string,
   attachmentKind?:'pdf'|'weread'|'zotero'|'issues',
-  domain?:string, template?:string, extractedPages?:string, external?:boolean,
+  domain?:string, template?:string, logos?:string, extractedPages?:string, external?:boolean,
 }

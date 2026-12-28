@@ -622,6 +622,12 @@
                       "items": {
                         "$ref": "#/$defs/__schema7"
                       }
+                    },
+                    "imageNote": {
+                      "$ref": "#/$defs/__schema8"
+                    },
+                    "formulaNote": {
+                      "$ref": "#/$defs/__schema8"
                     }
                   },
                   "required": [
@@ -645,6 +651,31 @@
                   "required": [
                     "kind",
                     "token"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "upload"
+                    },
+                    "token": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "id": {
+                      "$ref": "#/$defs/__schema6"
+                    },
+                    "key": {
+                      "$ref": "#/$defs/__schema1"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "token",
+                    "id",
+                    "key"
                   ],
                   "additionalProperties": false
                 },
@@ -841,6 +872,10 @@
             },
             "sha256": {
               "$ref": "#/$defs/__schema1"
+            },
+            "purpose": {
+              "type": "string",
+              "const": "visual"
             }
           },
           "required": [
@@ -963,6 +998,13 @@
         },
         "note": {
           "$ref": "#/$defs/__schema8"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "redraw",
+            "text"
+          ]
         }
       },
       "required": [

@@ -1,4 +1,4 @@
-import React,{useEffect,useMemo,useState} from 'react'
+import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import type {Material} from '../../contracts/book-material.ts'
 import {domains,type Domain} from '../../contracts/book-draft.ts'
 import {fileSize} from '../edition-file.ts'
@@ -174,6 +174,7 @@ function TermDetails({term:t,row:r,ctx,onNext}:{term:Entry,row:ReviewRow,ctx:Rou
   const state=t.state==='candidate'?'候选':t.state?'文件标注“'+lookup(stateNames,t.state)+'”':''
   return <div className="q-review-detail q-term-detail">
     <small className="q-term-meta">{[lookup(kindNames,t.kind),state,t.count&&'出现 '+t.count+' 次',t.priority&&level(t.priority)+'优先级',t.location].filter(Boolean).join(' · ')}</small>
+    {t.module_ref&&<small className="q-term-module-ref">模组来源　<code>{t.module_ref}</code></small>}
     {r.source!==t.source&&<div className="q-speech"><small>实际原词</small><p>{r.source}</p></div>}
     {r.question&&<Comparison before={r.before} after={r.proposal}/>}
     {r.question&&r.baseline&&r.baseline!==r.before&&<small>最初译名　{r.baseline}</small>}
@@ -215,9 +216,26 @@ function Contents({result,file,domain,select,library,open,continueWith}:Contents
   const visible=rows.slice(start,start+termPageSize)
   const batch=useTermBatch(ctx,rows,visible,current+1)
   const choosing=!!file&&!focus&&at<0&&!!ctx.state
+  const list=useRef<HTMLDivElement>(null)
+  const reading=useRef<{key:string,scrollTop:number}>()
+  const listKey=JSON.stringify([file?.key??domain,q,filter,category,ctx.filter,current])
+  useLayoutEffect(()=>{
+    const saved=reading.current
+    if(saved?.key!==listKey){
+      reading.current=undefined
+      return
+    }
+    if(at<0&&saved&&list.current){
+      list.current.scrollTop=saved.scrollTop
+      reading.current=undefined
+    }
+  },[at,listKey])
   const reset=()=>{go(0);pick('');batch.clear()}
   const view=(disputes:boolean)=>{change(disputes);reset();search('');refine('');setCategory('')}
-  const toggle=(id:string)=>ctx.guard(()=>pick(chosen===id?'':id))
+  const toggle=(id:string)=>ctx.guard(()=>{
+    if(at<0&&chosen!==id&&list.current)reading.current={key:listKey,scrollTop:list.current.scrollTop}
+    pick(chosen===id?'':id)
+  })
   function move(index:number){
     if(index<0||index>=rows.length)return
     pick(rows[index].r.id)
@@ -251,11 +269,12 @@ function Contents({result,file,domain,select,library,open,continueWith}:Contents
         {at>=0&&total<terms.length?'筛选结果　':''}{total} / {focus?divergences.length:terms.length} 项{!file?' · 仅供参考':''}
         {!!result.skipped&&' · 未识别 '+result.skipped+' 项'}</small>}
       {at>=0&&<span className="q-detail-source" title={file?.path}>{sourceLabel}</span>}
-      {file&&!!terms.length&&<button className="quiet q-term-reference" disabled={ctx.locked} onClick={()=>select(file)}>{ctx.decided?'引用原文件':'作为任务参考'}<Mini name="arrow"/></button>}
+      {file&&!!terms.length&&<button className="quiet q-term-reference" disabled={ctx.locked} onClick={()=>select(file)}>选作任务参考词表<Mini name="arrow"/></button>}
       {choosing&&batch.controls}
       {at>=0&&<button type="button" className="quiet" disabled={ctx.busy} onClick={()=>ctx.guard(()=>pick(''))}>收起</button>}
     </div>
-    <div className={'q-term-list'+(focus?'':' q-pairs')+(at>=0?' q-inspect':'')} key={JSON.stringify([focus,filter,q,at>=0?'detail':current,ctx.filter])}>
+    {file&&!!terms.length&&<small className="q-term-reference-note">只把路径加入提示词，不采用译名{ctx.decided&&!ctx.state?.published?'；有未另存决定，引用的是原文件':''}。</small>}
+    <div ref={list} className={'q-term-list'+(focus?'':' q-pairs')+(at>=0?' q-inspect':'')} key={JSON.stringify([focus,filter,q,at>=0?'detail':current,ctx.filter])}>
       {focus?issues.slice(start,start+termPageSize).map((d,i)=><div key={i}>
         <button className="q-row-toggle q-issue" aria-expanded={chosen===String(i)} onClick={()=>toggle(String(i))}>
           <span>{d.title}</span><small>{d.priority&&level(d.priority)+'优先级'}</small><Mini name="arrow"/>
@@ -294,7 +313,7 @@ function Contents({result,file,domain,select,library,open,continueWith}:Contents
               <b className="q-term-target" title={at<0?target:undefined}>{target}</b>
               <span className="q-term-state">{vote&&<i>{vote.mode==='ask'?'待答':'已选'}</i>}<Mini name="arrow"/></span>
             </button>
-            {chosen===r.id&&<><TermDetails term={t} row={r} ctx={ctx} onNext={nextId||ctx.autoNext?advance:undefined}/>
+            {chosen===r.id&&<><TermDetails term={t} row={r} ctx={ctx} onNext={nextId||ctx.autoNext&&sheet.profile!=='terms'?advance:undefined}/>
               <Move busy={ctx.busy} guard={ctx.guard} at={at} total={total} go={move} close={()=>pick('')}/></>}
           </div>
         })}
@@ -308,7 +327,7 @@ function Contents({result,file,domain,select,library,open,continueWith}:Contents
 
 export function Lexicon({library:l,select,archive,initial,domain,extract,continueWith}:Context&{
   continueWith:Context['select'],
-  initial?:Material,domain:Domain,extract:()=>void}){
+  initial?:Material,domain:Domain,extract:(file?:Material)=>void}){
   const files=l.items.filter(v=>v.group==='terms')
   const [key,choose]=useState(initial?.key??'')
   const [loaded,mark]=useState('')
@@ -353,10 +372,10 @@ export function Lexicon({library:l,select,archive,initial,domain,extract,continu
     {loaded===current&&report&&<div className="q-file-body"><small>{file&&/\.(md|txt)$/i.test(file.name)?'原文预览':'原文件预览 · 未识别到词条'}</small><pre>{report}</pre></div>}
     {!l.loading&&loaded===current&&result&&(result.terms.length||result.divergences.length?
       <Contents key={'terms-'+current} {...{result,file,select,continueWith}} domain={builtin?current as Domain:domain} library={l} open={item=>choose(item.key)}/>:
-      <div className="q-empty"><b>这份词表暂无条目</b><small>可以切换词表来源，或先为本书提取术语。</small></div>)}
+      <div className="q-empty"><b>这份词表暂无条目</b><small>可以切换词表来源，或先与模组比对并提取术语。</small></div>)}
     <div className="q-lexicon-footer">
       {file&&<FileActions key={file.key} item={file} library={l}/>}
-      <div className="flow-actions"><button disabled={l.editing} onClick={extract}>为本书提取术语</button>{archive}</div>
+      <div className="flow-actions"><button disabled={l.editing} onClick={()=>extract(file)}>与模组比对并提取术语</button>{archive}</div>
     </div>
   </div>
 }

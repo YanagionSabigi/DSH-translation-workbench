@@ -12,13 +12,15 @@ const choice=z.discriminatedUnion('mode',[
   z.strictObject({mode:z.literal('keep')}),z.strictObject({mode:z.literal('omit')}),edit,
 ])
 export const visualBatchLimit=200
-const task=z.strictObject({id:visualId,note})
+const task=z.strictObject({id:visualId,note,mode:z.enum(['redraw','text']).optional()})
 const token=sha
 const operation=z.discriminatedUnion('kind',[
   z.strictObject({kind:z.literal('open')}),
   z.strictObject({kind:z.literal('mark'),token,id:visualId,choice:choice.nullable()}),
-  z.strictObject({kind:z.literal('request'),token,items:z.array(task).min(1).max(visualBatchLimit)}),
+  z.strictObject({kind:z.literal('request'),token,items:z.array(task).min(1).max(visualBatchLimit),
+    imageNote:note.optional(),formulaNote:note.optional()}),
   z.strictObject({kind:z.literal('receive'),token}),
+  z.strictObject({kind:z.literal('upload'),token,id:visualId,key:sha}),
   z.strictObject({kind:z.literal('decide'),token,id:visualId,vote:z.enum(['approve','redo']),note:note.optional()}),
   z.strictObject({kind:z.literal('retry'),token}),
   z.strictObject({kind:z.literal('cancel'),token}),
@@ -27,26 +29,39 @@ const operation=z.discriminatedUnion('kind',[
 export const visualSourcesRequest=z.strictObject({command:z.literal('visual_sources')})
 export const visualRequest=z.strictObject({command:z.literal('visual'),key:sha,operation})
 const drawing=z.enum(['html','tex'])
-const base={id:visualId,reason:text(2000).trim().min(1)}
-export const visualAnswer=z.strictObject({request_id:id,items:z.array(z.discriminatedUnion('kind',[
-  z.strictObject({...base,kind:z.literal('image'),caption:text(4000),drawing:drawing.optional()}),
-  z.strictObject({...base,kind:z.literal('formula'),...math}),
-])).min(1).max(visualBatchLimit)})
+const base={id:visualId,reason:text(2000).trim().min(1),translation_proposal:text(20000).optional()}
+const imageAnswer=z.strictObject({...base,kind:z.literal('image'),caption:text(4000),drawing:drawing.optional()})
+const formulaAnswer=z.strictObject({...base,kind:z.literal('formula'),...math})
+const textAnswer=z.strictObject({...base,kind:z.literal('text'),content:text(20000),caption:text(4000),
+  rows:z.array(z.array(text(4000)).min(1)).min(1).optional(),header:z.boolean().optional()})
+  .superRefine((value,ctx)=>{
+    if(!value.rows){if(!value.content.trim())ctx.addIssue({code:'custom',message:'正文不能为空'})}
+    else{
+      if(value.content!=='')ctx.addIssue({code:'custom',message:'正文与表格行不能同时提供'})
+      const width=value.rows[0]?.length??0
+      if(!width||value.rows.some(row=>row.length!==width))ctx.addIssue({code:'custom',message:'表格必须是非空矩形'})
+    }
+  })
+export const visualAnswer=z.strictObject({request_id:id,items:z.array(z.union([imageAnswer,formulaAnswer,textAnswer])).min(1).max(visualBatchLimit)})
 export type VisualOperation=z.infer<typeof operation>
 export type VisualRow={
   id:string,n:number,kind:'image'|'formula',page:number|null,location:string,quote:string,
   caption:string,reason:string,suggestion:string,suspect:boolean,display:boolean,
   original?:Material,syntax?:'tex'|'typst',missing?:boolean,editIssue?:string,
+  current_translation?:string,previous_translation?:string,
 }
 export type Drawing={kind:z.infer<typeof drawing>,source:Material,sha:string}
-export type VisualCandidate=
-  |{kind:'image',caption:string,reason:string,image:Material,sha:string,drawing?:Drawing}
+export type VisualTranslation={current:string,previous?:string,proposal:string}
+export type VisualCandidate=(
+  |{kind:'image',caption:string,reason:string,image:Material,sha:string,drawing?:Drawing,origin?:'user_upload'}
   |{kind:'formula',syntax:'tex'|'typst',expression:string,tex:string,reason:string}
+  |{kind:'text',content:string,rows?:string[][],caption:string,reason:string,header?:boolean}
+)&{translation?:VisualTranslation}
 export type VisualChoice={mode:'keep'}|{mode:'omit'}|(z.infer<typeof edit>&{tex:string})|
   {mode:'accepted',candidate:VisualCandidate,round:number}
 export type VisualTask=z.infer<typeof task>&{candidate?:VisualCandidate,vote?:'approve'|'redo'|'keep',feedback?:string}
 export type VisualRound={number:number,requestId:string,directory:string,prompt:string,drawing?:'svg-v1',
-  status:'waiting'|'compare',items:VisualTask[]}
+  imageNote?:string,formulaNote?:string,status:'waiting'|'compare',items:VisualTask[]}
 export type VisualPublication={directory:string,file?:Material,prompt?:string}
 export type VisualState={
   token:string,source:Material,coverage:'structure'|'markdown'|'all'|'suspects'|'unknown',rows:VisualRow[],

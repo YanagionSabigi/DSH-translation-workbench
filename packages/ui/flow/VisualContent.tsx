@@ -22,9 +22,19 @@ function MathProof({input,display,alt,source=true}:{input:FormulaInput,display:b
 type ProofProps={library:Library,row:VisualRow,candidate?:VisualCandidate,manual?:FormulaInput,
   onRendered?:(image:HTMLImageElement)=>void}
 export function Proof({library,row,candidate,manual,onRendered}:ProofProps){
+  if(candidate?.kind==='text')return <div className="v-proof v-text-proof">
+    {candidate.rows?<table className="v-text-table">
+      {candidate.header&&<thead><tr>{candidate.rows[0].map((cell,i)=><th scope="col" key={i}>{cell}</th>)}</tr></thead>}
+      <tbody>{(candidate.header?candidate.rows.slice(1):candidate.rows).map((cells,r)=><tr key={r}>
+        {cells.map((cell,i)=><td key={i}>{cell}</td>)}
+      </tr>)}</tbody>
+    </table>:<div className="v-text-content">{candidate.content}</div>}
+    {candidate.caption.trim()&&<p className="v-text-caption">{candidate.caption}</p>}
+  </div>
   const image=candidate?.kind==='image'?candidate.image:manual||candidate?undefined:row.original
   const caption=candidate?.kind==='image'?candidate.caption:row.caption
-  const alt=(candidate?'本轮 AI':manual?'编辑后':'原始 OCR')+' '+row.id
+  const uploaded=candidate?.kind==='image'&&candidate.origin==='user_upload'
+  const alt=(uploaded?'用户上传':candidate?'本轮 AI':manual?'编辑后':'原始 OCR')+' '+row.id
   const math=candidate?.kind==='formula'?candidate:manual??{syntax:row.syntax??'tex',expression:row.quote}
   return <div className="v-proof">
     {image&&<Thumbnail library={library} item={image} alt={alt} onRendered={onRendered}/>}
@@ -127,10 +137,17 @@ export function Comparison({library,row,task,busy,decide,keep,editing,setEditing
     </div>
     <div className="v-sides">
       <div className="v-panel"><h4>原始 OCR</h4><Proof library={library} row={row}/></div>
-      <div className="v-panel v-proposed"><h4>本轮 AI</h4>
+      <div className="v-panel v-proposed"><h4>{candidate.kind==='image'&&candidate.origin==='user_upload'?'用户上传':'本轮 AI'}</h4>
         <Proof library={library} row={row} candidate={candidate} onRendered={image=>key&&record({key,visible:hasInk(image)})}/>
+        {candidate.kind==='image'&&candidate.origin==='user_upload'&&<small>用户上传替代图 · SHA-256 {candidate.sha}</small>}
         {!visible&&rendered?.key===key&&<p role="alert" className="v-warn">成图为空或无法核验，请打回重做。</p>}
       </div>
+    </div>
+    <div className="v-detail v-translation">
+      <b>译文对照</b>
+      <p><b>之前版本</b>　<span>{row.previous_translation??'无此版本'}</span></p>
+      <p><b>现成译文</b>　<span>{row.current_translation??'未提供现成译文'}</span></p>
+      <p><b>本轮建议</b>　<span>{candidate.translation?.proposal??'未提供本轮建议'}</span></p>
     </div>
     <div className="v-decision">
       <div>

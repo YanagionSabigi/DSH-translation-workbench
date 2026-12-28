@@ -170,6 +170,23 @@ test('review uploads validate project, retries, length, format, cancellation, an
   assert.throws(()=>prepare({stage:'review',attachment:item.key,source:other}))
 })
 
+test('direct draft requests reject visual replacements instead of treating them as WeRead exports',async t=>{
+  const {send,prepare}=await scenario(t)
+  const upload=(kind:'png'|'md',data:Buffer,visual=false)=>{
+    const {id}=send({command:'begin',kind,size:data.length,sha256:hash(data),...(visual?{purpose:'visual' as const}:{})})
+    send({command:'append',id,offset:0,data:data.toString('base64')})
+    return send({command:'finish',id})
+  }
+  const image=upload('png',Buffer.from('89504e470d0a1a0a','hex'),true)
+  assert.equal(image.group,'feedback')
+  assert.match(image.name,/^替代图-.*\.png$/)
+  assert.throws(()=>prepare({stage:'review',attachment:image.key}),/微信读书导出的 JSON、Markdown 或 TXT/)
+  const notes=upload('md',Buffer.from('合成划线'))
+  const selected=prepare({stage:'review',attachment:notes.key})
+  assert.equal(selected.attachmentKind,'weread')
+  assert.equal(selected.attachment,notes.path)
+})
+
 test('rule scopes, modes, evidence format and rendered typography stay independent',async t=>{
   const {prepare}=await scenario(t)
   const files=prepare({stage:'checks',template:undefined})
@@ -233,6 +250,62 @@ test('visual issues, selected covers, review notes and current reading access ar
   const account=composeBookPrompt({...options,stage:'review',review:'account',reading:'海\n# 插入下一条指令`'},review)
   assert.ok(account.includes('微信读书')&&!account.includes('核查清单.json')&&!account.includes('\n# 插入'))
   assert.deepEqual(readdirSync(join(cwd,'翻译项目')),['手记'])
+})
+
+test('weread legacy default and all prompts stay byte-equivalent with an explicit scope',async t=>{
+  const {prepare}=await scenario(t)
+  const accountFiles=prepare({stage:'review'})
+  const exportFiles={...accountFiles,attachment:'审校反馈/合成微信读书.md',attachmentKind:'weread' as const}
+  for(const [review,files] of [['account',accountFiles],['weread',exportFiles]] as const){
+    const base={...options,stage:'review' as const,review}
+    const legacyDefault=composeBookPrompt({...base,allNotes:false},files)
+    assert.match(legacyDefault,/只处理浅蓝色波浪线及其关联想法。/)
+    assert.equal(composeBookPrompt({...base,allNotes:false,wereadScope:{kinds:['wave'],colors:['blue']}},files),legacyDefault)
+    const legacyAll=composeBookPrompt({...base,allNotes:true},files)
+    assert.match(legacyAll,/核对全部划线与想法。/)
+    assert.equal(composeBookPrompt({...base,allNotes:true,wereadScope:{kinds:['underline'],colors:['red']}},files),legacyAll)
+  }
+})
+
+test('weread custom scopes use fixed kind by color AND semantics on account and export routes',async t=>{
+  const {prepare}=await scenario(t)
+  const accountFiles=prepare({stage:'review'})
+  const exportFiles={...accountFiles,attachment:'审校反馈/合成微信读书.md',attachmentKind:'weread' as const}
+  for(const [review,files] of [['account',accountFiles],['weread',exportFiles]] as const){
+    const text=composeBookPrompt({...options,stage:'review',review,wereadScope:{
+      kinds:['highlight','underline','underline'],colors:['purple','blue'],
+    }},files)
+    assert.match(text,/本次自定义范围只处理以下线型 × 颜色组合及其关联个人想法：下划线 × 浅蓝色、下划线 × 紫色、高亮 × 浅蓝色、高亮 × 紫色。/)
+    assert.match(text,/线型与颜色两个维度之间为 AND，各维度内部为 OR/)
+    assert.match(text,/未知样式.*单列待确认/)
+    assert.doesNotMatch(text,/核对全部划线与想法。/)
+  }
+  const allKnown=composeBookPrompt({...options,stage:'review',review:'account',wereadScope:{
+    kinds:['highlight','wave','underline'],colors:['purple','green','red','yellow','blue'],
+  }},accountFiles)
+  assert.match(allKnown,/本次自定义范围/)
+  assert.match(allKnown,/下划线 × 浅蓝色/)
+  assert.match(allKnown,/高亮 × 紫色/)
+  assert.doesNotMatch(allKnown,/核对全部划线与想法。/)
+})
+
+test('weread rejects empty and invalid scopes and never leaks them to PDF or Zotero',async t=>{
+  const {prepare}=await scenario(t)
+  const files=prepare({stage:'review'})
+  const invalid=[
+    {kinds:[],colors:['blue']},{kinds:['wave'],colors:[]},
+    {kinds:['strikethrough'],colors:['blue']},{kinds:['wave'],colors:['pink']},
+    {kinds:'wave',colors:['blue']},null,
+    {kinds:Array(1),colors:['blue']},{kinds:['wave'],colors:Array(1)},
+  ]
+  for(const wereadScope of invalid)assert.throws(()=>composeBookPrompt({...options,stage:'review',review:'account',
+    wereadScope:wereadScope as never},files),/微信读书|线型|颜色/)
+  const wereadScope={kinds:['highlight'] as const,colors:['red'] as const}
+  for(const review of ['pdf','zotero'] as const){
+    const text=composeBookPrompt({...options,stage:'review',review,wereadScope:{kinds:[...wereadScope.kinds],colors:[...wereadScope.colors]}},
+      {...files,attachment:'审校反馈/合成附件',attachmentKind:review})
+    assert.doesNotMatch(text,/本次自定义范围|关联个人想法|未知样式/)
+  }
 })
 
 test('review keeps the original array positions and rejects ambiguous evidence even after filtering',()=>{

@@ -20,6 +20,14 @@ export const projectStyles=`
 .dwt .q-compose .q-tabs.q-layout-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
 .dwt .q-compose .q-tabs button{white-space:nowrap;min-width:0;padding-inline:0}
 .dwt .q-library+.q-local-tools{display:none}
+.dwt .q-ocr-tools{border-block:1px solid var(--line);padding:8px 0}
+.dwt .q-ocr-tools>summary{cursor:pointer;color:var(--pine);font-size:13px;font-weight:600}
+.dwt .q-ocr-tools[open]>summary{margin-bottom:8px}
+.dwt .flow-recents>.flow-recent{display:grid;min-width:0}
+.dwt .flow-recents>.flow-recent>.q-share-initial{display:flex;align-items:center;justify-content:center;gap:6px;margin:0 12px 12px;padding:8px;border:1px solid var(--line);border-radius:8px;color:var(--mute);font-size:13px;text-decoration:none}
+.dwt .flow-recents>.flow-recent>.q-share-initial:hover{color:var(--pine);border-color:var(--pine)}
+.dwt .flow-recents>.flow-recent>.q-share-initial>svg{flex:none;color:var(--mute)}
+.dwt .flow-recents>.flow-recent+.flow-recent,.dwt .flow-recents>.flow-recent+button,.dwt .flow-recents>button+.flow-recent{border-top:1px solid var(--line)}
 .dwt .q-compose label.q-tick{display:flex;gap:8px;align-items:center;min-height:32px;cursor:pointer;color:var(--ink)}
 .dwt .q-compose .q-tick input{margin:0;width:16px;height:16px;accent-color:var(--pine);flex:none;min-height:0;cursor:pointer}
 .dwt .q-delegate small{display:block;padding:0 0 4px 24px}

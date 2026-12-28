@@ -34,6 +34,9 @@ export function initial(req:Action<'create'>,data:Workspace):RecordState{
 }
 export function card(p:RecordState):Card{
   const ready=p.units.filter(u=>u.target).length,total=p.units.length
+  const initialComplete=p.mode==='quick'&&!p.sample&&total>0&&ready===total&&
+    p.units.every(u=>u.keep||typeof u.initial==='string'&&u.initial.trim().length>0)&&
+    !p.units.some(u=>u.suggestion?.role==='translate')
   const run=p.run
   const role=run?.scope.role
   const step=role==='extract'?'提取术语':role==='translate'?run?.scope.pages?'试译':'翻译':'校润'
@@ -42,7 +45,7 @@ export function card(p:RecordState):Card{
     run&&run.status!=='done'?step+(run.status==='failed'?'未完成':'已暂停'):
     p.mode==='reflow'?'待排版':!p.confirmed?'待整理':!p.locked?'待确认术语':ready===total?'可阅读':'已译 '+Math.round(100*ready/total)+'%'
   return {id:p.id,mode:p.mode,title:p.details.title,revision:p.revision,updated:p.updated,
-    total,ready,status,active,sourceId:p.sourceId,sample:p.sample}
+    total,ready,status,active,sourceId:p.sourceId,sample:p.sample,initialComplete}
 }
 export function findUnit(p:RecordState,id:string){
   const u=p.units.find(v=>v.id===id)

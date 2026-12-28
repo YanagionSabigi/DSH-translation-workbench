@@ -138,7 +138,6 @@ export function CoverGallery({library:l,value,change,generate,reveal,shown}:{lib
   return <details ref={fold} className="q-fold" onToggle={e=>{if(e.currentTarget.open)void l.refresh()}}>
     <summary>封面<small>{value?'已选择 1 张':'沿用原封面'}</small></summary>
     <div className="stack q-gallery">
-      <small>可让会话分别绘制和查找授权素材合成。生成后从图库选用，或上传自己的封面。</small>
       <div className="row spread wrapRow"><button onClick={generate}>生成封面提示词</button><Refresh library={l} label="刷新封面"/></div>
       <AddFile library={l} type="cover" done={m=>{turn(0);change(m)}}/>
       {value&&!covers.some(v=>v.key===value.key)&&!l.loading&&<small role="alert">所选封面已变化，请重新选择。</small>}

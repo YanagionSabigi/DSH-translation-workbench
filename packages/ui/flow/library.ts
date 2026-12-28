@@ -67,16 +67,20 @@ async function image(file:Blob,name:string){
   source.bitmap.close()
   return source.file
 }
-export type UploadType='cover'|'pdf'|'weread'
+export type UploadType='cover'|'pdf'|'weread'|'visual'
 async function upload(send:Materials,source:BookSource,file:File,type:UploadType,signal:AbortSignal,show:(s:string)=>void){
   show('正在读取文件…')
   const ext=file.name.split('.').at(-1)!.toLowerCase()
   let kind:UploadKind
-  if(type==='cover'){
-    if(!Object.hasOwn(mime,ext))throw Error('请选择 JPG、PNG、WebP 或静态 SVG。')
+  if(type==='cover'||type==='visual'){
+    if(type==='cover'?!Object.hasOwn(mime,ext):!['jpg','jpeg','png','svg'].includes(ext))
+      throw Error(type==='cover'?'请选择 JPG、PNG、WebP 或静态 SVG。':'请选择 JPG、PNG 或静态 SVG。')
     const decoded=await image(file,file.name)
-    kind=decoded.type==='image/png'?'png':decoded.type==='image/webp'?'webp':'jpg'
-    file=new File([decoded],'封面.'+kind,{type:decoded.type})
+    if(type==='visual'&&ext!=='svg')kind=ext==='png'?'png':'jpg'
+    else{
+      kind=decoded.type==='image/png'?'png':decoded.type==='image/webp'?'webp':'jpg'
+      file=new File([decoded],(type==='visual'?'替代图.':'封面.')+kind,{type:decoded.type})
+    }
   }else if(type==='pdf'){
     if(ext!=='pdf')throw Error('请选择含批注的 PDF。')
     kind='pdf'
@@ -87,7 +91,7 @@ async function upload(send:Materials,source:BookSource,file:File,type:UploadType
   if(!file.size||file.size>fileLimit(kind))throw Error('请选择非空文件，最大 '+Math.round(fileLimit(kind)/1024**2)+' MiB。')
   const sha256=await sourceDigest(file,signal)
   signal.throwIfAborted()
-  const {id}=await send(source,{command:'begin',kind,size:file.size,sha256})
+  const {id}=await send(source,{command:'begin',kind,size:file.size,sha256,...(type==='visual'?{purpose:'visual' as const}:{})})
   try{
     for(let offset=0;offset<file.size;offset+=blockBytes){
       signal.throwIfAborted()

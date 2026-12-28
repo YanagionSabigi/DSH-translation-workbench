@@ -15,6 +15,7 @@ import {anchorIndex,bookIndex} from '../../packages/core/flow/anchor.ts'
 import {shields,protectedMatch} from '../../packages/core/flow/quality.ts'
 import {blockBytes} from '../../packages/contracts/publication.ts'
 import {spanFromUtf16} from '../../packages/contracts/index.ts'
+import {card,type RecordState} from '../../packages/core/flow/record.ts'
 
 function fixture(t:{after:(cb:()=>Promise<void>)=>void},engine:Engine={live:false},workspace=false){
   const tmp=resolve('.local/tmp')
@@ -65,6 +66,56 @@ const snapshot=(quote:string)=>({schema:'weread-snapshot/1',book_id:'shelf-item'
     {bookmarkId:'green',colorStyle:4,markText:quote,style:2,chapterUid:5,range:'1-7'},
     {bookmarkId:'line',colorStyle:3,style:0,markText:'other'}]},
   reviews:[{reviews:[{review:{reviewId:'1',abstract:quote,content:'请查原文',range:'10-15',chapterUid:5}}],hasMore:0}]}})
+test('initialComplete · card predicate excludes incomplete projects and survives polishing',()=>{
+  const translated={target:'润色后的译文',initial:'初译',keep:false}
+  const base={id:'synthetic',mode:'quick',title:'合成书稿',details:{title:'合成书稿'},revision:1,updated:1,
+    confirmed:true,locked:true,sample:false,units:[translated,{target:'保留原文',keep:true}]} as unknown as RecordState
+  const cases:[string,object,boolean][]=[
+    ['completed quick with an exempt keep unit',{},true],
+    ['imported completed quick',{origin:'AiNiee 文字缓存'},true],
+    ['sample',{sample:true},false],
+    ['professional mode',{mode:'pro'},false],
+    ['reflow source mirror',{mode:'reflow'},false],
+    ['empty project',{units:[]},false],
+    ['partial project',{units:[{...translated,target:'',initial:undefined}]},false],
+    ['missing initial',{units:[{...translated,initial:undefined}]},false],
+    ['empty initial',{units:[{...translated,initial:''}]},false],
+    ['whitespace-only initial',{units:[{...translated,initial:'  \n\t'}]},false],
+    ['pending translate suggestion',{units:[{...translated,suggestion:{role:'translate'}}]},false],
+    ['pending polishing suggestion',{units:[{...translated,suggestion:{role:'propose_revision'}}]},true],
+    ['failed polishing run',{run:{status:'failed',scope:{role:'propose_revision'},completed:0,total:1}},true],
+  ]
+  for(const [name,change,want] of cases)assert.equal(card({...base,...change}).initialComplete,want,name)
+})
+test('initialComplete · real imported, partial, sample and reflow projects',async t=>{
+  const f=fixture(t)
+  const upload=await f.up({files:{demo:{items:[
+    {source_text:'First',translated_text:'第一章'},
+    {source_text:'Second',translated_text:'第二章'},
+  ]}}},'cache.json')
+  await f.start('quick',{kind:'folder',title:'导入完整初翻',upload})
+  assert.equal(f.v.ready,f.v.total)
+  assert.equal(f.v.initialComplete,true)
+  assert.equal((await f.send('list')).find((c:any)=>c.id===f.v.id).initialComplete,true)
+  const partial=await f.up({files:{demo:{items:[
+    {source_text:'First',translated_text:'第一章'},
+    {source_text:'Second',translated_text:''},
+  ]}}},'cache.json')
+  await f.start('quick',{kind:'folder',title:'导入部分初翻',upload:partial})
+  assert.equal(f.v.initialComplete,false)
+  await f.start('pro',{kind:'folder',title:'专业导入项目',upload})
+  assert.equal(f.v.ready,f.v.total)
+  assert.equal(f.v.initialComplete,false)
+  await f.start('reflow')
+  assert.equal(f.v.ready,f.v.total)
+  assert.equal(f.v.initialComplete,false)
+  await f.start('quick')
+  await f.write('confirm')
+  await f.lock()
+  await f.run({role:'translate'})
+  assert.equal(f.v.ready,f.v.total)
+  assert.equal(f.v.initialComplete,false)
+})
 test('trial, glossary, initial, exact reading, feedback, review and publication gate',async t=>{
   const f=fixture(t)
   await f.start()

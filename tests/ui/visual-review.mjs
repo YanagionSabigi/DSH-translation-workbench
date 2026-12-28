@@ -22,6 +22,77 @@ async function setup(t,width=1280,additional=0){
   await card('img-0001').waitFor()
   return {...u,b,v,card}
 }
+test('visual upload comparison shows user provenance without automatic approval',async t=>{
+  const {click,page,card,v,b}=await setup(t)
+  const initial=v.open(),bytes=v.original
+  const send=action=>b.pub.materials({type:'book-material.v1',source:b.source,action})
+  const {createHash}=await import('node:crypto')
+  const {id}=send({command:'begin',kind:'png',size:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex'),purpose:'visual'})
+  send({command:'append',id,offset:0,data:bytes.toString('base64')})
+  const uploaded=send({command:'finish',id})
+  const compared=v.run({kind:'upload',token:initial.token,id:'img-0001',key:uploaded.key})
+  assert.equal(compared.current.prompt,'')
+  assert.equal(compared.choices['img-0001'],undefined)
+  await click('返回任务')
+  await click('图片与公式')
+  await card('img-0001').getByText(/^用户上传替代图 · SHA-256/).waitFor()
+  await card('img-0001').getByText(compared.current.items[0].candidate.sha,{exact:false}).waitFor()
+  await page.getByRole('img',{name:'用户上传 img-0001',exact:true}).waitFor()
+  assert.equal(await card('img-0001').getByText('待复核',{exact:true}).count(),1)
+  assert.equal(await card('img-0001').getByRole('button',{name:'通过',exact:true}).count(),1)
+  assert.equal(await page.getByRole('button',{name:'重新读取本轮结果',exact:true}).count(),0)
+})
+
+test('visual translation comparison and answer reread show evidence, updates and decided conflicts',async t=>{
+  const b=await sample()
+  t.after(()=>b.pub.close())
+  const u=await preview.mount(b,{width:1280,snapshot:true})
+  t.after(async()=>{await u.page.close();assert.deepEqual(u.errors,[])})
+  const {click,label,page}=u,card=id=>page.locator('[data-visual-id="'+id+'"]')
+  const folder=join(b.chat,'译文清单')
+  mkdirSync(folder,{recursive:true})
+  writeFileSync(join(folder,'核查清单.json'),JSON.stringify({inventory:'partial',items:[
+    {id:'with-current',kind:'formula',page:3,quote:'x',reason:'核对译文',current_translation:'实际现成译文',previous_translation:'之前译文'},
+    {id:'without-current',kind:'formula',page:4,quote:'y',reason:'缺少译文'},
+  ]}))
+  const send=operation=>b.pub.materials({type:'book-material.v1',source:b.source,action:{command:'visual',key,operation}})
+  const key=b.pub.materials({type:'book-material.v1',source:b.source,action:{command:'visual_sources'}}).items
+    .find(row=>row.path.endsWith('译文清单/核查清单.json')).key
+  await u.openBook()
+  await click('图片与公式')
+  await label('图文底稿').locator('option[value="'+key+'"]').waitFor({state:'attached'})
+  await label('图文底稿').selectOption(key)
+  await card('with-current').waitFor()
+  await label('选择 with-current').check()
+  await label('选择 without-current').check()
+  await click('生成重绘与改写提示词')
+  const waiting=send({kind:'open'}),round=waiting.current,directory=join(b.cwd,round.directory)
+  const answer=proposal=>writeFileSync(join(directory,'图文答复.json'),JSON.stringify({request_id:round.requestId,items:[
+    {id:'with-current',kind:'formula',syntax:'tex',expression:'x+1',reason:'核对变化',translation_proposal:proposal},
+    {id:'without-current',kind:'formula',syntax:'tex',expression:'y+1',reason:'核对变化',translation_proposal:'没有实际现成译文'},
+  ]}))
+  answer('第一轮改写建议')
+  await click('读取本轮结果')
+  const compared=send({kind:'open'})
+  assert.equal(compared.rows[0].previous_translation,'之前译文')
+  assert.deepEqual(compared.current.items[0].candidate.translation,{current:'实际现成译文',previous:'之前译文',proposal:'第一轮改写建议'})
+  await card('with-current').getByText('之前译文',{exact:true}).waitFor()
+  await card('with-current').getByText('实际现成译文',{exact:true}).waitFor()
+  await card('with-current').getByText('第一轮改写建议',{exact:true}).waitFor()
+  await card('without-current').getByText('未提供现成译文',{exact:true}).waitFor()
+  answer('更新后的建议')
+  await click('重新读取本轮结果')
+  await card('with-current').getByText('更新后的建议',{exact:true}).waitFor()
+  await card('with-current').getByRole('button',{name:'通过',exact:true}).click()
+  answer('不得覆盖的建议')
+  await click('重新读取本轮结果')
+  await page.getByRole('alert').filter({hasText:/答复.*变化|人工决定|冲突/}).waitFor()
+  const preserved=send({kind:'open'})
+  assert.equal(preserved.current.items[0].vote,'approve')
+  assert.equal(preserved.current.items[0].candidate.translation.proposal,'更新后的建议')
+  assert.equal(preserved.choices['with-current'].mode,'accepted')
+})
+
 test('visual inventory has a separate entry, suspect filter, picture captions and editable two-syntax math',async t=>{
   const {click,label,button,page,card,v}=await setup(t)
   assert.equal(await page.locator('[data-visual-id]').count(),4)
@@ -78,8 +149,45 @@ test('only selected IDs appear in comparison, and the next draft only requests t
   await img.evaluate(i=>i.decode())
   assert.equal(await img.evaluate(i=>i.naturalWidth),800)
   assert.equal(await img.evaluate(async i=>(await fetch(i.src)).headers.get('Content-Type')),'image/svg+xml')
-  await chart.getByRole('button',{name:'放大本轮 AI img-0001'}).click()
-  await chart.getByRole('button',{name:'缩小本轮 AI img-0001'}).click()
+  const larger=chart.getByRole('button',{name:'放大本轮 AI img-0001'})
+  const smaller=chart.getByRole('button',{name:'缩小本轮 AI img-0001'})
+  const fit=chart.getByRole('button',{name:'适应窗口本轮 AI img-0001'})
+  const actual=chart.getByRole('button',{name:'实际尺寸本轮 AI img-0001'})
+  assert.ok(await fit.isDisabled())
+  assert.ok(await smaller.isDisabled())
+  assert.equal(await actual.isDisabled(),false)
+  assert.equal(await larger.isDisabled(),false)
+  const tools=fit.locator('..')
+  assert.equal(await tools.getByRole('button',{name:'适应窗口本轮 AI img-0001'}).count(),1)
+  assert.equal(await tools.getByText('适应窗口',{exact:true}).count(),1)
+  const status=tools.locator('[aria-live="polite"]')
+  assert.equal(await status.innerText(),'当前：适应窗口')
+  for(const height of await tools.locator('button').evaluateAll(buttons=>buttons.map(button=>({
+    minimum:parseFloat(getComputedStyle(button).minHeight),actual:button.getBoundingClientRect().height,
+  })))){
+    assert.ok(height.minimum>=36,height.minimum)
+    assert.ok(height.actual>=36,height.actual)
+  }
+  const widths=[]
+  for(const [index,expected] of [800,1200,1600,2400].entries()){
+    await larger.click()
+    widths.push(await img.evaluate(i=>i.getBoundingClientRect().width))
+    assert.equal(widths.at(-1),expected)
+    assert.equal(await status.innerText(),['当前：100%','当前：150%','当前：200%','当前：300%'][index])
+  }
+  assert.ok(await larger.isDisabled())
+  assert.equal(await fit.isDisabled(),false)
+  assert.equal(await actual.isDisabled(),false)
+  await smaller.click()
+  assert.equal(await img.evaluate(i=>i.getBoundingClientRect().width),1600)
+  assert.equal(await status.innerText(),'当前：200%')
+  await fit.click()
+  assert.ok(await fit.isDisabled())
+  assert.equal(await status.innerText(),'当前：适应窗口')
+  await actual.click()
+  assert.equal(await img.evaluate(i=>i.getBoundingClientRect().width),800)
+  assert.equal(await status.innerText(),'当前：100%')
+  assert.ok(await actual.isDisabled())
   await card('eq-0002').getByRole('button',{name:'通过',exact:true}).click()
   await card('eq-0002').getByText('已通过',{exact:true}).waitFor()
   await card('img-0001').getByRole('button',{name:'打回重做'}).click()
@@ -95,6 +203,7 @@ test('only selected IDs appear in comparison, and the next draft only requests t
   await click('读取本轮结果')
   await page.getByText('本轮 AI',{exact:true}).waitFor()
   assert.equal(await page.locator('[data-visual-id]').count(),1)
+  assert.ok(await card('img-0001').getByRole('button',{name:'适应窗口本轮 AI img-0001'}).isDisabled())
   await click('通过')
   await click('另存排版副本')
   await button('用副本排版').waitFor()
@@ -112,6 +221,76 @@ test('only selected IDs appear in comparison, and the next draft only requests t
   await button('输出为 PDF').or(button('输出为 EPUB')).click()
   await page.waitForFunction(area=>/静态 SVG|矢量 PDF/.test(area.value),await chat.elementHandle(),{timeout:5000})
   assert.match(await chat.inputValue(),/静态 SVG|矢量 PDF/)
+})
+
+test('visual text mode, separate notes and computed selected card styling remain accessible',async t=>{
+  const {click,label,button,page,card,v,b}=await setup(t)
+  const original=await card('img-0001').evaluate(node=>{
+    const style=getComputedStyle(node);return {background:style.backgroundColor,border:style.borderColor}
+  })
+  await label('选择 img-0001').check()
+  const selected=await card('img-0001').evaluate(node=>{
+    const style=getComputedStyle(node);return {background:style.backgroundColor,border:style.borderColor}
+  })
+  assert.notEqual(selected.background,original.background)
+  assert.notEqual(selected.border,original.border)
+  await card('img-0001').getByRole('button',{name:'非图片，建议修改',exact:true}).click()
+  await page.getByText(/非图片项恢复为正文、表格或公式/).waitFor()
+  await label('修改要求 img-0001').fill('恢复成普通正文')
+  await label('选择 eq-0002').check()
+  await label('图片全局补充提示词').fill('图片：保留原意')
+  await label('公式全局补充提示词').fill('公式：保留编号')
+  await click('生成重绘与改写提示词')
+  await button('读取本轮结果').waitFor()
+  assert.doesNotMatch(await page.locator('.v-round').innerText(),/旧版请求只收 PNG/)
+  const current=v.open().current
+  assert.equal(current.items[0].mode,'text')
+  assert.equal(current.imageNote,'图片：保留原意')
+  assert.equal(current.formulaNote,'公式：保留编号')
+  assert.equal(v.open().choices['img-0001'],undefined)
+  const folder=join(b.cwd,current.directory)
+  writeFileSync(join(folder,'图文答复.json'),JSON.stringify({request_id:current.requestId,items:[
+    {id:'img-0001',kind:'text',content:'恢复后的正文',caption:'紧随其后的说明段',reason:'误识别图片'},
+    {id:'eq-0002',kind:'formula',syntax:'tex',expression:'x',reason:'修正公式'},
+  ]}))
+  await click('读取本轮结果')
+  await card('img-0001').getByText('恢复后的正文',{exact:true}).waitFor()
+  assert.equal(await card('img-0001').getByRole('img',{name:'本轮 AI img-0001'}).count(),0)
+  await card('img-0001').getByRole('button',{name:'通过',exact:true}).click()
+  await card('eq-0002').getByRole('button',{name:'通过',exact:true}).click()
+  await click('另存排版副本')
+  await button('用副本排版').waitFor()
+  const output=JSON.parse(readFileSync(join(b.cwd,v.open().published.file.path),'utf8'))
+  const blocks=output.chapters[0].blocks
+  assert.equal(blocks[0].kind,'paragraph')
+  assert.equal(blocks[0].inline[0].text,'恢复后的正文')
+  assert.equal(blocks[1].kind,'paragraph')
+  assert.equal(blocks[1].inline[0].text,'紧随其后的说明段')
+  assert.equal(blocks[0].asset,undefined)
+})
+
+test('visual inline image cards cannot select text mode while standalone controls remain',async t=>{
+  const b=await sample()
+  t.after(()=>b.pub.close())
+  const u=await preview.mount(b,{width:1280,snapshot:true})
+  t.after(async()=>{await u.page.close();assert.deepEqual(u.errors,[])})
+  const v=await illustrations(b,u.page),{click,label}=u
+  const card=id=>u.page.locator('[data-visual-id="'+id+'"]')
+  const doc=JSON.parse(readFileSync(v.file,'utf8')),figure=doc.chapters[0].blocks[0]
+  doc.chapters[0].blocks=[
+    {kind:'paragraph',page:17,inline:[{text:'前文 '},{asset:figure.asset},{text:' 后文'}]},figure,
+  ]
+  writeFileSync(v.file,JSON.stringify(doc))
+  const key=b.pub.materials({type:'book-material.v1',source:b.source,action:{command:'visual_sources'}}).items
+    .find(row=>row.path.endsWith('海岸观测手册/book.json')).key
+  await u.openBook()
+  await click('图片与公式')
+  await label('图文底稿').selectOption(key)
+  await card('img-0001').waitFor()
+  await label('选择 img-0001').check()
+  assert.equal(await card('img-0001').getByRole('button',{name:'非图片，建议修改',exact:true}).count(),0)
+  await label('选择 img-0002').check()
+  await card('img-0002').getByRole('button',{name:'非图片，建议修改',exact:true}).waitFor()
 })
 
 test('a root book selected beside cache remains the explicit basis of a new inventory',async t=>{
@@ -170,11 +349,16 @@ test('an old redo with an inseparable formula can be resolved without dropping o
     const {scope,state}=db.prepare('SELECT scope,state FROM visual_reviews').get()
     const candidate={kind:'formula',syntax:'tex',expression:'x+2',tex:'x+2',reason:'旧工单'}
     const current={number:1,status:'compare',items:[{id:'eq-0002',note:'',candidate,vote:'redo',feedback:'保留编号'}]}
+    assert.equal(current.requestId,undefined)
     db.prepare('UPDATE visual_reviews SET state=? WHERE scope=?').run(JSON.stringify({...JSON.parse(state),number:1,current}),scope)
   }finally{db.close()}
   await u.openBook()
   await click('图片与公式')
   await label('图文底稿').selectOption(key)
+  const reread=button('重新读取本轮结果')
+  await reread.waitFor()
+  assert.ok(await reread.isEnabled())
+  assert.deepEqual(u.errors,[])
   await button('保留原式并结束此项').waitFor()
   assert.equal(await button('生成返工提示词').count(),0)
   await click('保留原式并结束此项')

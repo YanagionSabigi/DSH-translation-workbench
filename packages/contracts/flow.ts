@@ -143,7 +143,7 @@ export type RunInfo={agent?:import('./studio.ts').AgentTrace,id:string,scope:Sco
   completed:number,total:number,message:string,model:string,provider?:string,round?:string,
   promptHash?:string,position?:string,unknown?:boolean,earlierUnknown?:true|TrialPages,settingsChanged?:boolean}
 export type Card={id:string,mode:Mode,title:string,revision:number,updated:number,total:number,ready:number,
-  status?:string,active?:boolean,sourceId?:string,sample?:boolean}
+  status?:string,active?:boolean,sourceId?:string,sample?:boolean,initialComplete?:boolean}
 export type FlowView=Card & {
   formulaFailure?:{chapter?:number,page?:number,block?:number,possible?:boolean,
     copy:'initial'|'source'|'current',format:StudioJob['input']['format'],trial?:TrialPages}

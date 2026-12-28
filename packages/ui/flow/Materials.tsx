@@ -30,8 +30,8 @@ export function FileState({library:l}:{library:Library}){
     {l.truncated&&<small role="status">项目文件很多，只显示已读取的部分。完整文件请查看项目目录。</small>}
   </>
 }
-const accept={pdf:'.pdf',weread:'.json,.txt,.md',cover:'.jpg,.jpeg,.png,.webp,.svg'}
-const titles={pdf:'上传批注 PDF',weread:'上传微信读书导出文件',cover:'上传封面图片'}
+const accept={pdf:'.pdf',weread:'.json,.txt,.md',cover:'.jpg,.jpeg,.png,.webp,.svg',visual:'.jpg,.jpeg,.png,.svg'}
+const titles={pdf:'上传批注 PDF',weread:'上传微信读书导出文件',cover:'上传封面图片',visual:'上传替代图'}
 export function AddFile({library:l,type,done}:{library:Library,type:UploadType,done:(m:Material)=>void}){
   const file=useRef<HTMLInputElement>(null)
   function add(pick?:File){if(pick&&!l.progress)void l.attach(pick,type,done)}
@@ -42,19 +42,21 @@ export function AddFile({library:l,type,done}:{library:Library,type:UploadType,d
       onChange={e=>{add(e.currentTarget.files?.[0]);e.currentTarget.value=''}}/>
     <button type="button" disabled={!!l.progress} onClick={()=>file.current?.click()}>
       <Mini name="upload"/>{titles[type]}</button>
-    <small>{type==='cover'?'JPG、PNG、WebP · 上传 SVG 会转成 PNG':type==='pdf'?'也可拖入带批注的 PDF':'JSON、Markdown 或 TXT'}</small>
+    <small>{type==='cover'?'JPG、PNG、WebP · 上传 SVG 会转成 PNG':type==='visual'?'JPG、PNG · 上传 SVG 会转成 PNG':
+      type==='pdf'?'也可拖入带批注的 PDF':'JSON、Markdown 或 TXT'}</small>
   </div>
 }
 
 export function Thumbnail({library,item,alt,onRendered}:{library:Library,item:Material,alt:string,
   onRendered?:(image:HTMLImageElement)=>void}){
   const [url,set]=useState(''),[error,warn]=useState('')
-  const [large,zoom]=useState(false)
+  const levels=[1,1.5,2,3]
+  const [level,zoom]=useState(0),[natural,size]=useState<{width:number,height:number}>()
   const box=useRef<HTMLDivElement>(null)
   useEffect(()=>{
     const ctl=new AbortController()
     let link=''
-    set('');warn('');zoom(false)
+    set('');warn('');zoom(0);size(undefined)
     const observer=new IntersectionObserver(entries=>{
       if(!entries.some(e=>e.isIntersecting)||ctl.signal.aborted)return
       observer.disconnect()
@@ -65,12 +67,23 @@ export function Thumbnail({library,item,alt,onRendered}:{library:Library,item:Ma
     if(box.current)observer.observe(box.current)
     return ()=>{observer.disconnect();ctl.abort();if(link)URL.revokeObjectURL(link)}
   },[library.preview,item.key])
-  const image=url&&<img src={url} alt={alt} onLoad={e=>onRendered?.(e.currentTarget)}
+  const image=url&&<img src={url} alt={alt} style={level&&natural?{width:natural.width*level,maxWidth:'none',maxHeight:'none'}:undefined}
+    onLoad={e=>{size({width:e.currentTarget.naturalWidth,height:e.currentTarget.naturalHeight});onRendered?.(e.currentTarget)}}
     onError={()=>{warn('图片无法显示');set('')}}/>
+  const at=levels.indexOf(level)
   return <div className="q-thumb" ref={box}>
-    {image?item.group==='proof'?<button className="quiet q-zoom" type="button" aria-pressed={large}
-      aria-label={(large?'缩小':'放大')+alt} title={large?'点击缩小':'点击放大'}
-      onClick={()=>zoom(!large)}>{image}</button>:image:
+    {image?item.group==='proof'?<>
+      <div className="q-zoom-tools" role="group" aria-label={'图片缩放 '+alt}>
+        <button className="quiet" type="button" aria-label={'缩小'+alt} disabled={!level}
+          onClick={()=>zoom(at<=0?0:levels[at-1])}>缩小</button>
+        <button className="quiet" type="button" aria-label={'适应窗口'+alt} disabled={!level} onClick={()=>zoom(0)}>适应窗口</button>
+        <button className="quiet" type="button" aria-label={'实际尺寸'+alt} disabled={level===1} onClick={()=>zoom(1)}>实际尺寸</button>
+        <button className="quiet" type="button" aria-label={'放大'+alt} disabled={level===levels.at(-1)}
+          onClick={()=>zoom(level?levels[Math.min(at+1,levels.length-1)]:1)}>放大</button>
+        <small aria-live="polite">{'当前：'+(level?Math.round(level*100)+'%':'适应窗口')}</small>
+      </div>
+      <div className={'q-zoom'+(level?' is-zoomed':'')}>{image}</div>
+    </>:image:
       <small title={error}>{error?'无法预览':'载入中…'}</small>}
   </div>
 }

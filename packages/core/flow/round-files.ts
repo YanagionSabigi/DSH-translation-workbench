@@ -42,7 +42,7 @@ export function issue(home:Home,file:Material,sha:string,sheet:Sheet,choices:Dec
     if(mark?.mode!=='ask')return []
     const term=sheet.terms?.terms[i]
     return [{id:r.id,target_id:r.target_id,source:r.source,source_display:term?.source,location:r.location,context:r.context,
-      ...term?.scope,note:term?.note,
+      ...term?.scope,module_ref:term?.module_ref,note:term?.note,
       baseline:r.baseline,before:wording(r,mark),comment:r.comment,evidence:r.evidence,
       previous_question:r.question,previous_proposal:r.proposal,previous_reply:r.rationale,question:mark.comment}]
   })
@@ -73,7 +73,7 @@ function terms(sheet:Sheet,rows:ReviewRow[],previous:string,choices:Decisions,ro
     const revision={noProposal:r.proposal===null,baseline:r.baseline,before:r.before,question:r.question,
       rationale:r.rationale,evidence:r.evidence,turn:r.turn}
     return {id:t.id,source:t.original||t.source,source_display:t.source,target:answer??r.proposal??r.before,
-      kind:t.kind,...t.scope,aliases:t.aliases,location:r.location,context:r.context,note:t.note,priority:t.priority,confidence:t.confidence,
+      kind:t.kind,...t.scope,module_ref:t.module_ref,aliases:t.aliases,location:r.location,context:r.context,note:t.note,priority:t.priority,confidence:t.confidence,
       count:t.count,divergence_id:t.divergenceId,state:answer===null?'candidate':'adopted',
       // A saved human wording starts a new baseline. Never present it as
       // the model's own suggestion when this edition is opened again.

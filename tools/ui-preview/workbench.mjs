@@ -113,6 +113,11 @@ async function bundle(){
       import {createRoot} from 'react-dom/client'
       import {WorkbenchPanel} from './packages/ui/Panel.tsx'
       import {createClient} from './packages/adapters/dsh/bridge.ts'
+      import {emptyReview} from './packages/ui/flow/ReviewPanel.tsx'
+      if(window.__task5WereadScope!==undefined){
+        emptyReview.wereadScope=window.__task5WereadScope
+        delete window.__task5WereadScope
+      }
       const draft=(text,mode)=>{
         const inbox=document.getElementById('chat')
         if(inbox.value&&mode==='keep')return 'preserved'
@@ -128,7 +133,7 @@ async function bundle(){
 
 export async function renderer(){
   const script=await bundle(),browser=await chromium.launch({headless:true})
-  async function mount(book,{width=960,height=980,before,after,pdfState,indexed=false,snapshot=false,zotero}={}){
+  async function mount(book,{width=960,height=980,before,after,pdfState,indexed=false,snapshot=false,zotero,wereadScope}={}){
     const {pub,source,fileOrder}=book
     const labels=snapshot?snapshotLabels():undefined
     const editions=new Map()
@@ -139,6 +144,7 @@ export async function renderer(){
     const cache={key:'b'.repeat(64),title:cacheTitle,kind:'cache',variant:'源文件',updated:sampleTime}
     const page=await browser.newPage({viewport:{width,height},locale:'zh-CN',timezoneId:'Asia/Shanghai',
       deviceScaleFactor:1,serviceWorkers:'block',reducedMotion:'reduce'})
+    if(wereadScope!==undefined)await page.addInitScript(value=>{window.__task5WereadScope=value},wereadScope)
     const errors=[],requests=[]
     page.setDefaultTimeout(10000)
     page.on('pageerror',e=>errors.push(e.message))

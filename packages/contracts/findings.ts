@@ -8,6 +8,7 @@ const issue=z.object({
   caption:z.string().max(4000).default(''),display:z.boolean().default(true),syntax:z.enum(['tex','typst']).default('tex'),
   location:z.string().max(500).default(''),
   reason:z.string().max(4000),suggestion:z.string().max(4000).default(''),suspect:z.boolean().default(true),
+  current_translation:z.string().max(20000).optional(),previous_translation:z.string().max(20000).optional(),
 })
 type Finding={row:z.infer<typeof issue>,n:number}
 
@@ -45,4 +46,27 @@ export function readFindings(text:string){
 export function diagnoseFindings(text:string){
   const {badIndices,duplicateIds}=analyzeFindings(text)
   return {badIndices,duplicateIds}
+}
+
+// Source admission is intentionally stricter than the repair parser above.
+// Never silently turn an unrelated JSON document or a damaged checklist into
+// a partial visual review. Legacy arrays and missing/partial inventory remain
+// valid; partial keeps the legacy public coverage value "unknown".
+export function parseVisualChecklist(text:string){
+  const data=JSON.parse(unwrapJsonText(text))
+  const items:unknown[]=Array.isArray(data)?data:data?.items
+  const envelope=Array.isArray(data)||data&&typeof data==='object'&&
+    Object.keys(data).every(key=>key==='items'||key==='inventory')&&
+    (data.inventory===undefined||['all','suspects','partial'].includes(data.inventory))
+  if(!envelope||!Array.isArray(items)||items.length>100000)throw Error('无法读取清单')
+  const rows:Finding[]=[],ids=new Set<string>()
+  for(const [index,item] of items.entries()){
+    const parsed=issue.safeParse(item)
+    if(!parsed.success)throw Error('清单第 '+(index+1)+' 项格式不完整')
+    const key=parsed.data.id.toLowerCase()
+    if(ids.has(key))throw Error('清单包含重复编号')
+    ids.add(key);rows.push({row:parsed.data,n:index+1})
+  }
+  const coverage:'all'|'suspects'|'unknown'=data?.inventory==='all'?'all':data?.inventory==='suspects'?'suspects':'unknown'
+  return {coverage,rows,skipped:0,badIndices:[],duplicateIds:[]}
 }

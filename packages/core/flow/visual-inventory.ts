@@ -1,7 +1,7 @@
 import {existsSync} from 'node:fs'
 import {dirname,extname,join} from 'node:path'
 import {ensure,WorkbenchError} from '../../contracts/index.ts'
-import {analyzeFindings} from '../../contracts/findings.ts'
+import {parseVisualChecklist} from '../../contracts/findings.ts'
 import {imageLimit} from '../../contracts/book-material.ts'
 import type {VisualRow,VisualState} from '../../contracts/visual-review.ts'
 import {displayExpression} from '../../math/notation.ts'
@@ -17,6 +17,14 @@ export type Inventory=Pick<VisualState,'rows'|'coverage'|'skipped'|'badIndices'|
   sha:string,scope:string,files:Map<string,Evidence>,render?:(visit:Visit)=>{name:string,text:string},
 }
 export const visualSourceLimit=96*1024**2
+function supportedSource(home:Home,file:Local){
+  try{
+    const {text}=checkedText(home,file,visualSourceLimit)
+    if(file.item.group==='issues')parseVisualChecklist(text)
+    else if(/.json$/i.test(file.item.name))readStructure(JSON.parse(text))
+    return true
+  }catch{return false}
+}
 export function visualSources(home:Home){
   const {entries,truncated}=scan(home)
   const files=entries.filter(({item})=>item.group==='issues'||(
@@ -24,7 +32,7 @@ export function visualSources(home:Home){
       /^(book|cache|书稿|结构稿)\.json$/i.test(item.name)||
       /\.md$/i.test(item.name)&&!/报告|核查|说明|日志|清单|audit|report|summary|readme/i.test(item.name))))
   for(const input of visualInputs(home))if(!files.some(f=>f.path===input.path))files.push(input)
-  return {files,truncated}
+  return {files:files.filter(file=>supportedSource(home,file)),truncated}
 }
 export function evidence(home:Home,path:string,expected?:string):Evidence{
   const file=describe(home,path,'proof')
@@ -72,7 +80,11 @@ function flags(row:Occurrence,missing:boolean){
 }
 
 export function visualInventory(home:Home,key:string):Inventory{
-  const file=visualSources(home).files.find(f=>f.item.key===key)
+  const file=visualSources(home).files.find(f=>f.item.key===key)??visualInputs(home).find(f=>f.item.key===key)
+  if(!file){
+    const rejected=[...scan(home).entries,...visualInputs(home)].some(f=>f.item.key===key)
+    if(rejected)throw new WorkbenchError('INPUT','所选文件不是可读取的图文底稿。请提供结构稿、工作台缓存、Markdown 或格式完整的图文核查清单。')
+  }
   ensure(file,'STALE','图文底稿已变化，请刷新后重新选择。')
   const {text,sha}=checkedText(home,file,visualSourceLimit),source=file.item,dir=dirname(file.path)
   const rows:VisualRow[]=[],files=new Map<string,Evidence>()
@@ -80,8 +92,8 @@ export function visualInventory(home:Home,key:string):Inventory{
   let skipped=0,badIndices:number[]=[],duplicateIds:string[]=[]
   const shared=new Map<string,Evidence|undefined>(),pageUses=new Map<string,VisualRow[]>()
   if(source.group==='issues'){
-    let parsed:ReturnType<typeof analyzeFindings>
-    try{parsed=analyzeFindings(text)}
+    let parsed:ReturnType<typeof parseVisualChecklist>
+    try{parsed=parseVisualChecklist(text)}
     catch{throw new WorkbenchError('INPUT','无法读取核查清单。请让会话修复清单的格式和编号，或重新生成全书清单。')}
     ;({coverage,skipped,badIndices,duplicateIds}=parsed)
     for(const {row,n} of parsed.rows){

@@ -255,16 +255,16 @@ export function RoundBar({ctx:c,reset,useFile}:{ctx:Round,reset:()=>void,useFile
     <div className="q-round-status">
       <b>第 {sheet.round} 轮</b>
       <small aria-live="polite">{!state?c.error?'':'读取选择中…':busy?'保存中…':c.dirty?'请保存或取消编辑':c.tailNote?c.tailNote:
-        decided||asked?'已选 '+decided+' · 提问 '+asked:terms?'展开词条可修改或提问':'展开对照并选择译文'}</small>
+        decided||asked?'已选 '+decided+' · 提问 '+asked:'展开对照并选择译文'}</small>
       <select disabled={c.locked} aria-label="按审阅状态筛选" value={c.filter} onChange={e=>{reset();c.filterBy(e.target.value as Filter)}}>
         {(Object.entries(filters) as [Filter,string][]).map(([key,name])=>
           (key!=='reply'||sheet.round>1)&&<option key={key} value={key}>{name}</option>)}
       </select>
     </div>
-    <label className="q-tick q-auto-next">
+    {!terms&&<label className="q-tick q-auto-next">
       <input type="checkbox" checked={c.autoNext} onChange={e=>c.setAutoNext(e.target.checked)}/>
       <small>选后自动下一条</small>
-    </label>
+    </label>}
     {c.error&&<p role="alert">{c.error}</p>}
     {state&&<fieldset disabled={c.locked} className="q-round-tools">
       {state.next?<button className="primary" onClick={()=>c.open(state.next!)}>查看第 {next} 轮对照<Mini name="arrow"/></button>:
@@ -283,7 +283,8 @@ export function RoundBar({ctx:c,reset,useFile}:{ctx:Round,reset:()=>void,useFile
       {state.previousRequest&&!wait&&!state.next&&<small>意见已更新，上一份请求不会覆盖当前选择。</small>}
       {c.receipt&&<DraftResult value={c.receipt} session={c.session}/>}
       <div className="q-round-bottom">
-        {!!remaining&&!confirm&&<button type="button" className="q-pill-secondary" onClick={()=>ask(true)}>采用其余 {remaining} 项</button>}
+        {!!remaining&&!confirm&&<button type="button" className="q-pill-secondary" onClick={()=>ask(true)}>
+          {terms?'采取余下全部条目（'+remaining+' 项）':'采用其余 '+remaining+' 项'}</button>}
         {!!decided&&(!terms||!state.published)&&<button type="button" className={asked?'':'primary'}
           onClick={()=>void c.send({kind:'publish',token})}>
           {terms?'另存修订词表':state.published?'再填入应用提示词':'保存决定并生成应用提示词'}</button>}
@@ -351,7 +352,7 @@ export function ChoiceFields({ctx:c,row:r,onNext}:{ctx:Round,row:ReviewRow,onNex
     c.guard(()=>c.input(r.id,{mode:key}))
   }
   const quickPick=(decision:Decision)=>{
-    c.guard(()=>void c.choose(r,decision,c.autoNext&&onNext?()=>onNext(true):undefined),
+    c.guard(()=>void c.choose(r,decision,c.autoNext&&!term&&onNext?()=>onNext(true):undefined),
       decision.mode==='keep'?'保留上一版':acceptLabel)
   }
   const pending=c.pendingGuard?.id===r.id?c.pendingGuard:undefined

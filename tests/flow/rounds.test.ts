@@ -140,6 +140,63 @@ test('term senses, fields and evidence survive questions and publication without
   }
 })
 
+test('module references survive term questions, receiving and publishing without merging senses',async t=>{
+  const {path,send,run,open,mark,request,read}=await scenario(t)
+  const ref='预设配置/翻译模组/数学/glossary.locked.json#domain.definition'
+  writeFileSync(path,JSON.stringify({candidates:[
+    {id:'d1',source:'domain',target:'定义域',sense:'函数的输入集合',state:'approved',module_ref:'  '+ref+'  '},
+    {id:'d2',source:'domain',target:'领域',sense:'研究或应用的范围',module_ref:ref},
+  ]}))
+  const original=send({command:'list'}).items.find(f=>f.name==='候选.json')!
+  const before=read(original)
+  let state=open(original)
+  assert.ok(readSheet('terms',before,original.name).terms!.terms.every(term=>term.state==='candidate'))
+  state=mark(state,'t1',{mode:'ask',comment:'模组来源是什么？'},original)
+  const q=request(state,original)
+  assert.equal(q.value.items[0].module_ref,ref)
+  q.write([{id:'t1',proposal:'定义域',rationale:'与原书定义同义项。'}])
+  const round=q.receive().next!
+  const done=mark(open(round),'t2',{mode:'accept'},round)
+  const final=run({kind:'publish',token:done.token},round).published!
+  for(const edition of [round,final]){
+    const entries=JSON.parse(read(edition)).entries
+    assert.deepEqual(entries.map((entry:{module_ref:string})=>entry.module_ref),[ref,ref])
+    assert.deepEqual(entries.map((entry:{sense:string})=>entry.sense),['函数的输入集合','研究或应用的范围'])
+    assert.equal(entries[0].state,'candidate')
+    assert.equal(entries[1].state,edition===final?'adopted':'candidate')
+  }
+  assert.equal(read(original),before)
+})
+
+test('a malformed module reference keeps its term but blocks approval',async t=>{
+  const {path,send,open,read}=await scenario(t)
+  const original=JSON.stringify({candidates:[{
+    source:'domain',target:'定义域',state:'approved',
+    module_ref:'预设配置/翻译模组/数学/glossary.locked.json#domain.definition\n',
+  }]})
+  writeFileSync(path,original)
+  const file=send({command:'list'}).items.find(f=>f.name==='候选.json')!
+  const term=readSheet('terms',original,file.name).terms!.terms[0]
+  assert.equal(term.state,'candidate')
+  assert.equal(term.module_ref,undefined)
+  assert.equal(term.truncated,true)
+  assert.throws(()=>open(file),/4000/)
+  assert.equal(read(file),original)
+})
+
+test('a format control in a module reference keeps its term but blocks approval',async t=>{
+  const {path,send,open,read}=await scenario(t)
+  const original=JSON.stringify({candidates:[{
+    source:'domain',target:'定义域',state:'approved',
+    module_ref:'预设配置/翻译模组/数\u200e学/glossary.locked.json#domain.definition',
+  }]})
+  writeFileSync(path,original)
+  const file=send({command:'list'}).items.find(f=>f.name==='候选.json')!
+  assert.equal(readSheet('terms',original,file.name).terms!.terms[0].state,'candidate')
+  assert.throws(()=>open(file),/4000/)
+  assert.equal(read(file),original)
+})
+
 test('review preserves original, previous wording, comment, context and question until round three',async t=>{
   const {run,open,mark,request,read,file}=await scenario(t,true)
   assert.equal(file.group,'review')
@@ -330,7 +387,7 @@ test('review sheets reject duplicate sources and missing context, proposal may b
   assert.throws(()=>parse([pdfNote,{...pdfNote,id:'R1',target_id:'s9'}]),/重复/)
   assert.throws(()=>parse([{...pdfNote,id:'__proto__'}]))
 })
-test('actual review, reader notes and polishing drafts set a bounded context, guide and discoverable reply path',()=>{
+test('translation review, reader notes and polishing drafts set a bounded context, guide and discoverable reply path',()=>{
   const options:Choice={stage:'review',domain:'general',template:'epub',format:'epub',article:false,white:false,compatible:false,checks:[]}
   for(const review of ['pdf','account','weread','issues'] as const){
     const text=composeBookPrompt({...options,review},{input:'input',project:'project',work:'work',domain:'domain',
@@ -339,7 +396,8 @@ test('actual review, reader notes and polishing drafts set a bounded context, gu
   }
   for(const stage of ['review','polish'] as const){
     const text=guideFor(stage)
-    for(const key of ['target_id','before','proposal','context','comment','evidence','rationale','一个自然段'])assert.ok(text.includes(key))
+    for(const key of ['target_id','before','proposal','context','comment','evidence','rationale','baseline','一个自然段'])assert.ok(text.includes(key))
+    assert.match(text,/相对.*(?:上一版|既有)|(?:上一版|既有).*变化/)
   }
 })
 

@@ -9,6 +9,20 @@ const tmp=join(root,'.local','tmp')
 mkdirSync(tmp,{recursive:true})
 const test=mkdtempSync(join(tmp,'packaged-'))
 const out=await bundle(join(test,'plugin'))
+const manifest=JSON.parse(readFileSync(join(out,'package.json'),'utf8'))
+const packedJson=process.platform==='win32'
+  ? execFileSync(process.env.ComSpec??'cmd.exe',['/d','/s','/c','npm.cmd pack --dry-run --ignore-scripts --json'],{cwd:out,encoding:'utf8'})
+  : execFileSync('npm',['pack','--dry-run','--ignore-scripts','--json'],{cwd:out,encoding:'utf8'})
+const [packed]=JSON.parse(packedJson)
+assert.equal(packed.filename,'dsh-translation-workbench-0.2.2-rc.tgz')
+assert.equal(manifest.version,'0.2.2-rc')
+assert.equal(manifest.engines.dsh,'>=0.2.2-rc.5 <0.3.0-0 || >=0.3.0-rc.5 <0.4.0-0 || 0.4.0-rc.1')
+console.log('Packaged manifest and attachment use 0.2.2-rc without changing host ranges.')
+const logoNames=['NOTICE.md','anthropic.svg','gemini.svg','openai.svg','qwen.svg']
+assert.deepEqual(readdirSync(join(out,'templates','aiLogos')).sort(),logoNames)
+for(const name of logoNames)assert.deepEqual(readFileSync(join(out,'templates','aiLogos',name)),
+  readFileSync(join(root,'packages/core/flow/templates/aiLogos',name)))
+console.log('Packaged exact licensed AI logo resources and notices.')
 for(const f of ['LICENSE','LICENSE-MIT.txt','THIRD_PARTY.md','TEMPLATES.md','icon.svg','xmldom-LICENSE','noble-hashes-LICENSE','workers/export/MathJax-LICENSE']){
   assert.ok(readFileSync(join(out,f)).length>0,f)
 }
