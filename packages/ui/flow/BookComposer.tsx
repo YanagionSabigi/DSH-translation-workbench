@@ -61,19 +61,24 @@ function savedTranslation(key?:string,fallback?:string){
   }catch{/* Storage can be disabled. Keep this book usable in memory. */}
   return {value:translationDefaults,persistent:false}
 }
-function samples(key:string){
+function samples(key:string,book?:string,source?:string){
   const out:Record<string,Typography>={}
+  let migratedReader=false
   try{
-    for(const [name,style] of Object.entries(JSON.parse(localStorage.getItem(key+':styles')??'{}'))){
+    const scoped=(book&&localStorage.getItem(book))??(source&&localStorage.getItem(source))
+    const raw=scoped??localStorage.getItem(key+':styles')
+    for(const [name,style] of Object.entries(JSON.parse(raw??'{}'))){
       const parsed=typography.safeParse(style)
       if(parsed.success&&/^[a-z.-]+$/.test(name))out[name]=parsed.data
     }
     // The reader-specific edition was merged into the reference style.
     // Only seed an uncustomized style. Keep both existing choices intact.
-    if(!out.epub&&out['epub.weread']&&JSON.parse(localStorage.getItem(key)??'null')?.compatible===true)
+    if(!out.epub&&out['epub.weread']&&JSON.parse(localStorage.getItem(key)??'null')?.compatible===true){
       out.epub=out['epub.weread']
+      migratedReader=scoped==null
+    }
   }catch{/* localStorage is optional. */}
-  return out
+  return {styles:out,migratedReader}
 }
 function loadRefs(key:string):SavedRefs{
   const out:SavedRefs={}
@@ -109,9 +114,10 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
   const key='dwt:book-prompt:'+source.id
   const library=useLibrary(session,source)
   // A legacy project may not have a folder until the first draft is prepared.
-  const fallback=!layoutOnly&&session.bookRootKey?key+':translation:'+session.bookRootKey:undefined
-  const translationKey=fallback&&library.projectKey?
-    'dwt:book-prompt:'+library.projectKey+':translation:'+session.bookRootKey:fallback
+  const root=session.bookRootKey
+  const project=library.projectKey?'dwt:book-prompt:'+library.projectKey:key
+  const fallback=!layoutOnly&&root?key+':translation:'+root:undefined
+  const translationKey=fallback?project+':translation:'+root:undefined
   const saved=useMemo(()=>savedTranslation(translationKey,fallback),[translationKey,fallback])
   const [chosen,setTranslation]=useState<{value:TranslationSpecs,persistent:boolean}>()
   const {value:translation,persistent}=chosen??saved
@@ -143,7 +149,17 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
   const [report,setReport]=useState<Material>()
   const [cover,selectCover]=useState<Material>()
   const [reveal,showCover]=useState<string>()
-  const [styles,design]=useState(()=>samples(key))
+  // Imports, extracted PDFs and shelf entries can give the same book different source ids.
+  const sourceStyles=root?key+':styles:'+root:undefined
+  const bookStyles=root?project+':styles:'+root:undefined
+  const savedStyles=useMemo(()=>samples(key,bookStyles,sourceStyles),[key,bookStyles,sourceStyles])
+  const [edits,design]=useState<{source?:string,styles:Record<string,Typography>}>()
+  const changed=edits?.source===sourceStyles?edits?.styles:undefined
+  const styles=changed??savedStyles.styles
+  useEffect(()=>{
+    if(!bookStyles||!changed)return
+    try{localStorage.setItem(bookStyles,JSON.stringify(changed))}catch{/* Keep the in-memory sample. */}
+  },[bookStyles,changed])
   const [expectation,setExpectation]=useState<Expectation>()
   const checks=active(options)
   const withGlossary=usesGlossary({stage,checks,options,layoutOnly})
@@ -250,7 +266,7 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
     const next={...prefs,...fields}
     save(next)
     try{
-      if(styles['epub.weread']&&styles.epub)localStorage.setItem(key+':styles',JSON.stringify(styles))
+      if(!changed&&savedStyles.migratedReader)localStorage.setItem(key+':styles',JSON.stringify(styles))
       localStorage.setItem(key,JSON.stringify(next))
     }catch{/* Session-only settings. */}
   }
@@ -278,9 +294,7 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
   },[library.loaded,page,group,library.refresh])
   function adjust(value:Typography){
     status()
-    const next={...styles,[styleKey]:value}
-    design(next)
-    try{localStorage.setItem(key+':styles',JSON.stringify(next))}catch{/* Keep the in-memory sample. */}
+    design({source:sourceStyles,styles:{...styles,[styleKey]:value}})
   }
   function select(item:Material){
     status()
@@ -365,7 +379,7 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
     </div>
   }
   // Never offer a default prompt while the book's actual settings are loading.
-  if(!layoutOnly&&!library.loaded)return library.error?<FileState library={library}/>:<small role="status">正在读取本书规格…</small>
+  if(!library.loaded)return library.error?<FileState library={library}/>:<small role="status">正在读取本书规格…</small>
   if(page!=='tasks')return <section ref={library.reviewPanel} className="flow q-compose stack q-library">
     <div className="q-resources row spread">
       <button className="quiet" disabled={lock} onClick={()=>{

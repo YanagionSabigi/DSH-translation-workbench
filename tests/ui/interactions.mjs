@@ -316,10 +316,7 @@ test('translation specs · failed persistence is visible and keeps the current d
   assert.match(await chat.inputValue(),/人名翻译模式 C/)
 })
 
-test('translation specs · identical book ids in another workspace do not share the saved choices',async t=>{
-  const u=await start(t)
-  await u.page.locator('.q-translation-specs summary').click()
-  await u.label('人名翻译模式').selectOption('A')
+async function openInOtherWorkspace(t,u){
   const stored=await u.page.evaluate(()=>Object.entries(localStorage))
   const other=await preview.mount(u.b,{after(q,info){
     if(q.type==='workspace.v1')info.path='/other/library'
@@ -327,6 +324,14 @@ test('translation specs · identical book ids in another workspace do not share 
   t.after(async()=>{await other.page.close();assert.deepEqual(other.errors,[])})
   await other.page.evaluate(entries=>{for(const [key,value] of entries)localStorage.setItem(key,value)},stored)
   await other.openBook()
+  return other
+}
+
+test('translation specs · identical book ids in another workspace do not share the saved choices',async t=>{
+  const u=await start(t)
+  await u.page.locator('.q-translation-specs summary').click()
+  await u.label('人名翻译模式').selectOption('A')
+  const other=await openInOtherWorkspace(t,u)
   await other.page.locator('.q-translation-specs summary').click()
   assert.equal(await other.label('人名翻译模式').inputValue(),'D')
 })
@@ -664,6 +669,63 @@ test('inline explanations · keyboard, examples, active mode and independent che
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
 })
 
+async function mockLocalFonts(page,names){
+  await page.evaluate(families=>{
+    window.reads=0
+    window.queryLocalFonts=async()=>{
+      window.reads++
+      return families.map(family=>({family}))
+    }
+  },names)
+}
+
+test('local fonts · layout waits for the book and reads a legacy single font without altering it',async t=>{
+  const gate=Promise.withResolvers()
+  let pause=false
+  const {page,click,label,button,openBook,b}=await start(t,{mode:'reflow',before(q){
+    if(pause&&q.action?.command==='list')return gate.promise
+  }})
+  await click('返回主页')
+  const legacy='dwt:book-prompt:'+b.source.id+':styles'
+  const value=JSON.stringify({epub:{font:'song',size:14,heading:23,indent:true,leading:1.55,quote:'plain',
+    paper:'a4',header:'none',headerSize:10,folio:'center',footerSize:10,localFont:'Legacy Font'}})
+  await page.evaluate(([key,data])=>localStorage.setItem(key,data),[legacy,value])
+  pause=true
+  const opening=openBook()
+  try{
+    await page.getByText('正在读取本书规格…').waitFor()
+    assert.equal(await button('输出为 EPUB').count(),0)
+  }finally{gate.resolve();await opening}
+  await page.locator('.q-preview summary').click()
+  assert.equal(await label('正文字体').inputValue(),'local')
+  await click('英文字体')
+  assert.equal(await button('跟随中文').getAttribute('aria-pressed'),'true')
+  await click('Georgia')
+  await click('返回主页')
+  await openBook()
+  assert.match(await page.locator('.q-preview summary').innerText(),/Legacy Font \/ Georgia/)
+  assert.equal(await page.evaluate(key=>localStorage.getItem(key),legacy),value)
+})
+
+test('local fonts · the same source id in another workspace starts with its own fonts',async t=>{
+  const u=await start(t)
+  await u.click('排版')
+  await u.page.locator('.q-preview summary').click()
+  await u.label('正文字体').selectOption('local')
+  await u.click('英文字体')
+  await u.click('Georgia')
+  await u.click('后备字体')
+  await u.label('手动填写字体族名').fill('Demo Fallback')
+  await u.click('添加')
+  const other=await openInOtherWorkspace(t,u)
+  await other.click('排版')
+  await other.page.locator('.q-preview summary').click()
+  assert.equal(await other.label('正文字体').inputValue(),'song')
+  await other.click('输出为 EPUB')
+  await other.page.waitForFunction(()=>document.getElementById('chat').value.includes('正文'))
+  assert.doesNotMatch(await other.chat.inputValue(),/Georgia|Demo Fallback/)
+})
+
 test('local fonts · More separates scripts, previews the selected pair and restores it for the book',async t=>{
   const {page,click,label,button,openBook,chat}=await start(t,{width:320,mode:'reflow'})
   await page.locator('.q-preview summary').click()
@@ -704,13 +766,7 @@ test('local fonts · More separates scripts, previews the selected pair and rest
 
 test('local fonts · order, remove and reuse shared fallbacks without saving the browser font list',async t=>{
   const {page,click,label,button,openBook,chat}=await start(t,{mode:'reflow',width:320})
-  await page.evaluate(()=>{
-    window.reads=0
-    window.queryLocalFonts=async()=>{
-      window.reads++
-      return ['Arial','Noto Sans CJK SC','Noto Sans Symbols','私人字体','url(bad)'].map(family=>({family}))
-    }
-  })
+  await mockLocalFonts(page,['Arial','Noto Sans CJK SC','Noto Sans Symbols','私人字体','url(bad)'])
   await page.locator('.q-preview summary').click()
   const font=label('正文字体'),manual=label('手动填写字体族名')
   await font.selectOption('local')
@@ -761,13 +817,7 @@ test('local fonts · order, remove and reuse shared fallbacks without saving the
 
 test('local fonts · the same print template keeps both scripts and the fallback order, separately from EPUB',async t=>{
   const {page,click,label,chat,button}=await start(t,{width:375,mode:'reflow'})
-  await page.evaluate(()=>{
-    window.reads=0
-    window.queryLocalFonts=async()=>{
-      window.reads++
-      return ['思源宋体 CN','Lato','不选用的字体','思源宋体 CN'].map(family=>({family}))
-    }
-  })
+  await mockLocalFonts(page,['思源宋体 CN','Lato','不选用的字体','思源宋体 CN'])
   await click('PDF')
   await page.locator('.q-preview summary').click()
   const font=label('正文字体')
@@ -815,13 +865,7 @@ test('local fonts · the same print template keeps both scripts and the fallback
 
 test('local fonts · only read on request, deduplicate by family, hide sample and save only the choice',async t=>{
   const {page,click,label,openBook,chat}=await start(t,{width:320,mode:'reflow'})
-  await page.evaluate(()=>{
-    window.reads=0
-    window.queryLocalFonts=async()=>{
-      window.reads++
-      return ['Demo Sans','Demo Sans','私有字体','url(evil)'].map(family=>({family}))
-    }
-  })
+  await mockLocalFonts(page,['Demo Sans','Demo Sans','私有字体','url(evil)'])
   await page.locator('.q-preview summary').click()
   const font=label('正文字体')
   await font.selectOption('local')
