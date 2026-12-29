@@ -27,7 +27,7 @@ const operation=z.discriminatedUnion('kind',[
   z.strictObject({kind:z.literal('cancel'),token}),
   z.strictObject({kind:z.literal('publish'),token}),
 ])
-export const visualSourcesRequest=z.strictObject({command:z.literal('visual_sources')})
+export const visualSourcesRequest=z.strictObject({command:z.literal('visual_sources'),diagnose:sha.optional()})
 export const visualRequest=z.strictObject({command:z.literal('visual'),key:sha,operation})
 const drawing=z.enum(['html','tex'])
 const base={id:visualId,reason:text(2000).trim().min(1),translation_proposal:text(20000).optional()}

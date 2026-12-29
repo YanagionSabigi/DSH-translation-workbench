@@ -72,6 +72,38 @@ test('uploading another image preserves pending notes and independent approvals'
   assert.equal(v.open().current.formulaNote,'保留公式编号')
 })
 
+test('returning an uploaded picture for rework keeps unrelated unsent instructions',async t=>{
+  const {click,label,button,card,v,chat}=await setup(t)
+  await label('选择 eq-0002').check()
+  await label('修改说明 eq-0002').fill('核对下标')
+  await label('公式修改说明').fill('保留公式编号')
+  await card('img-0001').locator('input[type=file]').setInputFiles({name:'table.png',mimeType:'image/png',buffer:v.original})
+  await card('img-0001').getByRole('button',{name:'打回重做'}).click()
+  await label('打回意见 img-0001').fill('请改正表头')
+  await click('确认打回')
+  await button('生成返工提示词').waitFor()
+  assert.ok(await button('生成返工提示词').isEnabled())
+  await click('生成返工提示词')
+  await button('读取本轮结果').waitFor()
+  assert.deepEqual(v.open().current.items.map(r=>r.id),['img-0001'])
+  assert.equal(v.open().current.items[0].note,'请改正表头')
+  assert.equal(v.open().current.formulaNote,undefined)
+  assert.match(await chat.inputValue(),/打回重做/)
+  assert.doesNotMatch(await chat.inputValue(),/核对下标|保留公式编号/)
+  await v.reply()
+  await click('读取本轮结果')
+  await card('img-0001').getByRole('button',{name:'通过',exact:true}).click()
+  await card('img-0001').getByText('已通过',{exact:true}).waitFor()
+  await click('查看原清单')
+  assert.ok(await label('选择 eq-0002').isChecked())
+  assert.equal(await label('修改说明 eq-0002').inputValue(),'核对下标')
+  assert.equal(await label('公式修改说明').inputValue(),'保留公式编号')
+  await chat.fill('')
+  await click('生成修改提示词')
+  await button('读取本轮结果').waitFor()
+  assert.deepEqual(v.open().current.items.map(r=>r.id),['eq-0002'])
+})
+
 test('deleting a picture marks only the copy and keeps the other IDs and the source intact',async t=>{
   const {click,card,v,b,button,label}=await setup(t)
   const pristine=readFileSync(v.file)
@@ -110,13 +142,13 @@ test('deleting a picture marks only the copy and keeps the other IDs and the sou
   assert.equal(await first.count(),0)
 })
 
-test('history never substitutes a valid previous selection for a broken checklist',async t=>{
+for(const padding of [0,13*1024**2])test('history never substitutes a valid previous selection for a broken checklist · '+padding,async t=>{
   const {b,click,label,button,page,chat,v}=await setup(t)
   const dir=join(b.chat,'重号测试')
   mkdirSync(dir,{recursive:true})
   writeFileSync(join(dir,'核查清单.json'),JSON.stringify({inventory:'partial',items:[
     {id:'P7',kind:'formula',page:7,quote:'x',reason:'校核'},{id:'p7',kind:'formula',page:7,quote:'y',reason:'校核'},
-  ]}))
+  ]})+' '.repeat(padding))
   await click('返回任务')
   await click('历史版本')
   await click('刷新')
@@ -140,6 +172,10 @@ test('history never substitutes a valid previous selection for a broken checklis
 
 test('visual upload comparison shows user provenance without automatic approval',async t=>{
   const {click,page,card,v,b}=await setup(t)
+  const missing=card('img-0001').getByText('未提供现成译文',{exact:true})
+  const previous=card('img-0001').getByText('无此版本',{exact:true})
+  assert.ok(await missing.isVisible())
+  assert.ok(await previous.isVisible())
   const initial=v.open(),bytes=v.original
   const send=action=>b.pub.materials({type:'book-material.v1',source:b.source,action})
   const {createHash}=await import('node:crypto')
@@ -155,6 +191,8 @@ test('visual upload comparison shows user provenance without automatic approval'
   await card('img-0001').getByText(compared.current.items[0].candidate.sha,{exact:false}).waitFor()
   await page.getByRole('img',{name:'用户上传 img-0001',exact:true}).waitFor()
   assert.equal(await card('img-0001').getByText('待复核',{exact:true}).count(),1)
+  assert.ok(await missing.isVisible())
+  assert.ok(await previous.isVisible())
   assert.equal(await card('img-0001').getByRole('button',{name:'通过',exact:true}).count(),1)
   assert.equal(await page.getByRole('button',{name:'重新读取本轮结果',exact:true}).count(),0)
 })

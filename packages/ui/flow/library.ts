@@ -126,7 +126,7 @@ export function useLibrary(session:SessionAccess,source:BookSource){
   loadingRef.current=loading
   const identity=JSON.stringify(source)
   const access=useMemo(()=>({
-    visualSources:()=>send(source,{command:'visual_sources'}),
+    visualSources:(diagnose?:string)=>send(source,{command:'visual_sources',...(diagnose?{diagnose}:{})}),
     visual:(file:Material,operation:VisualOperation)=>send(source,{command:'visual',key:file.key,operation}),
     zotero:(operation:ZoteroOperation)=>send(source,{command:'zotero',operation}),
     pdfNotes:(file:Material)=>send(source,{command:'pdf_notes',key:file.key}),

@@ -165,10 +165,10 @@ export class VisualReviews{
     ensure(output.publication.file?.key===key&&reviewedOutput(home,output),'STALE','修订稿或关联证据已变化，请重新核对。')
     return output.origin
   }
-  list(home?:Home){
+  list(home?:Home,diagnose?:string){
     if(!home)return {items:[],truncated:false}
-    const {files,truncated}=visualSources(home,key=>!!this.origin(home,key))
-    return {items:files.map(f=>f.item),truncated}
+    const {files,truncated,diagnosis}=visualSources(home,key=>!!this.origin(home,key),diagnose)
+    return {items:files.map(f=>f.item),truncated,...(diagnosis?{diagnosis}:{})}
   }
   verifyDraft(home:Home,basis:string,path:string){
     // A file edited outside the workbench acquires a new key. Match the

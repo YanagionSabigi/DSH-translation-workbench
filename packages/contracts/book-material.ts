@@ -34,7 +34,8 @@ export type Material={key:string,path:string,name:string,group:MaterialGroup,siz
   // List only. The host verified a publication in this project with this file version.
   reviewedGlossary?:true}
 /** projectKey groups browser preferences across imports of one book. It never authorizes file access. */
-export type Catalog={items:Material[],truncated:boolean,visualBases?:Material[],projectKey?:string}
+export type Catalog={items:Material[],truncated:boolean,visualBases?:Material[],projectKey?:string,diagnosis?:ChecklistDiagnosis}
+export type ChecklistDiagnosis={key:string,badIndices:number[],duplicateIds:string[]}
 export type Block={data:string,size:number}
 export type MaterialAnswer<A extends MaterialAction>=A['command'] extends 'zotero'?ZoteroResult:A['command'] extends 'pdf_notes'?PdfNotes:
   A['command'] extends 'visual'?VisualState:

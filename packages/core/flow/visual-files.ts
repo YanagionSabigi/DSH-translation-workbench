@@ -92,8 +92,11 @@ export function compileMath(input:{syntax:'tex'|'typst',expression:string},displ
   catch(e){throw new WorkbenchError('MATH',e instanceof Error?e.message:'公式无法排版。')}
 }
 
-function redrawPrompt(directory:string,requestId:string,number:number,images:boolean,formulas:boolean,retry:boolean,
-  texts:boolean,automatic:boolean,imageNote?:string,formulaNote?:string){
+type PromptOptions=Pick<VisualRound,'imageNote'|'formulaNote'>&{
+  images:boolean,formulas:boolean,retry:boolean,texts:boolean,automatic:boolean
+}
+function redrawPrompt(directory:string,requestId:string,number:number,options:PromptOptions){
+  const {images,formulas,retry,texts,automatic,imageNote,formulaNote}=options
   const histories=[images?'上一版成图与可用源码':'',texts?'上一版文本':'',formulas?'上一版公式':''].filter(Boolean).join('、')
   const publication=[
     images?'重绘图片备份原图、保留源码并在新副本中替换':'',
@@ -174,7 +177,7 @@ export function issueVisual(home:Home,book:Inventory,number:number,items:VisualT
   })
   const drawing=images?'svg-v1':undefined
   const taskSha=save(join(dir,'本轮任务.json'),{request_id:requestId,round:number,drawing,imageNote,formulaNote,translation_review:true,source:book.source.path,sha256:book.sha,items:content})
-  const prompt=redrawPrompt(directory,requestId,number,images,formulas,!!previous,texts,automatic,imageNote,formulaNote)
+  const prompt=redrawPrompt(directory,requestId,number,{images,formulas,retry:!!previous,texts,automatic,imageNote,formulaNote})
   return {number,requestId,directory,items:list.map(x=>x.task),status:'waiting',prompt,taskSha,drawing,imageNote,formulaNote,translationReview:true}
 }
 function receipt(json:string,assets:string[][]){

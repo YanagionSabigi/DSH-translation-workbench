@@ -72,7 +72,7 @@ export class PublicationService {
       return shelf.project(source,true)!
     })
     if(action.command==='pdf_notes')return pdfNotes(this.worker,shelf.project(source),action.key)
-    if(action.command==='visual_sources')return this.visuals.list(shelf.project(source))
+    if(action.command==='visual_sources')return this.visuals.list(shelf.project(source),action.diagnose)
     if(action.command==='visual'){
       const home=shelf.project(source)
       ensure(home,'SOURCE','请先打开当前书稿。')

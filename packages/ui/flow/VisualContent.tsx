@@ -129,7 +129,7 @@ type TranslationProps={
 
 export function Translation({row,candidate,decision,busy,needsVote,translate}:TranslationProps){
   const previous=decision?.previous??row.previous_translation,current=decision?.current??row.current_translation
-  if(!current&&!previous&&!decision)return candidate&&row.kind==='formula'?<small>未提供现成译文</small>:null
+  if(!current&&!previous&&!decision)return <small><span>未提供现成译文</span> · 之前版本　<span>无此版本</span></small>
   return <div className="v-detail v-translation">
     <b>译文对照</b>
     <p><b>之前版本</b>　<span>{previous??'无此版本'}</span></p>

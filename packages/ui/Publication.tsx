@@ -87,8 +87,8 @@ function EditionForm({job,start,returnToChecks,onRescan,reset,busy,refresh,prese
       {info.engines.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}
     </select>:<small>尚未检测到工具。请在「设置与接口」配置后刷新。</small>}
   </div>
-  const pickerDisclosure=chat&&compact?<details className="q-ocr-tools" open={!!invalid||!!preserved||!!job.rescan||ocrExpanded}
-    onToggle={e=>{if(invalid||preserved||job.rescan)e.currentTarget.open=true;else expandOcr(e.currentTarget.open)}}><summary>OCR 工具</summary>{picker}</details>:picker
+  const pickerDisclosure=chat&&compact?<details className="q-ocr-tools" open={!!invalid||!!job.rescan||ocrExpanded}
+    onToggle={e=>{if(invalid||job.rescan)e.currentTarget.open=true;else expandOcr(e.currentTarget.open)}}><summary>OCR 工具</summary>{picker}</details>:picker
   const recognizers=<>
     {ocr>0&&mode!=='text'&&!(chat&&compact)&&picker}
     {ocr>0 && engine==='mineru-api' && mode!=='text' &&
@@ -401,7 +401,11 @@ export function Publication({send,back,styleBook,home,initialFile,initialId,inte
       job?.state==='ready' ? <EditionForm key={job.id} {...{compact,tools,demo,chat}} job={job} busy={busy} onRescan={rescan} returnToChecks={scanOrigin.current===job.id}
         context={composerCtx} onContextChange={setComposerCtx}
         preserved={form.current?.id===job.id?form.current.copy:undefined}
-        refresh={copy=>{form.current={id:job.id,copy};void run(()=>send({command:'refresh',id:job.id}))}}
+        refresh={copy=>void run(async()=>{
+          const refreshed=await send({command:'refresh',id:job.id})
+          form.current={id:job.id,copy}
+          return refreshed
+        })}
         start={options=>{advancing.current=job.id;return run(()=>send({command:'start',id:job.id,options,
           next:compact==='quick'&&demo&&!chat?undefined:compact}))}} reset={requestReset}/> :
       job?.state==='done'&&compact?<section className="stack">

@@ -273,6 +273,28 @@ test('invalid explicit sources never fall back, and repair coordinates survive a
   assert.deepEqual(p.open().choices,{})
 })
 
+test('only a requested, matching checklist version can return bounded repair hints',async t=>{
+  const p=await book(t),file=join(p.dir,'核查清单.json')
+  const row={id:'x',kind:'formula',quote:'never stream this quote',reason:'核对'}
+  const key=()=>p.send({command:'list'}).items.find(item=>item.name==='核查清单.json')!.key
+  const list=(diagnose?:string)=>p.send({command:'visual_sources',diagnose})
+  writeFileSync(file,JSON.stringify([row,row,...Array(30).fill(null)]))
+  const original=key()
+  assert.equal(list().diagnosis,undefined)
+  assert.equal(list(p.key).diagnosis,undefined)
+  const result=list(original)
+  assert.ok(!result.items.some(f=>f.key===original))
+  assert.deepEqual(result.diagnosis,{key:original,badIndices:Array.from({length:20},(_,i)=>i+3),duplicateIds:['x']})
+  assert.doesNotMatch(JSON.stringify(result),/never stream this quote/)
+  writeFileSync(file,'{"items":')
+  assert.equal(list(original).diagnosis,undefined)
+  assert.deepEqual(list(key()).diagnosis,{key:key(),badIndices:[],duplicateIds:[]})
+  writeFileSync(file,JSON.stringify([row]))
+  const repaired=list(key())
+  assert.equal(repaired.diagnosis,undefined)
+  assert.ok(repaired.items.some(f=>f.key===key()))
+})
+
 test('visual translation comparisons carry only checklist evidence and reject forged current text',async t=>{
   const p=await book(t),file=join(p.dir,'核查清单.json')
   writeFileSync(file,JSON.stringify({inventory:'partial',items:[

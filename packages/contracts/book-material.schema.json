@@ -822,6 +822,9 @@
             "command": {
               "type": "string",
               "const": "visual_sources"
+            },
+            "diagnose": {
+              "$ref": "#/$defs/__schema1"
             }
           },
           "required": [

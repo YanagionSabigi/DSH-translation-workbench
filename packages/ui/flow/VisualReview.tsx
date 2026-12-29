@@ -1,6 +1,5 @@
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
-import type {Material} from '../../contracts/book-material.ts'
-import {diagnoseFindings} from '../../contracts/findings.ts'
+import type {ChecklistDiagnosis,Material} from '../../contracts/book-material.ts'
 import {repairFindingsPrompt} from '../../contracts/round-instructions.ts'
 import {needsTranslation,visualBatchLimit,type VisualOperation,type VisualState,type VisualRow,type VisualChoice,type VisualTask} from '../../contracts/visual-review.ts'
 import {DraftResult,useFillDraft,type Receipt} from './Draft.tsx'
@@ -25,17 +24,16 @@ export function VisualReview(props:Props){
   const {library:l,initial,select,version,prepare}=props
   const [files,list]=useState<Material[]>([]),[chosen,choose]=useState<Material>()
   const [state,set]=useState<VisualState>()
-  const [problem,diagnose]=useState<ReturnType<typeof diagnoseFindings>>()
-  const reading=useRef<AbortController>()
+  const [problem,diagnose]=useState<ChecklistDiagnosis>()
   const [loading,load]=useState(true),[error,warn]=useState(''),[receipt,show]=useState<Receipt>()
   const fillDraft=useFillDraft(l.session,chosen?.key)
   const seq=useRef(0),picked=useRef(initial)
   async function open(preferred?:Material,refresh=false){
     const n=++seq.current
-    reading.current?.abort()
     load(true);warn('');show(undefined);diagnose(undefined)
     try{
-      const items=refresh?(await l.visualSources()).items.sort((a,b)=>sourceOrder(a)-sourceOrder(b)||b.updated-a.updated):files
+      const catalog=refresh?await l.visualSources(preferred?.group==='issues'?preferred.key:undefined):undefined
+      const items=catalog?catalog.items.sort((a,b)=>sourceOrder(a)-sourceOrder(b)||b.updated-a.updated):files
       if(seq.current!==n)return
       list(items)
       let last=''
@@ -46,15 +44,10 @@ export function VisualReview(props:Props){
       if(preferred&&!file){
         choose(preferred);set(undefined);picked.current=preferred
         if(items.some(f=>f.path===preferred.path))throw Error('这份底稿已更新，请重新选择版本。')
-        if(preferred.group!=='issues')throw Error('这份底稿已移除或没有可审校的图片和公式，请重新选择。')
-        const ctl=new AbortController()
-        reading.current=ctl
-        const raw=await l.text(preferred,ctl.signal)
-        if(seq.current!==n)return
-        let issues
-        try{issues=diagnoseFindings(raw)}catch{/* A broken envelope still has a repair path. */}
-        diagnose(issues??{duplicateIds:[],badIndices:[]})
-        warn(issues?.duplicateIds.length?'清单含重复编号，无法确认对应的图片或公式。请先修复清单。':'无法确认这份图文清单的格式，请检查文件内容或另存修复稿。')
+        const issues=catalog?.diagnosis
+        if(issues?.key!==preferred.key)throw Error('无法读取这份底稿，文件可能已更新、移除或不含可审校的图文。请重新选择。')
+        diagnose(issues)
+        warn(issues.duplicateIds.length?'清单含重复编号，无法确认对应的图片或公式。请先修复清单。':'无法确认这份图文清单的格式，请检查文件内容或另存修复稿。')
         return
       }
       choose(file);picked.current=file
@@ -70,7 +63,7 @@ export function VisualReview(props:Props){
   }
   useEffect(()=>{
     void open(picked.current,true)
-    return ()=>{seq.current++;reading.current?.abort()}
+    return ()=>{seq.current++}
   },[version,l.visualSources])
   const repair=(file:Material)=>fillDraft(repairFindingsPrompt(file.path,problem?.badIndices??state?.badIndices??[],problem?.duplicateIds??state?.duplicateIds??[]),show)
   return <div className="q-visual">
@@ -206,7 +199,8 @@ function VisualSheet({library:l,initial,useBasis}:{library:Library,initial:Visua
       if(op.kind==='mark'){edit(undefined);return}
       if(op.kind==='decide'||op.kind==='translation')return
       if(op.kind==='request'||op.kind==='retry'){
-        chooseItems({});fill(result.current!.prompt)
+        if(op.kind==='request')chooseItems({})
+        fill(result.current!.prompt)
       }else if(op.kind==='publish'){
         await l.refresh({silent:true,afterSave:true})
         if(top.current&&result.published?.prompt)fill(result.published.prompt)
@@ -295,7 +289,7 @@ function VisualSheet({library:l,initial,useBasis}:{library:Library,initial:Visua
       {receipt&&<DraftResult value={receipt} session={l.session}/>}
       {diff&&returned>0&&unresolved===0&&<div className="v-notice">
         <b>下一轮只处理打回的 {returned} 项</b>
-        <button type="button" className="primary" disabled={locked} onClick={()=>void act({kind:'retry'})}>生成返工提示词</button>
+        <button type="button" className="primary" disabled={busy||!!editor||!!reject||!!l.progress} onClick={()=>void act({kind:'retry'})}>生成返工提示词</button>
       </div>}
       {diff?<div className="v-comparisons">
         {slice(current.items).map(task=><Comparison key={task.id} row={catalog.get(task.id)!} library={l} task={task}

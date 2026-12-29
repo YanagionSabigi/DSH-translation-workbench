@@ -1,8 +1,8 @@
 import {existsSync} from 'node:fs'
 import {dirname,extname,join} from 'node:path'
 import {ensure,WorkbenchError} from '../../contracts/index.ts'
-import {parseVisualChecklist} from '../../contracts/findings.ts'
-import {imageLimit} from '../../contracts/book-material.ts'
+import {diagnoseFindings,parseVisualChecklist} from '../../contracts/findings.ts'
+import {imageLimit,type ChecklistDiagnosis} from '../../contracts/book-material.ts'
 import type {VisualRow,VisualState} from '../../contracts/visual-review.ts'
 import {displayExpression} from '../../math/notation.ts'
 import {digest,readPart} from '../files.ts'
@@ -28,11 +28,22 @@ function candidates(home:Home){
     (!/\.md$/i.test(input.item.name)||!auxiliary.test(input.item.name)))files.push(input)
   return {files,truncated,entries,inputs}
 }
-function supportedSource(home:Home,file:Local,registered?:(key:string)=>boolean){
+function checkListSource(text:string,key:string,diagnose?:string):boolean|ChecklistDiagnosis{
+  try{parseVisualChecklist(text);return true}catch{
+    // Only the requested, version-checked checklist may supply a repair hint.
+    // The draft lists up to 20 examples. Never stream a large manuscript to the panel.
+    if(key!==diagnose)return false
+    try{
+      const {badIndices,duplicateIds}=diagnoseFindings(text)
+      return {key,badIndices:badIndices.slice(0,20),duplicateIds:duplicateIds.slice(0,20)}
+    }catch{return {key,badIndices:[],duplicateIds:[]}}
+  }
+}
+function supportedSource(home:Home,file:Local,registered?:(key:string)=>boolean,diagnose?:string){
   try{
     const {text}=checkedText(home,file,visualSourceLimit)
-    if(file.item.group==='issues')parseVisualChecklist(text)
-    else if(/\.json$/i.test(file.item.name))readStructure(JSON.parse(text))
+    if(file.item.group==='issues')return checkListSource(text,file.item.key,diagnose)
+    if(/\.json$/i.test(file.item.name))readStructure(JSON.parse(text))
     else{
       let found=false
       visitMarkdown(text,()=>{found=true;return undefined})
@@ -42,9 +53,16 @@ function supportedSource(home:Home,file:Local,registered?:(key:string)=>boolean)
     return true
   }catch{return false}
 }
-export function visualSources(home:Home,registered?:(key:string)=>boolean){
+export function visualSources(home:Home,registered?:(key:string)=>boolean,diagnose?:string){
   const {files,truncated}=candidates(home)
-  return {files:files.filter(file=>supportedSource(home,file,registered)),truncated}
+  let diagnosis:ChecklistDiagnosis|undefined
+  const supported=files.filter(file=>{
+    const result=supportedSource(home,file,registered,diagnose)
+    if(typeof result==='boolean')return result
+    diagnosis=result
+    return false
+  })
+  return {files:supported,truncated,diagnosis}
 }
 export function evidence(home:Home,path:string,expected?:string):Evidence{
   const file=describe(home,path,'proof')
