@@ -112,6 +112,29 @@ test('Markdown title and alt targets safely encode delimiters and survive a seco
   }
 })
 
+test('a matching accessibility label follows an approved caption in JSON and Markdown',async t=>{
+  const proposed='Title "B" | [1]'
+  const json=await captionVote(t,manuscript({blocks:[
+    {kind:'figure',asset:{...asset,alt:'Tide'},caption:'Tide',inline:[{text:'Tide'}]},
+  ]}),proposed)
+  assert.deepEqual(json.target.mirrors,[
+    {path:['chapters',0,'blocks',0,'caption']},{path:['chapters',0,'blocks',0,'asset','alt']},
+  ])
+  assert.equal(json.target.replacement,proposed)
+  const {target,text}=await captionVote(t,'![Tide](media/a.png "Tide")',proposed)
+  assert.deepEqual(target.mirrors,[{start:2,end:10}])
+  const label='Title &quot;B&quot; &#124; &#91;1&#93;'
+  assert.equal(target.replacement,label)
+  let out=text
+  for(const {start,end} of [target,...target.mirrors]){
+    assert.equal(text.slice(start,end),target.current)
+    out=out.slice(0,start)+target.replacement+out.slice(end)
+  }
+  const seen:string[]=[]
+  visitMarkdown(out,part=>{seen.push(part.caption,part.quote);return undefined})
+  assert.deepEqual(seen,[label,label])
+})
+
 test('approving a caption updates all matching caption fields without changing an independent alt',async t=>{
   const {target,text,prompt}=await captionVote(t,manuscript({blocks:[
     {kind:'figure',asset,caption:'Tide',image_caption:'Tide',inline:[{id:'note',text:'Tide',styles:['italic']}]},

@@ -12,7 +12,7 @@ export type TextPosition={start:number,end:number}|{path:FieldPath}
 export type Occurrence=Partial<Translation>&{
   kind:'image'|'formula',page:number|null,location:string,quote:string,caption:string,
   display:boolean,source?:Asset,reason?:string,suspect?:boolean,syntax?:'tex'|'typst',editIssue?:string,
-  context?:string,position?:TextPosition,mirrors?:{path:FieldPath}[],attribute?:'title'|'alt',
+  context?:string,position?:TextPosition,mirrors?:TextPosition[],attribute?:'title'|'alt'|'both',
   captionPart?:boolean,inlineCaption?:string,
 }
 export type TextReplacement={content:string,rows?:string[][],header?:boolean,caption:string}
@@ -176,9 +176,11 @@ function markdownCell(value:string,inline=false){
 }
 export function markdownCaption(value:string){return markdownLiteral(captionText(value))}
 // A replacement in a Markdown image must not close its attribute or split a cell.
-export function markdownAttribute(value:string,attribute:'title'|'alt'){
-  const label=captionText(value).replace(/\|/g,'&#124;')
-  return attribute==='title'?label.replace(/"/g,'&quot;'):label.replace(/\[/g,'&#91;').replace(/\]/g,'&#93;')
+export function markdownAttribute(value:string,attribute:NonNullable<Occurrence['attribute']>){
+  let label=captionText(value).replace(/\|/g,'&#124;')
+  if(attribute!=='alt')label=label.replace(/"/g,'&quot;')
+  if(attribute!=='title')label=label.replace(/\[/g,'&#91;').replace(/\]/g,'&#93;')
+  return label
 }
 export function markdownText(text:TextReplacement){
   let output=text.content
@@ -306,6 +308,7 @@ export function visitBook(book:Book,visit:Visit,translations?:Translations){
         if(caption&&caption===label&&labelPosition)fields.push(labelPosition)
         if(caption&&caption===block.caption)fields.push({path:[...root,'caption']})
         if(caption&&caption===block.image_caption)fields.push({path:[...root,'image_caption']})
+        if(caption&&caption===a?.alt)fields.push({path:[...root,'asset','alt']})
         const [position,...mirrors]=fields
         const result=visit({kind:'image',page,location,display:true,source:a,caption,inlineCaption:label,quote:a?.alt??'',suspect,reason,
           context:caption,position,mirrors,...(caption===label?single(block.inline):undefined)})
@@ -418,8 +421,10 @@ export function visitMarkdown(text:string,visit:Visit,fragment=false){
       const [,alt,quoted,plain,title]=m
       const standalone=standaloneFigure(m.index,m.index+m[0].length)
       const start=offset+m.index+(title?m[0].lastIndexOf('"')-title.length:2)
+      const shared=!!title&&title===alt,altStart=offset+m.index+2
       const result=visit({kind:'image',page:null,location:section,display:standalone,source:{path:quoted||plain,alt},
-        caption:title||alt,quote:alt,context:title||alt,attribute:title?'title':'alt',position:{start,end:start+(title||alt).length}})
+        caption:title||alt,quote:alt,context:title||alt,attribute:shared?'both':title?'title':'alt',
+        position:{start,end:start+(title||alt).length},mirrors:shared?[{start:altStart,end:altStart+alt.length}]:undefined})
       if(result?.text||result?.omit||result?.caption!==undefined)
         ensure(!/\[\^[^\]]+\]/.test(title||alt),'IMAGE',complexCaption)
       if(result?.text){
@@ -441,8 +446,8 @@ export function visitMarkdown(text:string,visit:Visit,fragment=false){
           let left=m[0].slice(0,start),right=m[0].slice(start+(quoted||plain).length)
           if(result.caption!==undefined&&result.caption!==(title||alt)){
             const caption=captionText(result.caption)
-            if(title)right=right.slice(0,right.indexOf('"')+1)+markdownAttribute(caption,'title')+'")'
-            if(!title||title===alt)left='!['+markdownAttribute(caption,'alt')+']('+(quoted?'<':'')
+            if(title)right=right.slice(0,right.indexOf('"')+1)+markdownAttribute(caption,shared?'both':'title')+'")'
+            if(!title||shared)left='!['+markdownAttribute(caption,shared?'both':'alt')+']('+(quoted?'<':'')
           }
           out+=left+result.asset.path+right
         }
