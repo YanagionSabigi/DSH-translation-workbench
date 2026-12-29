@@ -1,4 +1,5 @@
 import {ensure,WorkbenchError} from '../../contracts/index.ts'
+import {visualPlaceholder} from '../../contracts/visual-review.ts'
 import {formulaInput} from '../../math/formula-input.ts'
 import {notation,standaloneBody} from '../../math/notation.ts'
 import type {Asset,Block,Book,Inline} from '../rules/book.ts'
@@ -117,7 +118,7 @@ function checkContent(value:string,checked:Set<string>,cell=false){
 }
 export function checkCaption(row:{caption:string},caption:string,checked=new Set<string>()){
   if(caption===row.caption)return
-  ensure(!row.caption.trim()||caption.trim(),'IMAGE','请保留并翻译原图注。')
+  ensure(!row.caption.trim()||visualPlaceholder(row.caption)||caption.trim(),'IMAGE','请保留并翻译原图注。')
   checkContent(caption,checked)
   const paragraph=captionText(caption)
   if(paragraph!==caption)checkContent(paragraph,checked)

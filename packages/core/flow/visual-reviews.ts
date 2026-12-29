@@ -1,7 +1,7 @@
 import type {DatabaseSync} from 'node:sqlite'
 import {join,posix} from 'node:path'
 import {ensure,WorkbenchError} from '../../contracts/index.ts'
-import {needsTranslation,placeholderCaption,type VisualCandidate,type VisualChoice,type VisualOperation,type VisualPublication,type VisualProgressChange,type VisualState} from '../../contracts/visual-review.ts'
+import {needsTranslation,placeholderCaption,visualPlaceholder,type VisualCandidate,type VisualChoice,type VisualOperation,type VisualPublication,type VisualProgressChange,type VisualState} from '../../contracts/visual-review.ts'
 import {fingerprint} from '../state.ts'
 import {archivedVisuals} from './visual-archive.ts'
 import {VisualProgressStore} from './visual-progress.ts'
@@ -46,6 +46,7 @@ function edit(home:Home,book:Inventory,state:RecordState,op:Action,library:Proje
         proposal.current===source.current_translation&&proposal.previous===source.previous_translation,
         'STALE','此项没有可独立复核的译文建议。')
       ensure(!translations?.[op.id],'INPUT','本项译文已有决定，请先撤销再选择。')
+      ensure(op.vote!=='approve'||!visualPlaceholder(proposal.proposal),'INPUT','旧建议含占位文字，请保留现成译文或打回重做。')
       state.translations??={}
       state.translations[op.id]={...proposal,vote:op.vote,round:current.number}
     }
@@ -302,16 +303,16 @@ export class VisualReviews{
         try{
           ensure((get()?.revision??0)===revision,'STALE',expired)
           if(op.kind==='recover')ensure(canRecover(state)&&!this.progress.read(scope)?.items.length,'STALE','此版已有审核记录或未提交的意见，不能覆盖。')
-          if(op.kind==='mark'||op.kind==='upload'||op.kind==='request'){
-            const ids=op.kind==='request'?new Set(op.items.map(t=>t.id)):new Set([op.id])
-            ensure(!this.progress.read(scope)?.items.some(t=>ids.has(t.id)),
+          const reuse=op.kind==='request'&&this.progress.reuseWithdrawn(scope,op)
+          if(op.kind==='mark'||op.kind==='upload'){
+            ensure(!this.progress.read(scope)?.items.some(t=>t.id===op.id),
               'STALE','本项已有未提交的意见，请刷新核对最新进度。')
           }
           const previous=state.current
           const mutation:Action=op.kind==='submit'?{kind:'request',token:op.token,...this.progress.forSubmission(scope,op.stamp)}:op
           output=edit(home,book,state,mutation,library,answerSha)
-          if(op.kind==='submit')this.progress.transfer(book,state.current!,false)
-          if(mutation.kind==='cancel')this.progress.transfer(book,previous!,true)
+          if(op.kind==='submit'||reuse)this.progress.transfer(book,state.current!)
+          if(mutation.kind==='cancel')this.progress.transfer(book,previous!,token(revision+1))
           if(recheck.has(mutation.kind))ensure(load().scope===scope,'STALE',expired)
           if(output){
             ensure(reviewedOutput(home,output),'STALE','保存时图文发生变化，请核对后重试。')

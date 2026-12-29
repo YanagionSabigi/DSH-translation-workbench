@@ -372,6 +372,7 @@ export function publishVisual(home:Home,book:Inventory,choices:Record<string,Vis
     const {id,kind,n,page,location}=row,mark=choices[id],original=book.files.get(id)
     const translation=translations[id]?.vote==='approve'?translations[id]:undefined
     if(translation){
+      ensure(!visualPlaceholder(translation.proposal),'INPUT','旧译文建议含占位文字，请先撤销该决定。')
       ensure(translation.current===row.current_translation&&translation.previous===row.previous_translation&&
         translation.current.trim()&&translation.proposal.trim()&&translation.current.trim()!==translation.proposal.trim(),
         'STALE','译文对照发生变化，请重新核对。')
@@ -381,7 +382,7 @@ export function publishVisual(home:Home,book:Inventory,choices:Record<string,Vis
     const selected=mark?.mode==='accepted'?mark.candidate:undefined
     // A separately reviewed caption must survive in the copy for both a
     // keep vote and a later, exact-match application of approved prose.
-    const boundCaption=kind==='image'&&!!(translations[id]||selected?.translation)&&
+    const boundCaption=kind==='image'&&!visualPlaceholder(row.caption)&&!!(translations[id]||selected?.translation)&&
       !!row.caption.trim()&&row.current_translation?.trim()===row.caption.trim()
     ensure(!boundCaption||mark?.mode!=='omit','IMAGE','图注已有独立译文决定，请先撤销其中一项，避免删除译文。')
     const answer=boundCaption&&selected&&selected.kind!=='formula'?{...selected,caption:row.caption}:selected

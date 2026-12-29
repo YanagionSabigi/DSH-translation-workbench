@@ -149,20 +149,24 @@ type TranslationProps={
 export function Translation({row,candidate,decision,busy,needsVote,translate}:TranslationProps){
   const previous=present(decision?.previous??row.previous_translation)
   const current=present(decision?.current??row.current_translation)
-  // Old rounds may already contain a literal proposal. A reviewer must see it in full before voting.
-  const proposal=decision?.proposal??candidate?.translation?.proposal
+  // Preserve old votes, but never offer a placeholder as a new change.
+  const raw=decision?.proposal??candidate?.translation?.proposal,proposal=present(raw)
+  const invalid=visualPlaceholder(raw)
   if(!current&&!previous&&!proposal&&!decision&&!needsVote)return null
   return <div className="v-detail v-translation">
     <b>译文对照</b>
     {previous&&<p><b>之前版本</b>　<span>{previous}</span></p>}
     {current&&<p><b>现成译文</b>　<span>{current}</span></p>}
     {proposal&&<p><b>{decision?'第 '+decision.round+' 轮建议':'本轮建议'}</b>　<span>{proposal}</span></p>}
+    {invalid&&(needsVote||decision?.vote==='approve')&&<p className="v-warn">
+      {decision?'旧建议含占位文字，请撤销该决定后重新核对。':'旧建议含占位文字，请保留现成译文或打回重做。'}
+    </p>}
     {decision?<div className="v-actions">
       <strong>{decision.vote==='approve'?'已采用译文建议':'已保留现成译文'}</strong>
       <button type="button" disabled={busy} onClick={()=>translate(null)}>撤销译文决定</button>
     </div>:needsVote&&<div className="v-actions">
       <button type="button" disabled={busy} onClick={()=>translate('keep')}>保留现成译文</button>
-      <button type="button" disabled={busy} onClick={()=>translate('approve')}>采用译文建议</button>
+      {proposal&&<button type="button" disabled={busy} onClick={()=>translate('approve')}>采用译文建议</button>}
     </div>}
   </div>
 }

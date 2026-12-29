@@ -1,7 +1,7 @@
 import type {DatabaseSync} from 'node:sqlite'
 import {ensure} from '../../contracts/index.ts'
 import {textLimit} from '../../contracts/book-material.ts'
-import type {VisualProgress,VisualProgressChange,VisualRound,VisualState} from '../../contracts/visual-review.ts'
+import type {VisualOperation,VisualProgress,VisualProgressChange,VisualRound,VisualState} from '../../contracts/visual-review.ts'
 import {fingerprint} from '../state.ts'
 import type {Inventory} from './visual-inventory.ts'
 
@@ -63,9 +63,24 @@ export class VisualProgressStore{
     ensure(draft.items.length,'INPUT','请先选择待修改项。')
     return draft
   }
+  // A legacy client has no draft stamp. Only the exact set of notes returned
+  // by its last cancellation can be reused under that revision. Any save in
+  // another window replaces last_change, even when the text later matches.
+  reuseWithdrawn(scope:string,op:Extract<VisualOperation,{kind:'request'}>){
+    const draft=this.read(scope)
+    if(!draft?.items.length)return false
+    const requested=new Map(op.items.map(t=>[t.id,t]))
+    if(!draft.items.some(t=>requested.has(t.id)))return false
+    const last=this.db.prepare('SELECT last_change FROM visual_progress WHERE scope=?').get(scope)
+    ensure(last?.last_change==='withdraw:'+op.token&&draft.items.length===op.items.length&&
+      draft.imageNote===(op.imageNote??'')&&draft.formulaNote===(op.formulaNote??'')&&
+      draft.items.every(t=>requested.get(t.id)?.note===t.note),'STALE',conflict)
+    return true
+  }
   // Change the submitted subset in the same transaction as its work order.
   // Cancelling an older request also makes its annotations editable again.
-  transfer(book:Inventory,round:VisualRound,restore:boolean){
+  transfer(book:Inventory,round:VisualRound,restoreAt?:string){
+    const restore=!!restoreAt
     const saved=this.read(book.scope)
     if(!saved&&!restore)return
     const draft=saved??empty,items=new Map(draft.items.map(t=>[t.id,t]))
@@ -80,6 +95,6 @@ export class VisualProgressStore{
     this.write(book.scope,{
       items:values,imageNote:global('image',draft.imageNote,round.imageNote),formulaNote:global('formula',draft.formulaNote,round.formulaNote),
       view:{...draft.view,compare:false},
-    },'',saved?.stamp)
+    },restoreAt&&!draft.items.length?'withdraw:'+restoreAt:'',saved?.stamp)
   }
 }

@@ -921,3 +921,46 @@ test('a legacy placeholder-only caption cannot be approved as an unseen edit',as
   await page.getByText('已保留原图',{exact:true}).waitFor()
   assert.deepEqual(v.open().choices,{[id]:{mode:'keep'}})
 })
+
+test('an old placeholder translation cannot be adopted and its existing decision can still be undone',async t=>{
+  const b=await sample()
+  t.after(()=>b.pub.close())
+  const u=await preview.mount(b,{width:660,snapshot:true})
+  t.after(async()=>{await u.page.close();assert.deepEqual(u.errors,[])})
+  const {click,label,page,button}=u,id='x'
+  const folder=join(b.chat,'校样')
+  mkdirSync(folder,{recursive:true})
+  writeFileSync(join(folder,'核查清单.json'),JSON.stringify({inventory:'all',items:[
+    {id,kind:'formula',page:1,quote:'x',reason:'核实',current_translation:'现有句子'},
+  ]}))
+  const send=action=>b.pub.materials({type:'book-material.v1',source:b.source,action})
+  const key=send({command:'visual_sources'}).items.find(row=>row.path.endsWith('校样/核查清单.json')).key
+  const run=operation=>send({command:'visual',key,operation})
+  const {token}=run({kind:'request',token:run({kind:'open'}).token,items:[{id,note:''}]})
+  const db=new DatabaseSync(join(b.dir,'store','publication.sqlite'))
+  try{
+    const {scope,state}=db.prepare('SELECT scope,state FROM visual_reviews').get()
+    const record=JSON.parse(state),translation={current:'现有句子',proposal:'未提供现成译文'}
+    record.current.status='compare'
+    record.current.items[0].candidate={kind:'formula',syntax:'tex',tex:'x',expression:'x',reason:'核对',translation}
+    record.current.items[0].vote='keep'
+    record.choices={[id]:{mode:'keep'}}
+    record.translations={[id]:{...translation,vote:'approve',round:1}}
+    db.prepare('UPDATE visual_reviews SET state=? WHERE scope=?').run(JSON.stringify(record),scope)
+  }finally{db.close()}
+  assert.equal(run({kind:'open'}).token,token)
+  await u.openBook()
+  await click('图片与公式')
+  await label('图文底稿').selectOption(key)
+  await button('撤销译文决定').waitFor()
+  assert.equal(run({kind:'open'}).translations[id].vote,'approve')
+  assert.throws(()=>run({kind:'publish',token,confirmedOnly:true}),/占位/)
+  await click('撤销译文决定')
+  await button('保留现成译文').waitFor()
+  assert.throws(()=>run({kind:'translation',token:run({kind:'open'}).token,id,vote:'approve'}),/占位/)
+  assert.equal(await button('采用译文建议').count(),0)
+  assert.doesNotMatch(await page.locator('.q-visual').innerText(),/未提供现成译文/)
+  await click('保留现成译文')
+  await page.getByText('已保留现成译文',{exact:true}).waitFor()
+  assert.equal(run({kind:'open'}).translations[id].vote,'keep')
+})

@@ -273,3 +273,45 @@ test('placeholder-only captions and translations never become invisible changes'
   assert.throws(()=>run({kind:'receive',token:job.token}),/译文/)
   assert.deepEqual(run({kind:'open'}).choices,{})
 })
+
+test('an older client can only reuse a freshly withdrawn request without intervening edits or lost notes',async t=>{
+  const p=await manuscript(t),{token,rows}=p.open(),id=rows[0].id
+  const order={kind:'request' as const,items:[{id,note:'还原公式'}],imageNote:'保留编号'}
+  const sent=p.run({...order,token}),cancel=p.run({kind:'cancel',token:sent.token})
+  assert.throws(()=>p.run({...order,token:cancel.token,imageNote:''}),/进度|未提交/)
+  assert.throws(()=>p.run({...order,token:cancel.token,items:[{id,note:'丢掉原意见'}]}),/进度|未提交/)
+  const again=p.run({...order,token:cancel.token})
+  assert.equal(again.progress?.items.length,0)
+  const second=p.run({kind:'cancel',token:again.token})
+  const {stamp,view}=second.progress!
+  const changed=p.save(second.token,{stamp,view,put:[{id,note:'后改的说明',mode:'auto'}],remove:[],imageNote:'保留编号',formulaNote:''})
+  assert.throws(()=>p.run({...order,token:second.token}),/进度|未提交/)
+  assert.equal(p.open().progress?.stamp,changed.stamp)
+  assert.equal(p.open().progress!.items[0].note,'后改的说明')
+})
+
+test('a literal no-caption placeholder in the original permits a blank answer and a clean copy',async t=>{
+  const p=await manuscript(t)
+  const raw=json(p.source)
+  raw.chapters[0].blocks[0].inline=[{text:'未找到图注'}]
+  raw.chapters[0].blocks[1].inline=[{text:'图 1　观测点'}]
+  writeFileSync(p.source,JSON.stringify(raw))
+  const key=p.send({command:'visual_sources'}).items.find(r=>r.name==='book.json')!.key
+  const run=(operation:VisualOperation)=>p.send({command:'visual',key,operation})
+  const first=run({kind:'open'}),[a,b]=first.rows
+  assert.equal(a.caption,'未找到图注')
+  const issued=run({kind:'request',token:first.token,items:[a,b].map(({id})=>({id,mode:'auto',note:''}))})
+  const round=issued.current!,file=join(p.cwd,round.directory,'图文答复.json')
+  const reply=(label:string)=>writeFileSync(file,JSON.stringify({request_id:round.requestId,
+    items:[a,b].map(({id})=>({id,kind:'text',content:'x',caption:id===a.id?'':label,reason:'还原正文'}))}))
+  reply('')
+  assert.throws(()=>run({kind:'receive',token:issued.token}),/保留.*图注/)
+  reply(b.caption)
+  const read=run({kind:'receive',token:issued.token})
+  const approved=run({kind:'decide',token:read.token,id:a.id,vote:'approve'})
+  const copy=run({kind:'publish',token:approved.token,confirmedOnly:true}).published!
+  const output=readFileSync(join(p.cwd,copy.file!.path),'utf8')
+  assert.doesNotMatch(output,/未找到图注/)
+  assert.match(output,/观测点/)
+  assert.deepEqual(json(p.source),raw)
+})
