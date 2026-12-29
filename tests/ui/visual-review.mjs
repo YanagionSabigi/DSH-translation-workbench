@@ -9,10 +9,10 @@ import {illustrations} from '../../tools/ui-preview/illustrations.mjs'
 let preview
 before(async()=>{preview=await renderer()})
 after(async()=>{await preview?.close()})
-async function setup(t,width=1280,additional=0){
+async function setup(t,width=1280,additional=0,before){
   const b=await sample()
   t.after(()=>b.pub.close())
-  const u=await preview.mount(b,{width,snapshot:true})
+  const u=await preview.mount(b,{width,snapshot:true,before})
   t.after(async()=>{await u.page.close();assert.deepEqual(u.errors,[])})
   const v=await illustrations(b,u.page,additional)
   await u.openBook()
@@ -963,4 +963,34 @@ test('an old placeholder translation cannot be adopted and its existing decision
   await click('保留现成译文')
   await page.getByText('已保留现成译文',{exact:true}).waitFor()
   assert.equal(run({kind:'open'}).translations[id].vote,'keep')
+})
+
+test('long review operations reuse the progress line and clear it on success or failure',async t=>{
+  let hold
+  const before=q=>q.action?.command==='visual'&&hold?.kind===q.action.operation.kind?hold.promise:undefined
+  const {click,page,button,label,v,card}=await setup(t,660,0,before)
+  const status=page.locator('.v-intro [role="status"]')
+  async function check(kind,trigger,message){
+    hold={kind,...Promise.withResolvers()}
+    try{
+      await click(trigger)
+      await status.filter({hasText:message}).waitFor({timeout:4000})
+      assert.ok(await button(trigger).isDisabled())
+      assert.equal(await status.count(),1)
+    }finally{
+      hold.resolve();hold=undefined
+    }
+    await status.filter({hasText:message}).waitFor({state:'hidden'})
+  }
+  await label('选择 img-0001').check()
+  await check('submit','生成修改提示词','正在生成提示词')
+  await check('receive','读取本轮结果','正在核对答复')
+  await page.getByRole('alert').first().waitFor()
+  assert.ok(await button('读取本轮结果').isEnabled())
+  await v.reply()
+  await card('img-0001').getByText(/SVG 矢量图/).waitFor()
+  await check('decide','通过','正在保存决定')
+  await check('publish','另存排版副本','正在另存副本')
+  await button('用副本排版').waitFor()
+  assert.doesNotMatch(await status.innerText(),/正在/)
 })

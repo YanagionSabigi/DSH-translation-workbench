@@ -19,6 +19,12 @@ const name=(file:Material)=>editionName(file)+' / '+file.name+' · '+fileDate(fi
 const sourceOrder=(file:Material)=>file.name==='book.json'||file.name==='cache.json'||file.group==='issues'?0:1
 type Mutation=Exclude<VisualOperation,{kind:'open'}>
 type Change<T>=T extends Mutation?Omit<T,'token'>:never
+const activity:Record<Mutation['kind'],string>={
+  submit:'生成提示词',request:'生成提示词',retry:'生成返工提示词',receive:'核对答复',
+  screen:'准备初筛',readScreen:'核对初筛结果',cancelScreen:'取消初筛',
+  mark:'保存决定',decide:'保存决定',translation:'保存决定',upload:'核对替代图',
+  cancel:'恢复选择',recover:'恢复旧工单',publish:'另存副本',
+}
 const defaultSelection=(row:VisualRow):Selection=>({note:'',mode:row.kind==='image'?'auto':'redraw'})
 const rowEditable=(item:VisualRow,v?:VisualChoice)=>!v&&!item.editIssue&&(!!item.original||item.kind==='formula'&&!!item.quote.trim())
 
@@ -169,7 +175,8 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
   }
   const {selected,imageNote,formulaNote,view}=progress.draft
   const {page:index,filter:kind,suspects,query,compare}=view
-  const [busy,wait]=useState(false),[warning,warn]=useState(''),[receipt,show]=useState<Receipt>()
+  const [pending,wait]=useState<Mutation['kind']>(),[warning,warn]=useState(''),[receipt,show]=useState<Receipt>()
+  const busy=!!pending
   const fillDraft=useFillDraft(l.session,initial.source.key)
   const [editor,edit]=useState<VisualRow>(),[reject,rejecting]=useState<string>(),[cancel,confirm]=useState(false)
   const top=useRef<HTMLDivElement>(null),flight=useRef(false),returnTo=useRef<string>()
@@ -205,7 +212,7 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
   useVisualReply(l,data,screen,leaving,()=>act({kind:'readScreen'},true),warn)
   async function act(op:Change<Mutation>|{kind:'submit'},automatic=false){
     if(flight.current)return
-    flight.current=true;wait(true)
+    flight.current=true;wait(op.kind)
     if(!automatic){warn('');notify('');show(undefined)}
     try{
       const stamp=await progress.flush()
@@ -238,7 +245,7 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
       backToTop()
       return true
     }catch(e){warn(message(e));if(!automatic)backToTop();return false}
-    finally{flight.current=false;wait(false)}
+    finally{flight.current=false;wait(undefined)}
   }
   const searchText=query.trim().toLocaleLowerCase()
   const filtered=useMemo(()=>rows.filter(r=>
@@ -258,6 +265,8 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
   const outside=count-visible.filter(r=>r.id in selected).length
   const copy=data.coverage==='structure'||data.coverage==='markdown'
   const applyName=copy?'另存排版副本':'导出替换材料'
+  const status=pending?'正在'+(pending==='publish'&&!copy?'导出替换材料':activity[pending])+'…':
+    progress.dirty?'正在保存…':progress.confirmed?'进度已保存':progress.saved?'已自动保存':''
   const header=<div className="v-intro">
     <div className="v-title">
       <div><h3>{diff?'前后对比':titles[data.coverage]}</h3>
@@ -281,7 +290,7 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
           </button>
           {discard&&<button type="button" onClick={()=>askDiscard(false)}>取消</button>}
         </>:
-          <small role="status">{progress.dirty?'正在保存…':progress.confirmed?'进度已保存':progress.saved?'已自动保存':''}</small>}
+          <small role="status">{status}</small>}
         <button type="button" disabled={locked} onClick={()=>void progress.flush(true)}>保存进度</button>
       </>}
       {changed>0&&(copy||!blocked)&&!published&&<button type="button" className="primary" disabled={locked}
