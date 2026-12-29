@@ -1,7 +1,7 @@
 import type {DatabaseSync} from 'node:sqlite'
 import {join,posix} from 'node:path'
 import {ensure,WorkbenchError} from '../../contracts/index.ts'
-import {needsTranslation,type VisualCandidate,type VisualChoice,type VisualOperation,type VisualPublication,type VisualProgressChange,type VisualState} from '../../contracts/visual-review.ts'
+import {needsTranslation,placeholderCaption,type VisualCandidate,type VisualChoice,type VisualOperation,type VisualPublication,type VisualProgressChange,type VisualState} from '../../contracts/visual-review.ts'
 import {fingerprint} from '../state.ts'
 import {archivedVisuals} from './visual-archive.ts'
 import {VisualProgressStore} from './visual-progress.ts'
@@ -16,6 +16,9 @@ type RecordRow={revision:number,state:string,last_action:string}
 type Action=Exclude<VisualOperation,{kind:'open'|'submit'}>
 const expired='图文底稿、证据或审核记录已变化。请刷新后再操作。'
 const pending='请先完成本轮复核，或撤回尚未返回的请求。'
+const canRecover=(state:RecordState)=>!state.number&&!state.current&&!state.published&&
+  !Object.keys(state.choices).length&&!Object.keys(state.translations??{}).length
+const recheck=new Set<Action['kind']>(['recover','screen','readScreen','publish','request','retry','receive','upload'])
 
 function edit(home:Home,book:Inventory,state:RecordState,op:Action,library:ProjectMaterials,answerSha?:string){
   const {current,choices,translations}=state
@@ -148,6 +151,7 @@ function edit(home:Home,book:Inventory,state:RecordState,op:Action,library:Proje
     if(issue&&op.vote!=='keep')throw new WorkbenchError('MATH',issue+'请保留原式并结束此项。')
     if(op.vote==='approve'){
       const candidate=task.candidate
+      ensure(!placeholderCaption(candidate),'INPUT','旧候选的图注含占位文字，请打回重做或保留原图。')
       if(candidate.kind==='image'){
         try{candidateFile(home,candidate)}
         catch{throw new WorkbenchError('STALE','本轮图片或源码已变化或缺失，无法通过。请打回重做，下一轮会保留原图。')}
@@ -214,11 +218,16 @@ export class VisualReviews{
       if(match&&paths.has('media/'+match[1]+'.svg'))return result.checks.find(c=>c.path==='图文决定.json')?.sha
     }
   }
+  private workingBook(home:Home,key:string){
+    const identity=fingerprint([home.dir,home.scope,home.input,key])
+    const book=this.last?.identity===identity?this.last.book:visualInventory(home,key,this.origin(home,key))
+    ensure(describe(home,join(home.root,book.source.path),book.source.group).item.key===key,'STALE',expired)
+    return book
+  }
   // Probe only the bound reply. Reading or importing a changed answer still
   // goes through the full evidence, ownership and revision checks in run().
   signal(home:Home,key:string,token:string,requestId:string){
-    const identity=fingerprint([home.dir,home.scope,home.input,key])
-    const book=this.last?.identity===identity?this.last.book:visualInventory(home,key,this.origin(home,key))
+    const book=this.workingBook(home,key)
     const saved=this.db.prepare("SELECT revision, json_extract(state,'$.current.requestId') AS id,"+
       " json_extract(state,'$.current.directory') AS directory, json_extract(state,'$.screen.requestId') AS screenId,"+
       " json_extract(state,'$.screen.directory') AS screenDir FROM visual_reviews WHERE scope=?").get(book.scope)
@@ -228,9 +237,7 @@ export class VisualReviews{
     return visualSignal(home,String(saved.directory),'图文答复.json')
   }
   save(home:Home,key:string,token:string,change:VisualProgressChange){
-    const identity=fingerprint([home.dir,home.scope,home.input,key])
-    const book=this.last?.identity===identity?this.last.book:visualInventory(home,key,this.origin(home,key))
-    ensure(describe(home,join(home.root,book.source.path),book.source.group).item.key===key,'STALE',expired)
+    const book=this.workingBook(home,key)
     this.db.exec('BEGIN IMMEDIATE')
     try{
       const saved=this.db.prepare('SELECT revision,state FROM visual_reviews WHERE scope=?').get(book.scope) as RecordRow|undefined
@@ -294,14 +301,18 @@ export class VisualReviews{
         let output:Output|undefined
         try{
           ensure((get()?.revision??0)===revision,'STALE',expired)
-          if(op.kind==='recover')ensure(!saved&&!this.progress.read(scope)?.items.length,'STALE','此版已有审核记录或未提交的意见，不能覆盖。')
+          if(op.kind==='recover')ensure(canRecover(state)&&!this.progress.read(scope)?.items.length,'STALE','此版已有审核记录或未提交的意见，不能覆盖。')
+          if(op.kind==='mark'||op.kind==='upload'||op.kind==='request'){
+            const ids=op.kind==='request'?new Set(op.items.map(t=>t.id)):new Set([op.id])
+            ensure(!this.progress.read(scope)?.items.some(t=>ids.has(t.id)),
+              'STALE','本项已有未提交的意见，请刷新核对最新进度。')
+          }
           const previous=state.current
           const mutation:Action=op.kind==='submit'?{kind:'request',token:op.token,...this.progress.forSubmission(scope,op.stamp)}:op
           output=edit(home,book,state,mutation,library,answerSha)
-          if(mutation.kind==='request')this.progress.transfer(book,state.current!,false)
+          if(op.kind==='submit')this.progress.transfer(book,state.current!,false)
           if(mutation.kind==='cancel')this.progress.transfer(book,previous!,true)
-          if(mutation.kind==='recover'||mutation.kind==='screen'||mutation.kind==='readScreen'||mutation.kind==='publish'||mutation.kind==='request'||mutation.kind==='retry'||mutation.kind==='receive'||mutation.kind==='upload')
-            ensure(load().scope===scope,'STALE',expired)
+          if(recheck.has(mutation.kind))ensure(load().scope===scope,'STALE',expired)
           if(output){
             ensure(reviewedOutput(home,output),'STALE','保存时图文发生变化，请核对后重试。')
             state.published=output.publication
@@ -340,7 +351,7 @@ export class VisualReviews{
       for(const task of state.current?.items??[])register(task.candidate)
     }
     const progress=this.progress.read(scope)
-    const archives=op.kind==='open'&&!saved&&!progress?.items.length?archivedVisuals(home,book).map(item=>item.file):[]
+    const archives=canRecover(state)&&!progress?.items.length?archivedVisuals(home,book).map(item=>item.file):[]
     return {source,coverage,rows,skipped,badIndices,duplicateIds,token:token(revision),...state,
       ...(progress?{progress}:{}),...(archives.length?{archives}:{})}
   }

@@ -859,3 +859,65 @@ test('a stale window can download its unsaved notes and reload without overwriti
   assert.equal(await label('选择 img-0001').isChecked(),false)
   await click('返回任务')
 })
+
+test('automatic import retries a complete reply when its listed drawing arrives later',async t=>{
+  const {label,click,card,page,v,b}=await setup(t,630)
+  await label('选择 img-0001').check()
+  await click('生成修改提示词')
+  await page.getByText(/等待 1 项结果/).waitFor()
+  const order=v.open().current,dir=join(b.cwd,order.directory)
+  const answer=join(dir,'图文答复.json')
+  writeFileSync(answer,JSON.stringify({request_id:order.requestId,items:[
+    {id:'img-0001',kind:'image',caption:'图 4',drawing:'html',reason:'已重绘'}]}))
+  await page.getByRole('alert').first().waitFor()
+  assert.equal(v.open().current.status,'waiting')
+  writeFileSync(join(dir,'重绘','img-0001.html'),'<meta charset="utf-8"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 100"><path d="M0 80L110 20" stroke="red" stroke-width="4" fill="none"/></svg>')
+  await card('img-0001').getByText(/SVG 矢量图/).waitFor()
+  assert.equal(v.open().current.status,'compare')
+  assert.deepEqual(v.open().choices,{})
+})
+
+test('screen and revision replies written together both arrive without touching decisions',async t=>{
+  const {label,click,card,page,v,b,chat}=await setup(t,665)
+  await click('模型初筛')
+  await page.getByText(/等待初筛/).waitFor()
+  await chat.fill('')
+  await label('选择 img-0001').check()
+  await click('生成修改提示词')
+  await page.getByText(/等待 1 项结果/).waitFor()
+  const {current,screen}=v.open()
+  writeFileSync(join(b.cwd,screen.directory,'初筛答复.json'),JSON.stringify({request_id:screen.requestId,
+    items:screen.ids.map(id=>({id,kind:'uncertain',reason:'未找到图注'}))}))
+  writeFileSync(join(b.cwd,current.directory,'图文答复.json'),JSON.stringify({request_id:current.requestId,items:[
+    {id:'img-0001',kind:'text',content:'图表的可读内容',caption:'图 4',reason:'未找到图注'}]}))
+  await card('img-0001').getByText('图表的可读内容',{exact:true}).waitFor()
+  assert.doesNotMatch(await card('img-0001').innerText(),/未找到图注|本轮说明/)
+  await click('保留原图')
+  await click('查看原清单')
+  await card('img-0003').getByText('待判断',{exact:true}).waitFor()
+  assert.doesNotMatch(await card('img-0003').innerText(),/未找到图注/)
+  assert.deepEqual(v.open().choices,{'img-0001':{mode:'keep'}})
+})
+
+test('a legacy placeholder-only caption cannot be approved as an unseen edit',async t=>{
+  const {v,b,button,click,card,page}=await setup(t,670)
+  const id='img-0003',base=v.open()
+  const order=v.run({kind:'request',token:base.token,items:[{id,mode:'auto',note:'还原公式'}]})
+  const db=new DatabaseSync(join(b.dir,'store','publication.sqlite'))
+  try{
+    const {scope,state}=db.prepare('SELECT scope,state FROM visual_reviews').get()
+    const record=JSON.parse(state)
+    record.current.status='compare'
+    record.current.items[0].candidate={kind:'text',content:'$x$',caption:'未找到图注',reason:'公式'}
+    db.prepare('UPDATE visual_reviews SET state=? WHERE scope=?').run(JSON.stringify(record),scope)
+  }finally{db.close()}
+  const decide=vote=>v.run({kind:'decide',token:order.token,id,vote})
+  assert.throws(()=>decide('approve'),/占位/)
+  await click('刷新')
+  await page.getByText('前后对比',{exact:true}).waitFor()
+  assert.doesNotMatch(await card(id).innerText(),/未找到图注/)
+  assert.ok(await button('通过').isDisabled())
+  await click('保留原图')
+  await page.getByText('已保留原图',{exact:true}).waitFor()
+  assert.deepEqual(v.open().choices,{[id]:{mode:'keep'}})
+})

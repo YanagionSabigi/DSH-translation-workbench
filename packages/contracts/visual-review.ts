@@ -2,6 +2,7 @@ import {z} from 'zod'
 import {id,sha} from './index.ts'
 import type {Material} from './book-material.ts'
 
+export const visualPlaceholder=(value?:string)=>!!value&&/^(?:未提供|未找到|没有|缺少|无)(?:图注|现成译文|本轮建议|此版本)。?$/.test(value.trim())
 export const visualId=z.string().regex(/^[a-zA-Z0-9_-]{1,96}$/)
   .refine(s=>!/^(con|prn|aux|nul|com[1-9]|lpt[1-9]|__proto__|constructor|prototype)$/i.test(s)&&!Object.hasOwn(Object.prototype,s))
 const text=(n:number)=>z.string().max(n).refine(s=>s.isWellFormed()&&!/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(s))
@@ -116,6 +117,9 @@ export type VisualCandidate=(
   |{kind:'formula',syntax:'tex'|'typst',expression:string,tex:string,reason:string}
   |{kind:'text',content:string,rows?:string[][],caption:string,reason:string,header?:boolean}
 )&{translation?:VisualTranslation}
+// Previously stored candidates predate the reply validator. Uploads keep the source caption.
+export const placeholderCaption=(candidate:VisualCandidate)=>candidate.kind!=='formula'&&
+  !(candidate.kind==='image'&&candidate.origin==='user_upload')&&visualPlaceholder(candidate.caption)
 export type VisualChoice={mode:'keep'}|{mode:'omit'}|(z.infer<typeof edit>&{tex:string})|
   {mode:'accepted',candidate:VisualCandidate,round:number}
 export type VisualTask=z.infer<typeof task>&{candidate?:VisualCandidate,vote?:'approve'|'redo'|'keep',feedback?:string}

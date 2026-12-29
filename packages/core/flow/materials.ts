@@ -75,7 +75,7 @@ export function scan(home:Home){
         if(entry.isDirectory()&&depth>0){
           if(group==='work'&&entry.name==='证据')walk(dir,entry.name,'proof',0)
           else if(entry.name==='源码'&&label.startsWith('图文修订-'))continue
-          else if(!/^(?:media|assets|images|node_modules|__pycache__|fonts|ocr|原图|上一版|重绘|候选|图文工单-[a-f0-9]+)$/i.test(entry.name))
+          else if(!/^(?:media|assets|images|node_modules|__pycache__|fonts|ocr|原图|上一版|重绘|候选|图文(?:工单|初筛)-[a-f0-9]+)$/i.test(entry.name))
             walk(dir,entry.name,group,depth-1)
           continue
         }

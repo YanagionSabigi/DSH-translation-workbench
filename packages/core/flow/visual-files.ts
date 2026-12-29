@@ -4,7 +4,7 @@ import {basename,extname,join,relative,sep} from 'node:path'
 import {crc32,inflateSync} from 'node:zlib'
 import {ensure,WorkbenchError} from '../../contracts/index.ts'
 import {textLimit,type Material,type MaterialGroup} from '../../contracts/book-material.ts'
-import {textAnswer,visualAnswer,visualAnswerSchema,type VisualCandidate,type VisualChoice,type VisualRound,type VisualRow,type VisualTask,type VisualPublication,type VisualTranslationDecision} from '../../contracts/visual-review.ts'
+import {textAnswer,visualAnswer,visualAnswerSchema,visualPlaceholder,type VisualCandidate,type VisualChoice,type VisualRound,type VisualRow,type VisualTask,type VisualPublication,type VisualTranslationDecision} from '../../contracts/visual-review.ts'
 import {unwrapJsonText} from '../../contracts/review-round.ts'
 import {code} from '../../contracts/round-instructions.ts'
 import {formulaInput} from '../../math/formula-input.ts'
@@ -271,7 +271,7 @@ export function receiveVisual(home:Home,book:Inventory,current:StoredRound,expec
   const rows=new Map(book.rows.map(row=>[row.id,row]))
   const translation=(row:VisualRow,reply:{translation_proposal?:string})=>{
     const current=row.current_translation,proposal=reply.translation_proposal
-    if(!current?.trim()||!proposal?.trim()||current.trim()===proposal.trim())return {}
+    if(!current?.trim()||visualPlaceholder(current)||!proposal?.trim()||current.trim()===proposal.trim())return {}
     return {translation:{current,previous:row.previous_translation,proposal}}
   }
   const entries=current.items.map(task=>{
@@ -279,6 +279,8 @@ export function receiveVisual(home:Home,book:Inventory,current:StoredRound,expec
     ensure(row,'INPUT',incomplete)
     ensure(reply&&(reply.kind==='text'?row.kind==='image'&&(task.mode==='text'||task.mode==='auto'):
       task.mode!=='text'&&row.kind===reply.kind),'INPUT',incomplete)
+    ensure(reply.kind==='formula'||!visualPlaceholder(reply.caption),'INPUT','条目 '+task.id+' 的图注含占位文字，请填写真实图注或留空。')
+    ensure(!visualPlaceholder(reply.translation_proposal),'INPUT','条目 '+task.id+' 的译文建议含占位文字，请填写真实建议或省略该字段。')
     const original=book.files.get(task.id)
     if(original)evidence(home,join(child(dir,'原图'),task.id+extname(original.item.name).toLowerCase()),original.sha)
     if(reply.kind==='formula'){

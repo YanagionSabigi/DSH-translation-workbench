@@ -1,5 +1,5 @@
 import React,{useMemo,useState} from 'react'
-import type {VisualRow,VisualChoice,VisualCandidate,VisualTask,VisualTranslationDecision} from '../../contracts/visual-review.ts'
+import {placeholderCaption,visualPlaceholder,type VisualRow,type VisualChoice,type VisualCandidate,type VisualTask,type VisualTranslationDecision} from '../../contracts/visual-review.ts'
 import {formulaInput,type FormulaInput} from '../../math/formula-input.ts'
 import {notation} from '../../math/notation.ts'
 import {message,type Library} from './library.ts'
@@ -21,9 +21,8 @@ function MathProof({input,display,alt,source=true}:{input:FormulaInput,display:b
 }
 
 // Older checklists can contain literal placeholders in addition to empty fields.
-const emptyField=/^(?:未提供|未找到|没有|缺少|无)(?:图注|现成译文|本轮建议|此版本)。?$/
 function present(value?:string){
-  if(value?.trim()&&!emptyField.test(value.trim()))return value
+  if(value?.trim()&&!visualPlaceholder(value))return value
 }
 export function evidenceText(value?:string){
   if(!value)return
@@ -150,7 +149,8 @@ type TranslationProps={
 export function Translation({row,candidate,decision,busy,needsVote,translate}:TranslationProps){
   const previous=present(decision?.previous??row.previous_translation)
   const current=present(decision?.current??row.current_translation)
-  const proposal=present(decision?.proposal??candidate?.translation?.proposal)
+  // Old rounds may already contain a literal proposal. A reviewer must see it in full before voting.
+  const proposal=decision?.proposal??candidate?.translation?.proposal
   if(!current&&!previous&&!proposal&&!decision&&!needsVote)return null
   return <div className="v-detail v-translation">
     <b>译文对照</b>
@@ -171,10 +171,11 @@ export function Comparison({library,row,task,busy,decide,keep,editing,setEditing
   library:Library,keep:()=>void,task:VisualTask,decide:(vote:'approve'|'redo'|'keep'|null,note?:string)=>void,
   editing:boolean,setEditing:(v:boolean)=>void}){
   const [note,write]=useState('')
-  const candidate=task.candidate!
+  const candidate=task.candidate!,reason=evidenceText(candidate.reason)
   const [rendered,record]=useState<{key:string,visible:boolean}>()
   const key=candidate.kind==='image'?candidate.image.key:undefined
   const visible=!key||rendered?.key===key&&rendered.visible
+  const invalid=placeholderCaption(candidate)
   const done=task.vote==='approve'||task.vote==='keep'
   const retained=row.kind==='image'?'保留原图':'保留原式'
   return <article className={'v-card v-compare'+(done&&!needsVote?' is-decided':'')} data-visual-id={row.id}>
@@ -187,6 +188,7 @@ export function Comparison({library,row,task,busy,decide,keep,editing,setEditing
       <div className="v-panel v-proposed"><h4>{candidate.kind==='image'&&candidate.origin==='user_upload'?'用户上传':'本轮 AI'}</h4>
         <Proof library={library} row={row} candidate={candidate} onRendered={image=>key&&record({key,visible:hasInk(image)})}/>
         {candidate.kind==='image'&&candidate.origin==='user_upload'&&<small>用户上传替代图 · SHA-256 {candidate.sha}</small>}
+        {invalid&&!task.vote&&<p role="alert" className="v-warn">旧候选的图注含占位文字，请打回重做或保留原图。</p>}
         {!visible&&rendered?.key===key&&<p role="alert" className="v-warn">成图为空或无法核验，请打回重做。</p>}
       </div>
     </div>
@@ -194,7 +196,7 @@ export function Comparison({library,row,task,busy,decide,keep,editing,setEditing
     <div className="v-decision">
       <div>
         {task.note&&<p><b>修改说明</b>　{task.note}</p>}
-        <p><b>本轮说明</b>　{candidate.reason}</p>
+        {reason&&<p><b>本轮说明</b>　{reason}</p>}
         {task.feedback&&<p className="v-warn"><b>打回意见</b>　{task.feedback}</p>}
       </div>
       {row.editIssue&&task.vote!=='keep'&&<div>
@@ -205,7 +207,7 @@ export function Comparison({library,row,task,busy,decide,keep,editing,setEditing
       {!row.editIssue&&!task.vote&&!editing&&<div className="v-actions">
         <button type="button" disabled={busy} onClick={()=>decide('keep')}>{retained}</button>
         <button type="button" disabled={busy} onClick={()=>setEditing(true)}>打回重做</button>
-        <button type="button" className="primary" disabled={busy||!visible} onClick={()=>decide('approve')}>通过</button>
+        <button type="button" className="primary" disabled={busy||!visible||invalid} onClick={()=>decide('approve')}>通过</button>
       </div>}
     </div>
     {editing&&<div className="v-response">

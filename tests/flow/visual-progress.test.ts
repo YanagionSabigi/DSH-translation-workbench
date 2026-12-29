@@ -204,3 +204,72 @@ test('a fresh host offers an original matching work order but only reattaches it
   assert.deepEqual(withdrawn.progress!.items,items)
   assert.ok(!p.open().archives?.length)
 })
+
+test('screening first, including a cancelled screen, does not hide the only recoverable old order',async t=>{
+  const prior=await manuscript(t),state=prior.open()
+  const job=prior.run({kind:'request',token:state.token,items:[{id:state.rows[0].id,note:'保留旧意见',mode:'auto'}]}).current!
+  const p=await manuscript(t)
+  cpSync(join(prior.cwd,job.directory),join(p.cwd,job.directory),
+    {recursive:true,filter:path=>!path.endsWith('图文答复.schema.json')})
+  const opened=p.open(),key=opened.archives![0].key
+  const started=p.run({kind:'screen',token:opened.token})
+  const stopped=p.run({kind:'cancelScreen',token:started.token})
+  assert.equal(stopped.archives?.[0]?.key,key)
+  const again=p.run({kind:'screen',token:stopped.token}),screen=again.screen!
+  writeFileSync(join(p.cwd,screen.directory,'初筛答复.json'),JSON.stringify({request_id:screen.requestId,
+    items:screen.ids.map(id=>({id,kind:'formula',reason:'数学片段'}))}))
+  const screened=p.run({kind:'readScreen',token:again.token})
+  assert.equal(screened.archives?.[0]?.key,key)
+  await p.resume()
+  const fresh=p.open()
+  assert.equal(fresh.archives?.[0]?.key,key)
+  const restored=p.run({kind:'recover',token:fresh.token,key})
+  assert.deepEqual(restored.screen,screened.screen)
+  assert.equal(restored.current!.items[0].note,'保留旧意见')
+  const cancelled=p.run({kind:'cancel',token:restored.token})
+  assert.equal(cancelled.archives,undefined)
+  assert.throws(()=>p.run({kind:'recover',token:cancelled.token,key}),/已有审核/)
+})
+
+test('a client without a draft stamp cannot consume a newer overlapping selection or mark it',async t=>{
+  const p=await manuscript(t),{token,rows}=p.open(),id=rows[0].id
+  const view={page:0,query:'',filter:'all' as const,compare:false,suspects:false}
+  const saved=p.save(token,{view,put:[{id,mode:'auto',note:'新意见'}],remove:[],imageNote:'全局',formulaNote:''})
+  assert.throws(()=>p.run({kind:'request',token,items:[{id,mode:'redraw',note:'旧意见'}]}),/进度|未提交/)
+  assert.throws(()=>p.run({kind:'mark',token,id,choice:{mode:'keep'}}),/进度|未提交/)
+  assert.deepEqual(p.open().progress?.stamp,saved.stamp)
+  const other=p.run({kind:'request',token,items:[{id:rows[1].id,mode:'auto',note:'另一项'}]})
+  assert.equal(other.progress!.stamp,saved.stamp)
+  assert.equal(other.progress!.items[0].note,'新意见')
+})
+
+test('screen tasks, contracts and replies are private to the review, never listed as manuscript drafts',async t=>{
+  const p=await manuscript(t),before=p.open(),state=p.run({kind:'screen',token:before.token})
+  writeFileSync(join(p.cwd,state.screen!.directory,'初筛答复.json'),'{}')
+  const publicFiles=p.send({command:'list'}).items
+  assert.deepEqual(publicFiles.filter(row=>row.path.startsWith(state.screen!.directory+'/')),[])
+})
+
+test('placeholder-only captions and translations never become invisible changes',async t=>{
+  const p=await manuscript(t),initial=p.open(),id=initial.rows[0].id
+  const sent=p.run({kind:'request',token:initial.token,items:[{id,mode:'auto',note:''}]})
+  const file=join(p.cwd,sent.current!.directory,'图文答复.json')
+  const incoming=(caption:string)=>writeFileSync(file,JSON.stringify({request_id:sent.current!.requestId,items:[
+    {id,kind:'text',content:'$x$',caption,reason:'核对公式'}]}))
+  incoming('未找到图注')
+  assert.throws(()=>p.run({kind:'receive',token:sent.token}),/图注/)
+  assert.equal(p.open().current!.status,'waiting')
+  incoming('')
+  assert.equal(p.run({kind:'receive',token:sent.token}).current!.status,'compare')
+  const dir=join(p.chat,'校样')
+  mkdirSync(dir)
+  writeFileSync(join(dir,'核查清单.json'),JSON.stringify({inventory:'all',items:[
+    {kind:'formula',id:'e',quote:'x',current_translation:'现成内容',page:4,reason:'核对'}]}))
+  const key=p.send({command:'visual_sources'}).items.find(r=>r.name==='核查清单.json')!.key
+  const run=(operation:VisualOperation)=>p.send({command:'visual',key,operation})
+  const job=run({kind:'request',token:run({kind:'open'}).token,items:[{id:'e',note:''}]})
+  writeFileSync(join(p.cwd,job.current!.directory,'图文答复.json'),JSON.stringify({
+    request_id:job.current!.requestId,items:[{id:'e',kind:'formula',syntax:'tex',expression:'x',reason:'复核',translation_proposal:'无图注'}]}))
+  assert.throws(()=>run({kind:'receive',token:job.token}),/译文/)
+  assert.deepEqual(run({kind:'open'}).choices,{})
+})

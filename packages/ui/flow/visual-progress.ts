@@ -118,11 +118,11 @@ export function useReadingPosition(root:RefObject<HTMLElement>,initial:VisualSta
 // Never send a message or approve a proposal here. Stat the current order
 // while visible. A new file version uses the same reader as a manual click.
 export function useVisualReply(l:Library,data:VisualState,order:{requestId:string,answerKey?:string}|undefined,
-  paused:boolean,receive:()=>Promise<void>,warn:(s:string)=>void){
+  paused:boolean,receive:()=>Promise<boolean|undefined>,warn:(s:string)=>void){
   const live=useRef({paused,receive})
   live.current={paused,receive}
   const request=order?.requestId,read=order?.answerKey
-  const attempted=useRef<string>()
+  const attempt=useRef<{key:string,count:number,next:number}>()
   useEffect(()=>{
     if(!request||request.startsWith('user-upload-'))return
     let stopped=false,probing=false
@@ -133,10 +133,16 @@ export function useVisualReply(l:Library,data:VisualState,order:{requestId:strin
       try{
         const {key}=await l.visualSignal(data.source,data.token,request!)
         if(paused())return
-        if(!key){attempted.current=undefined;return}
-        if(key===read||attempted.current===key)return
-        attempted.current=key
-        await live.current.receive()
+        if(!key){attempt.current=undefined;return}
+        const last=attempt.current?.key===key?attempt.current:undefined
+        if(key===read||last&&Date.now()<last.next)return
+        const accepted=await live.current.receive()
+        // A second reply can arrive while another file is being imported.
+        // A busy reader returns undefined. A delayed drawing or partial file
+        // retries with backoff even when the JSON itself has not changed.
+        if(accepted===undefined)return
+        const count=(last?.count??0)+1
+        attempt.current={key,count,next:accepted?Infinity:Date.now()+Math.min(60000,1000*2**Math.min(count,6))}
       }catch(e){if(!stopped)warn(message(e))}
       finally{probing=false}
     }

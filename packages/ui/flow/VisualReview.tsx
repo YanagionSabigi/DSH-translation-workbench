@@ -205,18 +205,19 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
   useVisualReply(l,data,screen,leaving,()=>act({kind:'readScreen'},true),warn)
   async function act(op:Change<Mutation>|{kind:'submit'},automatic=false){
     if(flight.current)return
-    flight.current=true;wait(true);warn('');notify('');show(undefined)
+    flight.current=true;wait(true)
+    if(!automatic){warn('');notify('');show(undefined)}
     try{
       const stamp=await progress.flush()
       const result=await l.visual(data.source,op.kind==='submit'?{kind:'submit',token:data.token,stamp:stamp!}:{...op,token:data.token})
       if(!top.current)return
-      progress.accept(result);set(result);confirm(false);rejecting(undefined)
+      progress.accept(result);set(result);confirm(false);rejecting(undefined);warn('')
       if(op.kind==='screen'){
         fill(result.screen!.prompt)
         if(['mathImage','restore','realImage','uncertain'].includes(kind))reset()
         return
       }
-      if(op.kind==='cancelScreen'||op.kind==='readScreen')return
+      if(op.kind==='cancelScreen'||op.kind==='readScreen')return true
       if(automatic)notify('已自动读取本轮结果，请复核候选。')
       else if(op.kind==='receive'&&current?.status==='compare')
         notify(result.token===data.token?'已重新读取，本轮结果没有变化。':'已重新读取，请复核更新后的候选。')
@@ -233,9 +234,10 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
       }
       if(op.kind==='upload'||op.kind==='receive'&&current?.status==='waiting')
         progress.view({...startView,compare:true,anchor:undefined})
-      if(op.kind==='receive'&&current?.status==='compare')return
+      if(op.kind==='receive'&&current?.status==='compare')return true
       backToTop()
-    }catch(e){warn(message(e));if(!automatic)backToTop()}
+      return true
+    }catch(e){warn(message(e));if(!automatic)backToTop();return false}
     finally{flight.current=false;wait(false)}
   }
   const searchText=query.trim().toLocaleLowerCase()
@@ -312,7 +314,7 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
           <small>{cancel?'撤回后保留选择和修改说明，旧答复不再自动读取。':'答复写入后自动读取'}</small>
           <details><summary>查看请求和输出位置</summary>
             <small>{current.directory}/图文答复.json</small>
-            <ul>{current.items.map(t=><li key={t.id}>{t.id}　{t.note||catalog.get(t.id)?.caption||catalog.get(t.id)?.quote}</li>)}</ul>
+            <ul>{current.items.map(t=><li key={t.id}>{t.id}　{t.note||evidenceText(catalog.get(t.id)?.caption)||evidenceText(catalog.get(t.id)?.quote)}</li>)}</ul>
           </details>
         </div>
         <div className="v-actions">

@@ -1,5 +1,6 @@
 import React from 'react'
 import type {ScreenFinding,VisualRow,VisualScreen} from '../../contracts/visual-review.ts'
+import {evidenceText} from './VisualContent.tsx'
 import type {Selection} from './visual-progress.ts'
 
 const names:Record<ScreenFinding['kind'],string>={
@@ -21,7 +22,8 @@ export function screenGroup(finding?:ScreenFinding){
 }
 
 export function ScreenLabel({finding}:{finding:ScreenFinding}){
-  return <div className="v-screen-label"><b>{names[finding.kind]}</b><span>{finding.reason}</span></div>
+  const reason=evidenceText(finding.reason)
+  return <div className="v-screen-label"><b>{names[finding.kind]}</b>{reason&&<span>{reason}</span>}</div>
 }
 
 type Props={
