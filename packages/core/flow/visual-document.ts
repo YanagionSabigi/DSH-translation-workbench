@@ -10,7 +10,7 @@ export type Translations=WeakMap<object,Translation>
 export type Occurrence=Partial<Translation>&{
   kind:'image'|'formula',page:number|null,location:string,quote:string,caption:string,
   display:boolean,source?:Asset,reason?:string,suspect?:boolean,syntax?:'tex'|'typst',editIssue?:string,
-  context?:string,captionPart?:boolean,
+  context?:string,captionPart?:boolean,inlineCaption?:string,
 }
 export type TextReplacement={content:string,rows?:string[][],header?:boolean,caption:string}
 export type Replacement={omit?:boolean,tex?:string,asset?:Asset,caption?:string,keep?:boolean,text?:TextReplacement}
@@ -61,7 +61,7 @@ function transcriptionIssue(asset?:ScanAsset){
   return ''
 }
 
-function captionText(caption:string){return caption.trim().replace(/\s*(?:\r\n?|\n)\s*/g,' ')}
+export function captionText(caption:string){return caption.trim().replace(/\s*(?:\r\n?|\n)\s*/g,' ')}
 function markdownCaption(caption:string){
   return captionText(caption).replace(/[!-\/:-@\[-`{-~]/g,'\\$&')
 }
@@ -94,13 +94,13 @@ export function checkText(row:{display:boolean,caption:string},text:TextReplacem
   if(text.rows)for(const row of text.rows)for(const cell of row)check(cell)
   else check(text.content)
 }
+function inlineLabel(parts:Inline[]){return parts.map(p=>p.text??'').join('').trim()}
 function captionParts(block:Illustrated,caption:string){
   const parts=block.inline
-  const plain=parts.filter(p=>p.text?.trim())
-  const label=plain.map(p=>p.text).join('').trim()
   // When the literal caption is retained, the original run boundaries,
   // styles, note references and attachment identities must travel with it.
-  if(caption&&caption===label)return parts
+  if(caption&&caption===inlineLabel(parts))return parts
+  const plain=parts.filter(p=>p.text?.trim())
   ensure(!parts.some(p=>p.asset||p.note&&p.text||p.label&&!p.note),'IMAGE',complexCaption)
   if(!plain.length)return caption?[{text:caption},...parts]:parts
   if(plain.length===1&&caption)return parts.map(p=>p===plain[0]?{...p,text:caption}:p)
@@ -228,7 +228,7 @@ export function visitBook(book:Book,visit:Visit,translations?:Translations){
   function body(blocks:Block[],location:string){
     return blocks.flatMap((block:Illustrated)=>{
       const a=block.asset,page=a?.page??(block.page_unknown?null:block.page??null)
-      const label=block.inline.map(p=>p.text??'').join('').trim()
+      const label=inlineLabel(block.inline)
       const reason=typeof block.reason==='string'?block.reason.slice(0,4000):''
       const suspect=block.suspect===true
       if(block.kind==='formula'){
@@ -252,7 +252,7 @@ export function visitBook(book:Book,visit:Visit,translations?:Translations){
       }
       if(['figure','image','table-image'].includes(block.kind)){
         const caption=[block.caption,block.image_caption,label].find(v=>typeof v==='string'&&v.trim())||''
-        const result=visit({kind:'image',page,location,display:true,source:a,caption,quote:a?.alt??'',suspect,reason,
+        const result=visit({kind:'image',page,location,display:true,source:a,caption,inlineCaption:label,quote:a?.alt??'',suspect,reason,
           context:caption,...(caption===label?single(block.inline):undefined)})
         let kept=false,edited=false
         block.inline=parts(block.inline,page,location+' · 图注',item=>{
@@ -286,7 +286,7 @@ export function visitBook(book:Book,visit:Visit,translations?:Translations){
         }else if(label){
           // An independent formula edit must update exact mirrors of the
           // inline caption. A descriptive alt may be different and stays so.
-          const revised=block.inline.map(p=>p.text??'').join('').trim()
+          const revised=inlineLabel(block.inline)
           if(revised!==label){
             if(typeof block.caption==='string'&&block.caption.trim()===label)block.caption=revised
             if(typeof block.image_caption==='string'&&block.image_caption.trim()===label)block.image_caption=revised

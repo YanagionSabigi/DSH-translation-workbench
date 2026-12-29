@@ -1,7 +1,7 @@
 import {ensure} from '../../contracts/index.ts'
 import type {VisualRow} from '../../contracts/visual-review.ts'
 import {notation} from '../../math/notation.ts'
-import {markdownText,visitMarkdown,type Occurrence,type Visit} from './visual-document.ts'
+import {captionText,markdownText,visitMarkdown,type Occurrence,type Visit} from './visual-document.ts'
 
 // Private to the verified publication record. A manuscript or answer cannot
 // supply its own numbers or attach an unrelated edition as "previous".
@@ -21,11 +21,12 @@ export function revision(rows:VisualRow[],visit:Visit,origin:Origin|undefined,ma
   }
   const apply:Visit=item=>{
     const row=rows[index++],change=visit(item)
-    // An entire caption is replaced or omitted with its parent. The book
-    // walker still visits the old children to check for independent decisions.
+    // The walker still checks independent decisions on deleted children.
+    // A retained inline caption moves after the restored content with its
+    // original runs. Only its children can supply the old occurrence numbers.
     if(item.captionPart&&replacedCaption)return change
     const caption=change?.caption!==undefined&&item.caption!==change.caption
-    if(!item.captionPart)replacedCaption=!!(change?.omit||change?.text||caption)
+    if(!item.captionPart)replacedCaption=!!(change?.omit||caption)
     if(change?.omit)return change
     if(change?.text){
       const text=change.text
@@ -37,7 +38,11 @@ export function revision(rows:VisualRow[],visit:Visit,origin:Origin|undefined,ma
       else{
         if(text.rows)for(const line of text.rows)for(const cell of line)formulas(cell)
         else formulas(text.content)
-        formulas(text.caption)
+        if(item.display){
+          const label=captionText(text.caption)
+          replacedCaption=label!==item.inlineCaption
+          if(replacedCaption)formulas(label)
+        }
       }
     }else{
       const value=item.kind==='formula'?change?.tex??item.quote:change?.asset?.path
