@@ -74,7 +74,11 @@ test('initialComplete · card predicate excludes incomplete projects and survive
     ['completed quick with an exempt keep unit',{},true],
     ['imported completed quick',{origin:'AiNiee 文字缓存'},true],
     ['sample',{sample:true},false],
-    ['professional mode',{mode:'pro'},false],
+    ['trial results only',{run:{status:'done',scope:{role:'translate',pages:{first:1,last:3}}}},false],
+    ['completed professional mode',{mode:'pro'},true],
+    ['all units are preserved, no translation',{units:[{keep:true,target:'100%'}]},false],
+    ['blank target',{units:[{...translated,target:' '}]},false],
+    ['reflow fallback in a translated project',{units:[{...translated,sourceFallback:true}]},false],
     ['reflow source mirror',{mode:'reflow'},false],
     ['empty project',{units:[]},false],
     ['partial project',{units:[{...translated,target:'',initial:undefined}]},false],
@@ -105,7 +109,8 @@ test('initialComplete · real imported, partial, sample and reflow projects',asy
   assert.equal(f.v.initialComplete,false)
   await f.start('pro',{kind:'folder',title:'专业导入项目',upload})
   assert.equal(f.v.ready,f.v.total)
-  assert.equal(f.v.initialComplete,false)
+  assert.equal(f.v.initialComplete,true)
+  assert.equal((await f.send('list')).find((c:any)=>c.id===f.v.id).initialComplete,true)
   await f.start('reflow')
   assert.equal(f.v.ready,f.v.total)
   assert.equal(f.v.initialComplete,false)
@@ -115,6 +120,39 @@ test('initialComplete · real imported, partial, sample and reflow projects',asy
   await f.run({role:'translate'})
   assert.equal(f.v.ready,f.v.total)
   assert.equal(f.v.initialComplete,false)
+})
+test('initialComplete · legacy cards derive the current flag without editing the saved book',async t=>{
+  const f=fixture(t)
+  const upload=await f.up({files:{demo:{items:[{source_text:'Fog',translated_text:'雾'}]}}},'cache.json')
+  await f.start('pro',{kind:'folder',title:'旧版专业项目',upload})
+  const {DatabaseSync}=await import('node:sqlite')
+  const db=new DatabaseSync(join(f.root,'publication.sqlite'))
+  const {id,revision}=f.current()
+  try{
+    const old={id,revision,mode:'pro',title:'旧版专业项目',total:f.v.total,ready:f.v.total,initialComplete:false}
+    db.prepare('UPDATE flow_projects SET card=? WHERE id=?').run(JSON.stringify(old),id)
+  }finally{db.close()}
+  await f.reopen()
+  for(let i=0;i<2;i++){
+    const row=(await f.send('list')).find((value:any)=>value.id===id)
+    assert.equal(row.initialComplete,true)
+    assert.equal(row.revision,revision)
+  }
+})
+test('initialComplete · all translated units of an extracted PDF sample do not cover the original book',async t=>{
+  const f=fixture(t)
+  const upload=await f.up({files:{demo:{items:[{source_text:'Rain',translated_text:'雨'}]}}},'cache.json')
+  await f.start('quick',{kind:'folder',title:'节选',upload})
+  const {DatabaseSync}=await import('node:sqlite')
+  const db=new DatabaseSync(join(f.root,'publication.sqlite')),sourceId=uuid()
+  try{
+    db.prepare("UPDATE flow_projects SET payload=json_set(payload,'$.sourceId',?) WHERE id=?").run(sourceId,f.v.id)
+    for(const [pages,whole] of [['1-3',false],['1-5',true],['all',true]]){
+      db.prepare('INSERT OR REPLACE INTO editions VALUES(?,?,?,?)').run(sourceId,'done',Date.now(),
+        JSON.stringify({inspection:{pages:5},options:{pages}}))
+      assert.equal((await f.send('list')).find((c:any)=>c.id===f.v.id).initialComplete,whole)
+    }
+  }finally{db.close()}
 })
 test('trial, glossary, initial, exact reading, feedback, review and publication gate',async t=>{
   const f=fixture(t)
@@ -1448,6 +1486,7 @@ test('physical page trial uses the locked glossary, complete notes, AI layout an
   assert.equal(proof.notes.length,1)
   await f.reopen()
   assert.equal(f.v.trial?.job,id)
+  assert.equal(f.v.initialComplete,false)
   assert.equal(f.v.lastEpub,undefined)
   assert.deepEqual(f.v.currentFiles,{})
   const saved=JSON.parse(readFileSync(join(f.v.cacheFolder,'cache.json'),'utf8'))
@@ -1457,6 +1496,7 @@ test('physical page trial uses the locked glossary, complete notes, AI layout an
   await f.run({role:'translate'})
   assert.equal(f.v.translated,f.v.total)
   assert.equal(f.v.trial,undefined)
+  assert.equal(f.v.initialComplete,true)
   assert.equal(f.v.readings.length,1)
   assert.equal(sent.length,new Set(sent).size)
   assert.equal(sent.length,f.v.total)

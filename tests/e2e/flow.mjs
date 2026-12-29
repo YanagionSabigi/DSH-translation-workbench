@@ -152,7 +152,7 @@ await withWeb({port:17378,testId},async page=>{
     await save('下载 TeX 源码','final.zip')
     await shot('publish')
     await click('返回主页')
-    assert.equal(await app.getByRole('link',{name:'做得满意？分享给更多人！',exact:true}).count(),0,'professional projects never show the quick-share CTA')
+    assert.equal(await app.getByRole('link',{name:'做得满意？分享给更多人！',exact:true}).count(),0,'the built-in professional sample remains ineligible')
     await app.locator('.flow-recents button').first().click()
     await button('下载 PDF').waitFor()
     await click('返回主页')

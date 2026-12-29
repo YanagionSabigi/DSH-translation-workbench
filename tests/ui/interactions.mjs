@@ -422,7 +422,8 @@ test('home share · only an eligible project has an independent safe CTA',async 
   assert.equal(await share.getAttribute('href'),'https://zh.fuckanthropic.ru/book-add')
   assert.equal(await share.getAttribute('target'),'_blank')
   assert.equal(await share.getAttribute('rel'),'noopener noreferrer')
-  assert.equal(await share.locator('svg[aria-hidden="true"] path').count(),1)
+  assert.match(await share.innerText(),/Z-Library/)
+  assert.equal(await share.locator('svg[aria-hidden="true"]').count(),1)
   assert.equal(await share.locator('image,use,button').count(),0)
   assert.deepEqual(await share.evaluate(el=>({insideButton:!!el.closest('button'),hasOpenSibling:[...el.parentElement.children].some(x=>x.tagName==='BUTTON')})),
     {insideButton:false,hasOpenSibling:true})
@@ -445,6 +446,32 @@ test('home share · only an eligible project has an independent safe CTA',async 
   await page.locator('.q-projects button').filter({hasText:title}).first().click()
   await label('翻译任务').waitFor()
   assert.equal(await page.evaluate(()=>window.shareClicks),1,'opening must not activate sharing')
+})
+
+test('home share · session-only versions and imported PDFs link separately and fit a narrow sidebar',async t=>{
+  const b=await sample()
+  t.after(()=>b.pub.close())
+  const {page,errors}=await preview.mount(b,{width:320,indexed:true,pdfState:'ready',after(q,data){
+    if(q.type==='workspace.v1'){
+      data.books[0].initialComplete=true
+      data.books.push({...data.books[0],key:'f'.repeat(64),title:'另一版',initialComplete:undefined})
+    }
+    if(q.type==='publication.v1'&&q.command==='list')data[0].initialComplete=true
+  }})
+  t.after(async()=>{await page.close();assert.deepEqual(errors,[])})
+  const projects=page.locator('.q-projects')
+  await projects.getByRole('button').filter({hasText:'另一版'}).waitFor()
+  const links=projects.getByRole('link',{name:'做得满意？分享给更多人！',exact:true})
+  assert.equal(await links.count(),2)
+  for(const text of [cacheTitle,scanTitle]){
+    const link=projects.getByRole('button').filter({hasText:text}).locator('..').getByRole('link')
+    assert.equal(await link.getAttribute('rel'),'noopener noreferrer')
+    assert.equal(await link.getAttribute('target'),'_blank')
+    assert.equal(await link.getAttribute('href'),'https://zh.fuckanthropic.ru/book-add')
+    assert.match(await link.innerText(),/Z-Library/)
+    assert.ok(await link.evaluate(el=>!el.closest('button')&&el.scrollWidth<=el.clientWidth+1))
+  }
+  assert.ok(await projects.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
 })
 
 test('PDF OCR · chat picker starts closed, preserved settings reopen it, home OCR is unchanged',async t=>{
@@ -728,39 +755,55 @@ test('dual cover · recognize two exact variants separately and select the compo
   assert.doesNotMatch(await chat.inputValue(),/-绘制\.png|-来源\.md/)
 })
 
-test('title page · defaults, local-only model names, exact logo flag and safe restoration',async t=>{
-  const {page,click,label,chat,openBook,requests,b}=await start(t,{width:375})
+test('title page · independent local company and model pairs, exact logo flag and legacy restoration',async t=>{
+  const {page,click,label,chat,openBook,requests,b}=await start(t,{width:320})
   await click('排版')
   const fold=()=>page.locator('summary').filter({hasText:'模型扉页声明'})
   await fold().click()
   const enabled=label('启用模型扉页声明')
   assert.equal(await enabled.isChecked(),false)
-  for(const role of ['初翻模型','校润模型','排版模型','封面模型']){
-    assert.equal(await label(role).inputValue(),'')
-    assert.equal(await label(role).isDisabled(),true)
+  const pairs=[['初翻','openai','GPT-5'],['校润','anthropic','Claude 3'],['排版','google','Gemini 2.5'],['封面','alibaba','Qwen3']]
+  for(const [role] of pairs)for(const field of ['公司','模型']){
+    assert.equal(await label(role+field).inputValue(),'')
+    assert.equal(await label(role+field).isDisabled(),true)
   }
   await enabled.check()
-  await label('初翻模型').fill('  OpenAI  ')
-  await label('校润模型').fill('Anthropic')
-  await label('排版模型').fill('Google Gemini')
-  await label('封面模型').fill('Qwen')
+  for(const [role,company,model] of pairs){
+    await label(role+'公司').selectOption(company)
+    assert.equal(await label(role+'模型').inputValue(),'')
+    await label(role+'模型').fill('  '+model+'  ')
+  }
+  const clipped=await label('初翻公司').evaluate(select=>{
+    const style=getComputedStyle(select),canvas=document.createElement('canvas').getContext('2d')
+    canvas.font=style.font
+    const width=select.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)
+    return [...select.options].map(option=>option.text).filter(text=>canvas.measureText(text).width>width)
+  })
+  assert.deepEqual(clipped,[])
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
   await click('PDF')
   await click('输出为 PDF')
-  await page.waitForFunction(()=>document.getElementById('chat').value.includes('初翻模型「OpenAI」'))
+  await page.waitForFunction(()=>document.getElementById('chat').value.includes('初翻模型「OpenAI · GPT-5」'))
   const request=requests.filter(q=>q.type==='book-draft.v1').at(-1)
   assert.equal(request.logos,true)
   assert.equal('titlePage' in request,false)
-  for(const name of ['OpenAI','Anthropic','Google Gemini','Qwen'])assert.equal(JSON.stringify(request).includes(name),false)
-  assert.match(await chat.inputValue(),/初翻模型「OpenAI」[\s\S]*校润模型「Anthropic」[\s\S]*排版模型「Google Gemini」[\s\S]*封面模型「Qwen」/)
+  for(const [,company,model] of pairs)for(const name of [company,model])assert.equal(JSON.stringify(request).includes(name),false)
+  assert.match(await chat.inputValue(),/初翻模型「OpenAI · GPT-5」，校润模型「Anthropic · Claude 3」，排版模型「Google · Gemini 2.5」，封面模型「阿里云 · Qwen3」/)
+  for(const asset of ['openai','anthropic','gemini','qwen'])assert.ok((await chat.inputValue()).includes(asset+'.svg'))
   await click('返回主页')
   await openBook()
   await click('排版')
   await fold().click()
   assert.equal(await enabled.isChecked(),true)
-  assert.equal(await label('初翻模型').inputValue(),'OpenAI')
+  for(const [role,company,model] of pairs){
+    assert.equal(await label(role+'公司').inputValue(),company)
+    assert.equal(await label(role+'模型').inputValue(),model)
+  }
+  await label('初翻公司').selectOption('other')
+  assert.equal(await label('初翻模型').inputValue(),'GPT-5')
   await click('恢复扉页默认')
   assert.equal(await enabled.isChecked(),false)
-  for(const role of ['初翻模型','校润模型','排版模型','封面模型'])assert.equal(await label(role).inputValue(),'')
+  for(const [role] of pairs)for(const field of ['公司','模型'])assert.equal(await label(role+field).inputValue(),'')
   await click('返回主页')
   await page.evaluate(id=>{
     const key='dwt:book-prompt:'+id
@@ -771,10 +814,16 @@ test('title page · defaults, local-only model names, exact logo flag and safe r
   await click('排版')
   await fold().click()
   assert.equal(await enabled.isChecked(),true)
+  assert.equal(await label('初翻公司').inputValue(),'')
   assert.equal(await label('初翻模型').inputValue(),'Qwen')
   assert.equal(await label('校润模型').inputValue(),'')
   assert.equal(await label('排版模型').inputValue(),'')
   assert.equal(await label('封面模型').inputValue(),'')
+  await chat.fill('')
+  await click('输出为 PDF')
+  await page.waitForFunction(()=>document.getElementById('chat').value.includes('初翻模型「Qwen」'))
+  assert.doesNotMatch(await chat.inputValue(),/qwen\.svg|模型标志/)
+  assert.equal(requests.filter(q=>q.type==='book-draft.v1').at(-1).logos,undefined)
 })
 
 test('mathtranslations cover · removes only the two explanations and retains branding controls',async t=>{
@@ -1218,6 +1267,7 @@ test('glossary · reference and extraction controls explain their distinct behav
   await page.locator('.q-round-tools:enabled').waitFor()
   for(const old of ['作为任务参考','引用原文件','为本书提取术语','采用其余 5 项'])assert.equal(await button(old).count(),0)
   await button('采取余下全部条目（5 项）').waitFor()
+  assert.equal(await page.locator('.q-round-status small').innerText(),'','do not repeat a how-to hint beside the round number')
   assert.match(await page.locator('.q-term-reference-note').innerText(),/只把路径加入提示词，不采用译名/)
   await click('选作任务参考词表')
   await page.locator('.q-chip').filter({hasText:b.term.name}).waitFor()
@@ -1237,6 +1287,25 @@ test('glossary · extraction draft binds the glossary being viewed',async t=>{
   const prompt=await chat.inputValue()
   assert.match(prompt,/选定参考词表/)
   assert.ok(prompt.includes(b.term.path),'the extraction prompt must reference the viewed glossary path')
+})
+
+test('glossary · built-in comparison carries the selected module and book glossary to the actual draft',async t=>{
+  const {b,click,button,label,chat,page}=await start(t)
+  await label('翻译模板').selectOption('general')
+  await click('术语表')
+  await page.locator('.q-round-tools:enabled').waitFor()
+  await label('词表来源').selectOption('math')
+  await page.getByText(/仅供参考/).first().waitFor()
+  await click('与模组比对并提取术语')
+  assert.equal(await label('翻译模板').inputValue(),'math')
+  assert.equal(await label('翻译任务').inputValue(),'terms')
+  await click('提取术语表')
+  await button('复制给其他 Agent').waitFor()
+  const prompt=await chat.inputValue()
+  assert.match(prompt,/翻译模组\/数学/)
+  assert.doesNotMatch(prompt,/翻译模组\/通用/)
+  assert.ok(prompt.includes(b.term.path),'the book glossary is still the comparison partner')
+  assert.match(prompt,/module_ref/)
 })
 
 test('round · shared review keeps its auto-next control and existing bulk wording',async t=>{

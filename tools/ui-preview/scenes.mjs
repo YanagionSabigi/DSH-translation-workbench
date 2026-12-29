@@ -174,10 +174,10 @@ export async function navigate(scene,u,book){
     }
     if(['redraw','contrast','redo'].includes(scene)){
       await label('选择 img-0001').check()
-      await label('修改要求 img-0001').fill('保留曲线和刻度，将坐标轴与图注译为中文。')
+      await label('修改说明 img-0001').fill('保留曲线和刻度，将坐标轴与图注译为中文。')
       await label('选择 eq-0002').check()
       if(scene!=='redraw'){
-        await click('生成重绘与改写提示词')
+        await click('生成修改提示词')
         await button('读取本轮结果').waitFor()
         await sample.reply()
         await click('读取本轮结果')

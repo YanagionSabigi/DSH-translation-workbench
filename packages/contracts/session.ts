@@ -1,6 +1,6 @@
 import type {Materials} from './book-material.ts'
 import type {DraftSelection,DraftFiles} from './book-draft.ts'
-export type IndexedBook={key:string,title:string,kind:'pdf'|'cache'|'structure'|'text',updated:number,variant?:string}
+export type IndexedBook={key:string,title:string,kind:'pdf'|'cache'|'structure'|'text',updated:number,variant?:string,initialComplete?:boolean}
 export type SessionInfo={path:string,name:string,model:string,provider:string,live:boolean,books:IndexedBook[],sessionCwdDiffers?:boolean}
 export type DraftWhenExists='keep'|'replace'|'append'
 export type DraftOutcome='applied'|'preserved'|'blocked'

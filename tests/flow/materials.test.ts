@@ -286,6 +286,7 @@ test('weread custom scopes use fixed kind by color AND semantics on account and 
   assert.match(allKnown,/本次自定义范围/)
   assert.match(allKnown,/下划线 × 浅蓝色/)
   assert.match(allKnown,/高亮 × 紫色/)
+  assert.equal(new Set(allKnown.match(/(?:下划线|波浪线|高亮) × (?:浅蓝色|黄色|红色|绿色|紫色)/g)).size,15)
   assert.doesNotMatch(allKnown,/核对全部划线与想法。/)
 })
 
@@ -296,6 +297,8 @@ test('weread rejects empty and invalid scopes and never leaks them to PDF or Zot
     {kinds:[],colors:['blue']},{kinds:['wave'],colors:[]},
     {kinds:['strikethrough'],colors:['blue']},{kinds:['wave'],colors:['pink']},
     {kinds:'wave',colors:['blue']},null,
+    {kinds:{length:1,0:'wave'},colors:['blue']},{kinds:['wave'],colors:{length:1,0:'blue'}},
+    {kinds:[['wave'],'underline'],colors:['blue']},{kinds:['wave'],colors:[['blue'],'red']},
     {kinds:Array(1),colors:['blue']},{kinds:['wave'],colors:Array(1)},
   ]
   for(const wereadScope of invalid)assert.throws(()=>composeBookPrompt({...options,stage:'review',review:'account',

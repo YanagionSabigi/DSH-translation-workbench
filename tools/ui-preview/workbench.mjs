@@ -193,7 +193,8 @@ export async function renderer(){
           return {...data,items:sorted.map((item,i)=>({...item,updated:sampleTime-60000*i}))}
         }
         if(q.type==='book-material.v1'&&q.action.command==='zotero'&&zotero)return zotero(q)
-        if(q.type==='book-material.v1'&&['list','round','read','reference','pdf_notes','visual_sources','visual'].includes(q.action.command))return pub.materials(q)
+        if(q.type==='book-material.v1'&&['list','round','read','reference','pdf_notes','visual_sources','visual',
+          'begin','append','finish','cancel'].includes(q.action.command))return pub.materials(q)
         if(q.type==='book-draft.v1'){
           const files=await pub.prepareDraft(q)
           return previewPdf?{...files,input:files.project+'/源文件/'+previewPdf.name}:files

@@ -255,7 +255,7 @@ export function RoundBar({ctx:c,reset,useFile}:{ctx:Round,reset:()=>void,useFile
     <div className="q-round-status">
       <b>第 {sheet.round} 轮</b>
       <small aria-live="polite">{!state?c.error?'':'读取选择中…':busy?'保存中…':c.dirty?'请保存或取消编辑':c.tailNote?c.tailNote:
-        decided||asked?'已选 '+decided+' · 提问 '+asked:'展开对照并选择译文'}</small>
+        decided||asked?'已选 '+decided+' · 提问 '+asked:terms?'':'展开对照并选择译文'}</small>
       <select disabled={c.locked} aria-label="按审阅状态筛选" value={c.filter} onChange={e=>{reset();c.filterBy(e.target.value as Filter)}}>
         {(Object.entries(filters) as [Filter,string][]).map(([key,name])=>
           (key!=='reply'||sheet.round>1)&&<option key={key} value={key}>{name}</option>)}

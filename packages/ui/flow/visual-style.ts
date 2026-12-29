@@ -39,13 +39,15 @@ export const visualStyles=`
 }
 .dwt .q-visual .v-card{display:flex;flex-direction:column;gap:12px;min-width:0}
 .dwt .q-visual .v-card.is-selected{border-color:var(--pine);background:var(--paperwash);box-shadow:0 0 0 2px var(--pine-ring)}
+.dwt .q-visual .v-card.is-decided{border-color:color-mix(in srgb,var(--pine) 55%,var(--line));background:color-mix(in srgb,var(--pine) 9%,var(--paper))}
+.dwt .q-visual .v-card.is-omitted{border-color:var(--v-amber);background:var(--v-cream)}
 .dwt .q-visual .is-omitted .v-proof{opacity:.58}
 .dwt .q-visual .v-position{gap:8px;color:var(--mute);font-size:13px}
 .dwt .q-visual .v-position b{font-size:15px;color:var(--ink)}
 .dwt .q-visual .v-position span+span{padding-left:10px;border-left:1px solid var(--line);max-width:28ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dwt .q-visual .v-badge{font-size:12px;font-weight:600;border-radius:6px;padding:2px 9px;color:var(--mute);background:var(--soft)}
 .dwt .q-visual .v-suspect,.dwt .q-visual .v-reason{color:var(--v-amber);background:var(--v-cream)}
-.dwt .q-visual .v-done{color:var(--v-strong);background:var(--paperwash)}
+.dwt .q-visual .v-done{color:var(--paper);background:var(--v-strong)}
 .dwt .q-visual .v-proof,.dwt .q-visual .v-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-content:start}
 .dwt .q-visual :is(.q-thumb,.v-equation,.v-empty-proof){display:grid;place-items:center;min-height:158px;overflow:auto;border-radius:8px;padding:10px;background:white;border:1px solid var(--line)}
 .dwt .q-visual .v-equation img{display:block;max-width:100%;object-fit:contain;max-height:238px}
@@ -55,7 +57,7 @@ export const visualStyles=`
 .dwt .q-visual .q-zoom-tools button{padding:3px 7px;min-height:36px;font-size:12px}
 .dwt .q-visual .q-zoom-tools small{min-width:64px;text-align:center;color:var(--mute)}
 .dwt .q-visual .q-zoom img{max-width:100%;max-height:202px;object-fit:contain;margin:auto}
-.dwt .q-visual .q-zoom.is-zoomed img{display:block;max-width:none;max-height:none;margin:0}
+.dwt .q-visual .q-zoom.is-zoomed img{max-width:none;max-height:none}
 .dwt .q-visual .v-mode{display:flex;gap:6px;flex-wrap:wrap}
 .dwt .q-visual .v-mode button{flex:1 1 140px;border:1px solid var(--line);background:var(--paper);color:var(--ink)}
 .dwt .q-visual .v-mode button[aria-pressed=true]{border-color:var(--pine);background:var(--paperwash);color:var(--v-strong);font-weight:600}
@@ -71,6 +73,10 @@ export const visualStyles=`
 .dwt .q-visual .v-code{display:block;background:var(--soft);border-radius:6px;padding:8px 12px;white-space:pre-wrap;font:13px/1.6 Consolas,monospace}
 .dwt .q-visual .v-reason{font-size:13px;border-radius:6px;padding:6px 10px}
 .dwt .q-visual .v-detail{color:var(--mute);font-size:13px}
+.dwt .q-visual .v-translation{display:grid;gap:6px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--paper)}
+.dwt .q-visual .v-translation p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.dwt .q-visual .v-translation :is(span,strong){color:var(--ink)}
+.dwt .q-visual .v-translation .v-actions{justify-content:flex-start;margin-top:4px}
 .dwt .q-visual .v-warn,.dwt .q-visual button.v-delete{color:var(--warn)}
 .dwt .q-visual .v-foot{margin-top:auto;border-top:1px solid var(--line);padding-top:12px}
 .dwt .q-visual .v-foot .v-actions{margin-inline-start:auto}

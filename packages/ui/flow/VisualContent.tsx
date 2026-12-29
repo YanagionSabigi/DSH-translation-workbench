@@ -1,5 +1,5 @@
 import React,{useMemo,useState} from 'react'
-import type {VisualRow,VisualChoice,VisualCandidate,VisualTask} from '../../contracts/visual-review.ts'
+import type {VisualRow,VisualChoice,VisualCandidate,VisualTask,VisualTranslationDecision} from '../../contracts/visual-review.ts'
 import {formulaInput,type FormulaInput} from '../../math/formula-input.ts'
 import {message,type Library} from './library.ts'
 import {Thumbnail} from './Materials.tsx'
@@ -122,18 +122,43 @@ function hasInk(image:HTMLImageElement){
   return false
 }
 
-export function Comparison({library,row,task,busy,decide,keep,editing,setEditing}:{library:Library,row:VisualRow,keep:()=>void,
-  task:VisualTask,busy:boolean,decide:(vote:'approve'|'redo',note?:string)=>void,editing:boolean,setEditing:(v:boolean)=>void}){
+type TranslationProps={
+  row:VisualRow,candidate?:VisualCandidate,decision?:VisualTranslationDecision,busy:boolean,
+  needsVote?:boolean,translate:(vote:'approve'|'keep'|null)=>void,
+}
+
+export function Translation({row,candidate,decision,busy,needsVote,translate}:TranslationProps){
+  const previous=decision?.previous??row.previous_translation,current=decision?.current??row.current_translation
+  if(!current&&!previous&&!decision)return candidate&&row.kind==='formula'?<small>未提供现成译文</small>:null
+  return <div className="v-detail v-translation">
+    <b>译文对照</b>
+    <p><b>之前版本</b>　<span>{previous??'无此版本'}</span></p>
+    <p><b>现成译文</b>　<span>{current??'未提供现成译文'}</span></p>
+    {(decision||candidate)&&<p><b>{decision?'第 '+decision.round+' 轮建议':'本轮建议'}</b>　<span>{decision?.proposal??candidate?.translation?.proposal??'未提供本轮建议'}</span></p>}
+    {decision?<div className="v-actions">
+      <strong>{decision.vote==='approve'?'已采用译文建议':'已保留现成译文'}</strong>
+      <button type="button" disabled={busy} onClick={()=>translate(null)}>撤销译文决定</button>
+    </div>:needsVote&&<div className="v-actions">
+      <button type="button" disabled={busy} onClick={()=>translate('keep')}>保留现成译文</button>
+      <button type="button" disabled={busy} onClick={()=>translate('approve')}>采用译文建议</button>
+    </div>}
+  </div>
+}
+
+export function Comparison({library,row,task,busy,decide,keep,editing,setEditing,decision,needsVote,translate}:TranslationProps&{
+  library:Library,keep:()=>void,task:VisualTask,decide:(vote:'approve'|'redo'|'keep'|null,note?:string)=>void,
+  editing:boolean,setEditing:(v:boolean)=>void}){
   const [note,write]=useState('')
   const candidate=task.candidate!
   const [rendered,record]=useState<{key:string,visible:boolean}>()
   const key=candidate.kind==='image'?candidate.image.key:undefined
   const visible=!key||rendered?.key===key&&rendered.visible
   const done=task.vote==='approve'||task.vote==='keep'
-  return <article className="v-card v-compare" data-visual-id={row.id}>
+  const retained=row.kind==='image'?'保留原图':'保留原式'
+  return <article className={'v-card v-compare'+(done&&!needsVote?' is-decided':'')} data-visual-id={row.id}>
     <div className="v-heading">
       <SourceLine row={row}/>
-      <span className={'v-badge '+(done?'v-done':task.vote?'v-suspect':'')}>{task.vote==='keep'?'已保留原式':task.vote==='approve'?'已通过':task.vote?'已打回':'待复核'}</span>
+      <span className={'v-badge '+(done?'v-done':task.vote?'v-suspect':'')}>{task.vote==='keep'?'已'+retained:task.vote==='approve'?'已通过':task.vote?'已打回':'待复核'}</span>
     </div>
     <div className="v-sides">
       <div className="v-panel"><h4>原始 OCR</h4><Proof library={library} row={row}/></div>
@@ -143,15 +168,10 @@ export function Comparison({library,row,task,busy,decide,keep,editing,setEditing
         {!visible&&rendered?.key===key&&<p role="alert" className="v-warn">成图为空或无法核验，请打回重做。</p>}
       </div>
     </div>
-    <div className="v-detail v-translation">
-      <b>译文对照</b>
-      <p><b>之前版本</b>　<span>{row.previous_translation??'无此版本'}</span></p>
-      <p><b>现成译文</b>　<span>{row.current_translation??'未提供现成译文'}</span></p>
-      <p><b>本轮建议</b>　<span>{candidate.translation?.proposal??'未提供本轮建议'}</span></p>
-    </div>
+    <Translation {...{row,candidate,decision,needsVote,translate}} busy={busy||editing}/>
     <div className="v-decision">
       <div>
-        {task.note&&<p><b>修改要求</b>　{task.note}</p>}
+        {task.note&&<p><b>修改说明</b>　{task.note}</p>}
         <p><b>本轮说明</b>　{candidate.reason}</p>
         {task.feedback&&<p className="v-warn"><b>打回意见</b>　{task.feedback}</p>}
       </div>
@@ -159,7 +179,9 @@ export function Comparison({library,row,task,busy,decide,keep,editing,setEditing
         <p className="v-warn">{row.editIssue}</p>
         <button type="button" disabled={busy} onClick={keep}>保留原式并结束此项</button>
       </div>}
+      {task.vote&&<button type="button" disabled={busy} onClick={()=>decide(null)}>撤销图文决定</button>}
       {!row.editIssue&&!task.vote&&!editing&&<div className="v-actions">
+        <button type="button" disabled={busy} onClick={()=>decide('keep')}>{retained}</button>
         <button type="button" disabled={busy} onClick={()=>setEditing(true)}>打回重做</button>
         <button type="button" className="primary" disabled={busy||!visible} onClick={()=>decide('approve')}>通过</button>
       </div>}

@@ -1,8 +1,11 @@
 # Bundled AI model logos
 
-These four SVG files are bundled byte-for-byte from the verified originals listed below. They are used only by the exact model-name matches shown; unknown names remain textual. No fuzzy brand mapping is permitted.
+These four SVG files are bundled byte-for-byte from the verified originals listed below. Each role uses a logo only when the user selects a listed provider and supplies a model name. Never infer the provider from the model name. Leave all other roles as text.
 
-OpenAI → `openai.svg`; Anthropic → `anthropic.svg`; Google Gemini → `gemini.svg`; Qwen → `qwen.svg`.
+- OpenAI → `openai.svg`
+- Anthropic → `anthropic.svg`
+- Google (Gemini) → `gemini.svg`
+- Alibaba Cloud (Qwen) → `qwen.svg`
 
 Trademark and endorsement notice: all trademarks, wordmarks and logos remain the property of their respective owners. Bundling does not imply affiliation with, sponsorship by, or endorsement from any model provider. The public-domain status of a text/simple logo does not remove trademark rights.
 

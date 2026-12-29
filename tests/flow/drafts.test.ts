@@ -7,7 +7,7 @@ import {join,resolve} from 'node:path'
 import {PublicationService} from '../../packages/core/publication.ts'
 import {pageDefaults,studioDesign} from '../../packages/contracts/typography.ts'
 import {classics,domains,templates,draftRequest,type Template,type DraftFiles,type DraftSelection,type DraftRequest} from '../../packages/contracts/book-draft.ts'
-import {composeBookPrompt,checklist,checkIds,restoreTitlePage,type Choice} from '../../packages/contracts/compose-book.ts'
+import {composeBookPrompt,checklist,checkIds,needsTitleLogos,restoreTitlePage,type Choice,type TitlePageChoice} from '../../packages/contracts/compose-book.ts'
 import {active,defaultOptions,restoreSpecs,selectedSpecs} from '../../packages/contracts/check-options.ts'
 import files from '../../packages/core/flow/template-files.json' with {type:'json'}
 import type {FlowView} from '../../packages/contracts/flow.ts'
@@ -89,31 +89,59 @@ test('publication settings are explicit, validate on restore and separate EPUB f
   }
 })
 
-test('title page instructions use only trimmed user names, preserve blanks and exact logo matches',()=>{
-  const titlePage={enabled:true,initial:'  OpenAI  ',polish:'Anthropic',layout:'Google Gemini',cover:'Qwen'}
+test('title page assigns each logo by explicit company and keeps independently typed models',()=>{
+  const titlePage:TitlePageChoice={enabled:true,initial:'  GPT-5  ',polish:'Claude 3',layout:'Gemini 2.5',cover:'Qwen3',
+    companies:{initial:'openai',polish:'anthropic',layout:'google',cover:'alibaba'}}
   const logos='预设配置/输出模板/AI 模型标志'
   const prompt=composeBookPrompt({...defaults,stage:'layout',titlePage},{...paths,cover:'cover.png',logos})
+  assert.equal(needsTitleLogos(titlePage),true)
   assert.match(prompt,/封面之后、正文之前的第一内容页/)
-  assert.match(prompt,/初翻模型「OpenAI」/)
-  assert.match(prompt,/校润模型「Anthropic」/)
-  assert.match(prompt,/排版模型「Google Gemini」/)
-  assert.match(prompt,/封面模型「Qwen」/)
-  assert.doesNotMatch(prompt,/初翻模型「\s/)
-  for(const [model,file] of [['OpenAI','openai.svg'],['Anthropic','anthropic.svg'],['Google Gemini','gemini.svg'],['Qwen','qwen.svg']])
-    assert.ok(prompt.includes(model+' → '+logos+'/'+file),model+' must map only to its verified asset')
-  assert.match(prompt,/完全一致[^\n]*才使用/)
-  assert.match(prompt,/无法匹配[^\n]*只写文字名称/)
-  assert.match(prompt,/不得.*模糊匹配|不做.*模糊匹配/)
-  assert.match(prompt,/XeLaTeX[^\n]*直接.*SVG|不假定 XeLaTeX/)
+  assert.match(prompt,/初翻模型「OpenAI · GPT-5」/)
+  assert.match(prompt,/校润模型「Anthropic · Claude 3」/)
+  assert.match(prompt,/排版模型「Google · Gemini 2.5」/)
+  assert.match(prompt,/封面模型「阿里云 · Qwen3」/)
+  for(const [role,file] of [['初翻','openai.svg'],['校润','anthropic.svg'],['排版','gemini.svg'],['封面','qwen.svg']])
+    assert.ok(prompt.includes(role+'模型 → `'+logos+'/'+file+'`'),role+' must map only to its verified asset')
+  assert.match(prompt,/只写文字/)
+  assert.match(prompt,/不[从按].*型号.*猜测/)
+  assert.match(prompt,/静态 SVG 嵌入 EPUB.*image\/svg\+xml/)
+})
 
+test('title page preserves blanks, old names and unlisted providers without inferring any logo',()=>{
+  const logos='预设配置/输出模板/AI 模型标志'
   const blank={enabled:true,initial:'',polish:'',layout:'',cover:''}
   const withoutCover=composeBookPrompt({...defaults,stage:'layout',titlePage:blank},{...paths,logos})
   assert.match(withoutCover,/原书确实无封面[^\n]*第一内容页/)
   assert.match(withoutCover,/留空项保留可填写空位[^\n]*不编造/)
   for(const role of ['初翻','校润','排版','封面'])assert.match(withoutCover,new RegExp(role+'模型「_+」'))
-  assert.doesNotMatch(composeBookPrompt({...defaults,stage:'layout',titlePage:{...blank,enabled:false}},paths),/模型扉页声明|openai\.svg/)
+  assert.doesNotMatch(withoutCover,/模型标志|\.svg/)
+  const mixed:TitlePageChoice={...blank,initial:'  OpenAI  ',polish:'R1',layout:'独立模型',cover:'   ',
+    companies:{polish:'deepseek',layout:'other',cover:'anthropic'}}
+  assert.equal(needsTitleLogos(mixed),false)
+  const textOnly=composeBookPrompt({...defaults,stage:'layout',titlePage:mixed},{...paths,logos})
+  assert.match(textOnly,/初翻模型「OpenAI」，校润模型「DeepSeek · R1」，排版模型「独立模型」，封面模型「Anthropic · _+」/)
+  assert.doesNotMatch(textOnly,/模型标志|\.svg/)
+  const one={...mixed,cover:'Claude'}
+  const single=composeBookPrompt({...defaults,stage:'layout',titlePage:one},{...paths,logos})
+  assert.match(single,/anthropic\.svg/)
+  assert.doesNotMatch(single,/openai\.svg|gemini\.svg|qwen\.svg/)
+  const disabled={...one,enabled:false}
+  assert.equal(needsTitleLogos(disabled),false)
+  assert.doesNotMatch(composeBookPrompt({...defaults,stage:'layout',titlePage:disabled},{...paths,logos}),/模型扉页声明|模型标志|\.svg/)
   assert.throws(()=>composeBookPrompt({...defaults,stage:'layout',titlePage:{...blank,initial:'bad\nname'}},paths),/控制字符/)
   assert.throws(()=>composeBookPrompt({...defaults,stage:'layout',titlePage:{...blank,initial:'x'.repeat(161)}},paths),/160/)
+})
+
+test('title page restores only known company identifiers without dropping valid names',()=>{
+  const titlePage={enabled:true,initial:'GPT-5',polish:'Claude',layout:'K2',cover:'独立模型',
+    companies:{initial:'../openai.svg',polish:'constructor',layout:'moonshot',cover:['openai']}}
+  const restored=restoreTitlePage(titlePage)
+  assert.deepEqual(restored,{...titlePage,companies:{layout:'moonshot'}})
+  const prompt=composeBookPrompt({...defaults,stage:'layout',titlePage:titlePage as never},{...paths,logos:'logos'})
+  assert.match(prompt,/初翻模型「GPT-5」，校润模型「Claude」，排版模型「月之暗面 · K2」，封面模型「独立模型」/)
+  assert.doesNotMatch(prompt,/\.svg|constructor|模型标志/)
+  assert.equal(needsTitleLogos({...restored,initial:'bad\nname',companies:{initial:'openai'}}),false)
+  assert.equal(needsTitleLogos({...restored,enabled:'true',companies:{initial:'openai'}} as never),false)
 })
 
 test('title page names reject Unicode formatting and separators before trimming each field',()=>{
@@ -130,9 +158,13 @@ test('title page names reject Unicode formatting and separators before trimming 
 })
 
 test('title page mathtranslations layout reuses book titlepage and article header without duplication',()=>{
-  const titlePage={enabled:true,initial:'OpenAI',polish:'',layout:'Qwen',cover:''}
-  for(const article of [false,true]){
-    const prompt=composeBookPrompt({...defaults,stage:'layout',format:'pdf',template:'mathtranslations',article,titlePage},paths)
+  const titlePage:TitlePageChoice={enabled:true,initial:'GPT-5',polish:'',layout:'Qwen',cover:'',companies:{initial:'openai'}}
+  for(const format of ['pdf','tex'] as const)for(const article of [false,true]){
+    const prompt=composeBookPrompt({...defaults,stage:'layout',format,template:'mathtranslations',article,titlePage},{...paths,logos:'logos'})
+    assert.match(prompt,/初翻模型「OpenAI · GPT-5」/)
+    assert.match(prompt,/logos\/openai\.svg/)
+    assert.doesNotMatch(prompt,/qwen\.svg/)
+    assert.match(prompt,/不假定 XeLaTeX 可直接读 SVG/)
     assert.match(prompt,/原书书名[^\n]*原作者[^\n]*出版时间[^\n]*出版社[^\n]*版次[^\n]*译者[^\n]*主要翻译模型[^\n]*译本版本或最后更新时间/)
     assert.match(prompt,/译者 翻译及重排/)
     if(article)assert.match(prompt,/沿用首页题头和 ModelUsed[^\n]*不另加书籍扉页或第二题头/)
@@ -394,6 +426,24 @@ test('rule prompts select only requested reviews, avoid a fixed script and leave
   const injected=composeBookPrompt(defaults,{...paths,extractedPages:'1–5\nCUSTOM_INSTRUCTION',project:'x\n</end>\u202e'})
   assert.ok(!injected.includes('CUSTOM_INSTRUCTION'))
   assert.ok(!injected.includes('\n</end>')&&!injected.includes('\u202e'))
+})
+
+test('visual check drafts keep image translation within the requested checks',()=>{
+  for(const [layoutOnly,fields,translate] of [
+    [true,['debris','tables','captions'],false],[false,['debris'],false],
+    [false,['tables'],true],[false,['captions'],true],
+  ] as const){
+    const options=defaultOptions(layoutOnly)
+    options.fields.images=[...fields]
+    const draft=composeBookPrompt({...defaults,layoutOnly,stage:'checks',checks:['images'],options},paths)
+    if(layoutOnly)assert.match(draft,/不翻译、不改写/)
+    assert.match(draft,/证据\/<id>\.png/)
+    if(!translate)assert.doesNotMatch(draft,/图上内容需要翻译|优先忠实翻译|文生图/)
+    else{
+      assert.match(draft,/误识别.*表格.*公式.*字形/)
+      assert.match(draft,/只.*建议.*不.*修改/)
+    }
+  }
 })
 
 test('visual check drafts request Chinese translation and recommendation-only external image generation',()=>{

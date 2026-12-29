@@ -1,18 +1,42 @@
 import React from 'react'
-import {defaultTitlePage,type TitlePageChoice} from '../../contracts/compose-book.ts'
+import {defaultTitlePage,titleCompanies,titlePageRoles,type TitleCompany,type TitlePageChoice,type TitlePageRole} from '../../contracts/compose-book.ts'
 
-const roles=[['initial','初翻模型'],['polish','校润模型'],['layout','排版模型'],['cover','封面模型']] as const
+const roles=Object.keys(titlePageRoles) as TitlePageRole[]
+const families:Partial<Record<TitleCompany,string>>={google:'Gemini',alibaba:'Qwen',moonshot:'Kimi'}
 
 export function TitlePage({value,change}:{value:TitlePageChoice,change:(value:TitlePageChoice)=>void}){
+  function selectCompany(role:TitlePageRole,company:string){
+    const companies={...value.companies}
+    if(Object.hasOwn(titleCompanies,company))companies[role]=company as TitleCompany
+    else delete companies[role]
+    change({...value,companies})
+  }
   return <details className="q-fold q-title-page">
     <summary>模型扉页声明<small>{value.enabled?'已启用':'默认关闭'}</small></summary>
     <div className="stack">
       <label className="q-tick"><input type="checkbox" aria-label="启用模型扉页声明" checked={value.enabled}
         onChange={e=>change({...value,enabled:e.target.checked})}/>启用模型扉页声明</label>
-      <small>四项名称仅保存在当前浏览器；留空项在成品中保留可填写空位，不从宿主或历史记录猜测。</small>
-      {roles.map(([role,label])=><label key={role}>{label}<input type="text" aria-label={label} value={value[role]}
-        maxLength={160} disabled={!value.enabled} placeholder="留空待填" autoComplete="off" spellCheck={false}
-        onChange={e=>change({...value,[role]:e.target.value})}/></label>)}
+      <div className="q-title-fields">
+        <div className="q-title-row" aria-hidden="true"><span/><small>公司</small><small>型号</small></div>
+        {roles.map(role=>{
+          const label=titlePageRoles[role],company=value.companies?.[role]
+          return <div key={role} className="q-title-row" role="group" aria-label={label}>
+            <span>{label}</span>
+            <select aria-label={label+'公司'} disabled={!value.enabled} value={company??''}
+              onChange={e=>selectCompany(role,e.target.value)}>
+              <option value="">未指定</option>
+              {Object.entries(titleCompanies).map(([id,name])=>{
+                const family=families[id as TitleCompany]
+                return <option key={id} value={id}>{family?name+'（'+family+'）':name}</option>
+              })}
+            </select>
+            <input type="text" aria-label={label+'模型'} value={value[role]} maxLength={160} disabled={!value.enabled}
+              placeholder={company==='other'?'公司及型号':'填写型号'} autoComplete="off" spellCheck={false}
+              onChange={e=>change({...value,[role]:e.target.value})}/>
+          </div>
+        })}
+      </div>
+      <small>未填的型号会在扉页留空。</small>
       <div><button type="button" className="quiet" onClick={()=>change(defaultTitlePage())}>恢复扉页默认</button></div>
     </div>
   </details>

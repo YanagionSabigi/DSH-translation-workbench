@@ -32,13 +32,17 @@ export function initial(req:Action<'create'>,data:Workspace):RecordState{
     origins:Object.fromEntries(data.terms.map(t=>[t.id,'导入词表'])),
     confirmed:false,locked:false,glossaryVersion:data.importedGlossaryVersion??0,notes:[],readings:[],cache:false})
 }
+function completedInitial(units:Unit[]){
+  return units.some(u=>!u.keep)&&units.every(u=>u.suggestion?.role!=='translate'&&
+    (u.keep||!u.sourceFallback&&u.target?.trim()&&u.initial?.trim()))
+}
+const savedCard=(p:RecordState)=>JSON.stringify({...card(p),initialCheck:1})
 export function card(p:RecordState):Card{
   const ready=p.units.filter(u=>u.target).length,total=p.units.length
-  const initialComplete=p.mode==='quick'&&!p.sample&&total>0&&ready===total&&
-    p.units.every(u=>u.keep||typeof u.initial==='string'&&u.initial.trim().length>0)&&
-    !p.units.some(u=>u.suggestion?.role==='translate')
   const run=p.run
   const role=run?.scope.role
+  const trial=role==='translate'&&!!run?.scope.pages
+  const initialComplete=(p.mode==='quick'||p.mode==='pro')&&!p.sample&&!trial&&ready===total&&completedInitial(p.units)
   const step=role==='extract'?'提取术语':role==='translate'?run?.scope.pages?'试译':'翻译':'校润'
   const active=run?.status==='running'
   const status=active?step+'中 · '+run.completed+'/'+run.total:
@@ -163,9 +167,27 @@ export class Records{
     }
   }
   directory(id:string){return folder(join(folder(this.root),id))}
+  // Older cards omitted this flag or always returned false in professional
+  // mode. Derive it once per saved revision without rewriting a project.
+  private readonly legacyInitial=new Map<string,boolean>()
   list(live=false):Card[]{
-    const cards=this.db.prepare("SELECT card,json_extract(payload,'$.sourceId') AS sourceId,json_extract(payload,'$.sample') AS sample FROM flow_projects ORDER BY updated DESC").all()
-      .map(x=>({...JSON.parse(String(x.card)),sourceId:x.sourceId||undefined,sample:!!x.sample}) as Card)
+    const cards=this.db.prepare("SELECT card,json_extract(payload,'$.sourceId') AS sourceId,json_extract(payload,'$.sample') AS sample,"+
+      "json_type(payload,'$.run.scope.pages') AS trial FROM flow_projects ORDER BY updated DESC").all()
+      .map(x=>{
+        const {initialCheck,...rest}=JSON.parse(String(x.card))
+        const row={...rest,sourceId:x.sourceId||undefined,sample:!!x.sample} as Card
+        if(x.trial||row.sample||row.mode==='reflow'||!row.total||row.total!==row.ready)row.initialComplete=false
+        else if(initialCheck!==1){
+          const key=row.id+'-'+row.revision
+          if(!this.legacyInitial.has(key)){
+            const saved=this.db.prepare('SELECT units FROM flow_projects WHERE id=? AND revision=?').get(row.id,row.revision)
+            const units:Unit[]=saved?JSON.parse(String(saved.units)):[]
+            this.legacyInitial.set(key,units.length===row.total&&completedInitial(units))
+          }
+          row.initialComplete=this.legacyInitial.get(key)
+        }
+        return row
+      })
     if(!this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='design_jobs'").get())return cards
     const states=this.db.prepare(`SELECT json_extract(payload,'$.input.source.id') AS book,
       json_extract(payload,'$.input.source.revision') AS rev,json_extract(payload,'$.input.source.purpose') AS purpose,state,updated,json_type(payload,'$.ai.layout') AS styled
@@ -301,10 +323,10 @@ export class Records{
       if(!rev){
         db.prepare('INSERT INTO flow_sources VALUES(?,?,?)').run(p.id,JSON.stringify(book),JSON.stringify(units))
         db.prepare('INSERT INTO flow_projects VALUES(?,?,?,?,?,?,?)').run(p.id,p.revision,p.updated,
-          JSON.stringify(card(p)),JSON.stringify(metadata),JSON.stringify(units),JSON.stringify(notes))
+          savedCard(p),JSON.stringify(metadata),JSON.stringify(units),JSON.stringify(notes))
       }else{
         const result=db.prepare('UPDATE flow_projects SET revision=?,updated=?,card=?,payload=?,units=?,notes=? WHERE id=? AND revision=?')
-          .run(p.revision,p.updated,JSON.stringify(card(p)),JSON.stringify(metadata),JSON.stringify(units),JSON.stringify(notes),p.id,rev)
+          .run(p.revision,p.updated,savedCard(p),JSON.stringify(metadata),JSON.stringify(units),JSON.stringify(notes),p.id,rev)
         ensure(result.changes===1,'STALE','项目版本已变动，请刷新。')
       }
       for(const {review,decision,...e} of events){

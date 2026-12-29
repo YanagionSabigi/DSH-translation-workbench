@@ -10,29 +10,41 @@ import {fingerprint} from '../state.ts'
 import {checkedText,describe,scan,visualInputs,type Local,type Home} from './materials.ts'
 import {child} from './shelf.ts'
 import {checkVector,drawingLimit} from './visual-vector.ts'
-import {readStructure,visitBook,visitMarkdown,type Occurrence,type Visit} from './visual-document.ts'
+import {readStructure,visitBook,visitMarkdown,type Occurrence,type Visit,type Translations} from './visual-document.ts'
+import {revision,type Origin} from './visual-origin.ts'
 
 export type Evidence=Local&{sha:string}
 export type Inventory=Pick<VisualState,'rows'|'coverage'|'skipped'|'badIndices'|'duplicateIds'|'source'>&{
-  sha:string,scope:string,files:Map<string,Evidence>,render?:(visit:Visit)=>{name:string,text:string},
+  sha:string,scope:string,files:Map<string,Evidence>,render?:(visit:Visit)=>{name:string,text:string,origin:Origin},
 }
 export const visualSourceLimit=96*1024**2
-function supportedSource(home:Home,file:Local){
+const auxiliary=/报告|核查|说明|日志|清单|待核实事项|audit|report|summary|readme|^notice(?:[_. -]|$)/i
+function candidates(home:Home){
+  const {entries,truncated}=scan(home)
+  const files=entries.filter(({item})=>item.group==='issues'||['work','product'].includes(item.group)&&
+    (/^(book|cache|书稿|结构稿)(?:-修订-.+)?\.json$/i.test(item.name)||/\.md$/i.test(item.name)&&!auxiliary.test(item.name)))
+  const inputs=visualInputs(home)
+  for(const input of inputs)if(!files.some(f=>f.path===input.path)&&
+    (!/\.md$/i.test(input.item.name)||!auxiliary.test(input.item.name)))files.push(input)
+  return {files,truncated,entries,inputs}
+}
+function supportedSource(home:Home,file:Local,registered?:(key:string)=>boolean){
   try{
     const {text}=checkedText(home,file,visualSourceLimit)
     if(file.item.group==='issues')parseVisualChecklist(text)
-    else if(/.json$/i.test(file.item.name))readStructure(JSON.parse(text))
+    else if(/\.json$/i.test(file.item.name))readStructure(JSON.parse(text))
+    else{
+      let found=false
+      visitMarkdown(text,()=>{found=true;return undefined})
+      // An approved removal can leave a valid manuscript with only prose.
+      return found||!!registered?.(file.item.key)
+    }
     return true
   }catch{return false}
 }
-export function visualSources(home:Home){
-  const {entries,truncated}=scan(home)
-  const files=entries.filter(({item})=>item.group==='issues'||(
-    ['work','product'].includes(item.group)&&(
-      /^(book|cache|书稿|结构稿)\.json$/i.test(item.name)||
-      /\.md$/i.test(item.name)&&!/报告|核查|说明|日志|清单|audit|report|summary|readme/i.test(item.name))))
-  for(const input of visualInputs(home))if(!files.some(f=>f.path===input.path))files.push(input)
-  return {files:files.filter(file=>supportedSource(home,file)),truncated}
+export function visualSources(home:Home,registered?:(key:string)=>boolean){
+  const {files,truncated}=candidates(home)
+  return {files:files.filter(file=>supportedSource(home,file,registered)),truncated}
 }
 export function evidence(home:Home,path:string,expected?:string):Evidence{
   const file=describe(home,path,'proof')
@@ -79,10 +91,11 @@ function flags(row:Occurrence,missing:boolean){
   return Array.from(messages).join(' · ')
 }
 
-export function visualInventory(home:Home,key:string):Inventory{
-  const file=visualSources(home).files.find(f=>f.item.key===key)??visualInputs(home).find(f=>f.item.key===key)
+export function visualInventory(home:Home,key:string,origin?:Origin):Inventory{
+  const all=candidates(home)
+  const file=all.files.find(f=>f.item.key===key)
   if(!file){
-    const rejected=[...scan(home).entries,...visualInputs(home)].some(f=>f.item.key===key)
+    const rejected=[...all.entries,...all.inputs].some(f=>f.item.key===key)
     if(rejected)throw new WorkbenchError('INPUT','所选文件不是可读取的图文底稿。请提供结构稿、工作台缓存、Markdown 或格式完整的图文核查清单。')
   }
   ensure(file,'STALE','图文底稿已变化，请刷新后重新选择。')
@@ -94,7 +107,10 @@ export function visualInventory(home:Home,key:string):Inventory{
   if(source.group==='issues'){
     let parsed:ReturnType<typeof parseVisualChecklist>
     try{parsed=parseVisualChecklist(text)}
-    catch{throw new WorkbenchError('INPUT','无法读取核查清单。请让会话修复清单的格式和编号，或重新生成全书清单。')}
+    catch(error){
+      const hint=error instanceof Error&&error.message.startsWith('清单')?error.message:'无法读取核查清单'
+      throw new WorkbenchError('INPUT',hint+'。请让会话修复清单的格式和编号，或重新生成全书清单。')
+    }
     ;({coverage,skipped,badIndices,duplicateIds}=parsed)
     for(const {row,n} of parsed.rows){
       let original:Evidence|undefined
@@ -113,8 +129,8 @@ export function visualInventory(home:Home,key:string):Inventory{
     }
   }else{
     const collect:Visit=item=>{
-      const n=rows.length+1
-      ensure(n<=100000,'SIZE','图文条目过多，请按章审校。')
+      ensure(rows.length<100000,'SIZE','图文条目过多，请按章审校。')
+      const n=origin?.numbers[rows.length]??rows.length+1
       const id=(item.kind==='image'?'img-':'eq-')+String(n).padStart(4,'0')
       const path=item.source?.path
       let media:Evidence|undefined
@@ -130,6 +146,13 @@ export function visualInventory(home:Home,key:string):Inventory{
       const row:VisualRow={id,n,kind:item.kind,caption:item.caption,quote:item.quote,
         page:item.page,location:item.location,display:item.display,original:media?.item,missing,editIssue:item.editIssue,
         syntax:item.kind==='formula'?'tex':undefined,reason,suggestion:'',suspect:!!item.suspect||!!reason}
+      if(item.current_translation)row.current_translation=item.current_translation
+      if(item.previous_translation)row.previous_translation=item.previous_translation
+      const before=origin?.previous[n]
+      if(before!==undefined&&item.context){
+        row.current_translation=item.context
+        if(before)row.previous_translation=before
+      }
       if(media){
         files.set(id,media)
         if(item.kind==='image'){
@@ -143,14 +166,31 @@ export function visualInventory(home:Home,key:string):Inventory{
     if(extname(source.name).toLowerCase()==='.md'){
       coverage='markdown'
       visitMarkdown(text,collect)
-      render=visit=>({name:'图文修订稿.md',text:visitMarkdown(text,visit)})
+      ensure(rows.length||origin,'INPUT','这份 Markdown 不含可核对的图片或公式，请另选图文底稿。')
+      render=visit=>{
+        const review=revision(rows,visit,origin,true)
+        const draft=visitMarkdown(text,review.apply)
+        ensure(draft.trim(),'INPUT','移除图片后没有可另存的正文，请保留内容或恢复为文字。')
+        return {name:'图文修订稿.md',text:draft,origin:review.verify(check=>visitMarkdown(draft,check))}
+      }
     }else{
       let raw:unknown
       try{raw=JSON.parse(text)}catch{throw new WorkbenchError('INPUT','结构稿不是有效的 JSON，请核对所选底稿。')}
-      const book=readStructure(raw)
-      visitBook(book,collect)
-      render=visit=>{visitBook(book,visit);return {name:'book.json',text:JSON.stringify(book,null,2)}}
+      const translations:Translations=new WeakMap()
+      const book=readStructure(raw,translations)
+      visitBook(book,collect,translations)
+      render=visit=>{
+        const review=revision(rows,visit,origin,false)
+        visitBook(book,review.apply,translations)
+        const draft=JSON.stringify(book,null,2)
+        ensure(Buffer.byteLength(draft)<=visualSourceLimit,'SIZE','修订稿过大，请按章审校。')
+        let copy:ReturnType<typeof readStructure>
+        try{copy=readStructure(JSON.parse(draft))}
+        catch{throw new WorkbenchError('BOOK','修订稿未通过结构校验，请检查正文、表格、章名和图注的长度。原稿未变。')}
+        return {name:'book.json',text:draft,origin:review.verify(check=>visitBook(copy,check))}
+      }
     }
+    ensure(!origin||origin.numbers.length===rows.length,'STALE','图文副本的条目已变化，请重新核对底稿。')
     for(const group of pageUses.values()){
       if(new Set(group.map(r=>r.page).filter(Boolean)).size<3)continue
       for(const row of group){

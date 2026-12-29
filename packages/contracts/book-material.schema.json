@@ -693,14 +693,58 @@
                       "$ref": "#/$defs/__schema6"
                     },
                     "vote": {
-                      "type": "string",
-                      "enum": [
-                        "approve",
-                        "redo"
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "approve",
+                            "redo",
+                            "keep"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     },
                     "note": {
                       "$ref": "#/$defs/__schema8"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "token",
+                    "id",
+                    "vote"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "translation"
+                    },
+                    "token": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "id": {
+                      "$ref": "#/$defs/__schema6"
+                    },
+                    "vote": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "approve",
+                            "keep"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -1003,7 +1047,8 @@
           "type": "string",
           "enum": [
             "redraw",
-            "text"
+            "text",
+            "auto"
           ]
         }
       },

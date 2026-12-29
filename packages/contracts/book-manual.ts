@@ -92,6 +92,13 @@ export function guideFor(stage:Stage){
       parts.push('## 核对材料\n\n'+prepare)
       if(stage==='terms'||stage==='quick')parts.push(termsGuide(stage==='terms'))
       if(stage==='quick'||stage==='resume'||stage==='trial')parts.push('## 翻译\n\n'+translate)
+      if(stage==='quick'||stage==='resume')parts.push(`## 初翻进度
+
+仅在逐章回读双语 cache.json、核对原译对应并确认整书无缺译或待确认初翻时，在本版 cache.json 所在的目录内另存 .初翻完成.json。试译、样书、部分页码、仅排版、范围不明或工作中断时不要生成。此记录只用于主页提示，不能替代人工批准，不上传任何文件。
+
+使用 UTF-8 JSON 对象。schema 固定为 dsh.initial.v1，scope 固定为 book。project 与 input 分别抄录本次项目和输入原件的工作区相对路径，分隔符用 /。edition 填本次工作稿目录名。total 填整书单元数，translated 填实际初翻数，preserved 填按需保留的原文数，pending 填 0。均为整数，translated 必须大于 0，total 等于 translated 加 preserved。
+
+source 和 cache 分别记录输入原件和本次 cache.json 的文件信息。两个对象都只含 bytes（文件字节数，整数）和 mtime_ns（最后修改时间的纳秒数，用十进制字符串保存，可取 Python 的 str(path.stat().st_mtime_ns)）。不要写入其他字段、书稿正文或绝对路径。`)
       if(stage!=='terms')parts.push(outputGuide)
     }
   }

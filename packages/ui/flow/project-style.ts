@@ -24,9 +24,9 @@ export const projectStyles=`
 .dwt .q-ocr-tools>summary{cursor:pointer;color:var(--pine);font-size:13px;font-weight:600}
 .dwt .q-ocr-tools[open]>summary{margin-bottom:8px}
 .dwt .flow-recents>.flow-recent{display:grid;min-width:0}
-.dwt .flow-recents>.flow-recent>.q-share-initial{display:flex;align-items:center;justify-content:center;gap:6px;margin:0 12px 12px;padding:8px;border:1px solid var(--line);border-radius:8px;color:var(--mute);font-size:13px;text-decoration:none}
+.dwt .flow-recents>.flow-recent>.q-share-initial{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;margin:0 12px 12px;padding:8px;border:1px solid var(--line);border-radius:8px;color:var(--mute);font-size:13px;text-decoration:none}
 .dwt .flow-recents>.flow-recent>.q-share-initial:hover{color:var(--pine);border-color:var(--pine)}
-.dwt .flow-recents>.flow-recent>.q-share-initial>svg{flex:none;color:var(--mute)}
+.dwt .q-share-site{display:inline-flex;align-items:center;gap:4px;color:var(--pine);font-weight:600}
 .dwt .flow-recents>.flow-recent+.flow-recent,.dwt .flow-recents>.flow-recent+button,.dwt .flow-recents>button+.flow-recent{border-top:1px solid var(--line)}
 .dwt .q-compose label.q-tick{display:flex;gap:8px;align-items:center;min-height:32px;cursor:pointer;color:var(--ink)}
 .dwt .q-compose .q-tick input{margin:0;width:16px;height:16px;accent-color:var(--pine);flex:none;min-height:0;cursor:pointer}
@@ -52,6 +52,14 @@ export const projectStyles=`
 .dwt .q-compose .q-fold>summary:after{content:'';width:7px;height:7px;border:solid var(--mute);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:-4px 6px 0 2px}
 .dwt .q-compose .q-fold[open]>summary:after{transform:rotate(225deg);margin-top:4px}
 .dwt .q-compose .q-fold[open]>summary{color:var(--pine);font-weight:600}
+.dwt .q-title-fields{display:grid;gap:8px}
+.dwt .q-title-row{display:grid;grid-template-columns:2.4em minmax(0,1fr) minmax(0,1.25fr);gap:10px;align-items:center}
+.dwt .q-compose .q-title-row :is(input,select){width:100%;margin:0;min-height:40px;font-size:14px}
+@container composer (max-width:380px){
+  .dwt .q-title-row{grid-template-columns:2.2em minmax(0,1.35fr) minmax(0,1fr);gap:6px;font-size:13px}
+  .dwt .q-compose .q-title-row :is(input,select){font-size:13px;padding-inline-start:6px}
+  .dwt .q-compose .q-title-row select{padding-inline-end:22px;background-position:right 5px center}
+}
 .dwt .q-translation-specs>summary{cursor:pointer;justify-content:space-between}
 .dwt .q-writing-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
 .dwt .q-compose .q-writing-fields label{display:grid;gap:4px;min-width:0}
@@ -146,7 +154,7 @@ export const projectStyles=`
 .dwt .q-empty{text-align:center;display:grid;justify-items:center;gap:8px;padding:24px 16px}
 .dwt .q-tools-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(96px,32%);gap:8px}
 .dwt .q-compose .q-tools-row :is(input,select),.dwt .q-compose .q-review-panel select{width:100%;min-height:38px;margin-block:0;font-size:14px}
-.dwt .q-compose .q-review-panel label :is(input,select){margin-top:6px;width:100%}
+.dwt .q-compose .q-review-panel label :is(input:not([type=checkbox],[type=radio]),select){margin-top:6px;width:100%}
 .dwt .q-editions>div,.dwt .q-term-list>div{border-bottom:1px solid var(--line)}
 .dwt .q-compose button.q-row-toggle{display:grid;grid-template-columns:44px minmax(0,1fr) 18px;gap:12px;align-items:center;
   width:100%;padding:12px 4px;border:none;text-align:left;color:var(--ink);font-size:14px}

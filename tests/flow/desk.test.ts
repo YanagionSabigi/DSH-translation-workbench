@@ -1,12 +1,12 @@
 import {setTimeout as wait} from 'node:timers/promises'
 import type {BookModel} from '../../packages/core/flow/jobs.ts'
 import type {StudioJob} from '../../packages/contracts/studio.ts'
-import {editionDetails,type FlowView} from '../../packages/contracts/flow.ts'
+import {editionDetails,type Card,type FlowView} from '../../packages/contracts/flow.ts'
 import {historicalSelection} from '../../packages/core/flow/legacy-layout.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID as uuid} from 'node:crypto'
-import {mkdtempSync,renameSync,mkdirSync,existsSync,readdirSync,readFileSync,writeFileSync,symlinkSync} from 'node:fs'
+import {mkdtempSync,renameSync,mkdirSync,existsSync,readdirSync,readFileSync,writeFileSync,symlinkSync,lstatSync} from 'node:fs'
 import {basename,join,resolve} from 'node:path'
 import {PublicationService} from '../../packages/core/publication.ts'
 import {hash,fingerprint} from '../../packages/core/state.ts'
@@ -88,6 +88,107 @@ test('a busy PDF worker leaves a second indexed book available until inspection 
   assert.equal(existsSync(join(cwd,'翻译项目',b.title,'工作文件')),false)
 })
 
+function stampFile(path:string){
+  const stat=lstatSync(path,{bigint:true})
+  return {bytes:Number(stat.size),mtime_ns:String(stat.mtimeNs)}
+}
+function chatInitial(cwd:string,project:string,input:string,edition:string,work=project+'/工作文件'){
+  const dir=join(cwd,work,'会话稿',edition)
+  mkdirSync(dir,{recursive:true})
+  const cache=join(dir,'cache.json'),report=join(dir,'.初翻完成.json')
+  writeFileSync(cache,JSON.stringify({items:[{source:'Sea.',target:'海。'}]}))
+  const receipt={schema:'dsh.initial.v1',scope:'book',project,edition,input,
+    source:stampFile(join(cwd,input)),cache:stampFile(cache),total:1,translated:1,preserved:0,pending:0}
+  const save=(changes={})=>writeFileSync(report,JSON.stringify({...receipt,...changes}))
+  return {cache,report,save}
+}
+test('initialComplete · indexed chat results need current whole-book evidence for this edition',t=>{
+  const {cwd,service}=shelf(t)
+  const project='翻译项目/晨雾',input=project+'/源文件/book.json'
+  mkdirSync(join(cwd,project,'源文件'),{recursive:true})
+  writeFileSync(join(cwd,input),'{"title":"晨雾"}')
+  const first=chatInitial(cwd,project,input,'初翻-20261229-101101-000001')
+  const complete=()=>!!service.index().find(b=>b.title==='晨雾')?.initialComplete
+  assert.equal(complete(),false,'a chat cache alone does not prove full coverage')
+  first.save()
+  assert.equal(complete(),true)
+  // Later requests may all be interrupted before writing a result. They
+  // should not remove evidence of a completed initial translation.
+  for(let i=0;i<18;i++)mkdirSync(join(cwd,project,'工作文件','会话稿','续译-20261229-101102-'+String(i).padStart(6,'0')))
+  assert.equal(complete(),true)
+  for(const change of [{scope:'trial'},{project:'翻译项目/另一册'},{edition:'续译-20261229-101101-000001'},
+    {input:'../book.json'},{pending:1},{total:2},{translated:0,preserved:1}]){
+    first.save(change)
+    assert.equal(complete(),false,JSON.stringify(change))
+  }
+  first.save()
+  writeFileSync(first.cache,'{}')
+  assert.equal(complete(),false,'edited result')
+  chatInitial(cwd,project,input,'试译-20261229-110101-000002').save()
+  assert.equal(complete(),false,'trial output')
+  const next=chatInitial(cwd,project,input,'续译-20261229-110101-000003')
+  next.save()
+  assert.equal(complete(),true)
+  writeFileSync(join(cwd,input),'{"title":"晨雾（新版）"}')
+  assert.equal(complete(),false,'a new input invalidates old evidence')
+  writeFileSync(next.report,'{')
+  assert.equal(complete(),false)
+})
+test('initialComplete · a session-only project keeps its own edition and cannot borrow a sibling receipt',t=>{
+  const {cwd,service}=shelf(t)
+  const project='翻译项目/孤岛',input=project+'/源文件/孤岛.pdf'
+  mkdirSync(join(cwd,project,'源文件'),{recursive:true})
+  writeFileSync(join(cwd,input),'%PDF-1.7 source')
+  const name='初翻-20261229-102001-000001'
+  chatInitial(cwd,project,input,name).save()
+  chatInitial(cwd,project,input,'续译-20261229-102001-000002')
+  renameSync(join(cwd,input),join(cwd,project,'源文件','手稿.bak'))
+  const versions=service.index()
+  assert.equal(versions.length,2)
+  assert.equal(versions.find(v=>v.variant?.endsWith(name))?.initialComplete,true)
+  assert.equal(versions.filter(v=>v.initialComplete).length,1)
+})
+test('initialComplete · session reports may offer sharing without approving native translation units',async t=>{
+  const {cwd,service,pdf}=shelf(t)
+  const flow=(q:object)=>service.books.dispatch({type:'flow.v1',...q})
+  const cards=async()=>await flow({command:'list'}) as Card[]
+  for(const mode of ['quick','reflow'] as const){
+    const id=uuid()
+    const book=await flow({command:'create',id,mode,input:{kind:'text',title:'钟声',text:'Clock.'}}) as FlowView
+    const files=service.prepareDraft({type:'book-draft.v1',stage:'resume',source:{kind:'book',id,revision:book.revision}})
+    assert.equal((await cards()).find(c=>c.id===id)?.initialComplete,false,'a draft is not a receipt')
+    chatInitial(cwd,files.project,files.input,files.edition!,files.work).save()
+    assert.equal((await cards()).find(c=>c.id===id)?.initialComplete,mode==='quick')
+    const reopened=await flow({command:'open',id}) as FlowView
+    assert.equal(reopened.ready,book.ready)
+    assert.equal(reopened.revision,book.revision)
+    assert.equal(reopened.initialComplete,false)
+  }
+  for(const intent of ['quick','reflow']){
+    const id=uuid(),name='钟声原稿.pdf',text='%PDF-1.7 synthetic'
+    pdf('begin',{id,name,intent,size:text.length,sha256:hash(text)})
+    pdf('append',{id,data:Buffer.from(text).toString('base64'),offset:0})
+    const local='翻译项目/钟声原稿'+(intent==='quick'?'':' (2)')
+    chatInitial(cwd,local,local+'/源文件/'+name,'初翻-20261229-101101-000001').save()
+    assert.equal(!!(pdf('list') as RecentEdition[]).find(r=>r.id===id)?.initialComplete,intent==='quick')
+  }
+})
+test('initialComplete · only full translation guides request a version-bound completion report',async t=>{
+  const {cwd,service}=shelf(t)
+  const id=uuid()
+  const {revision}=await service.books.dispatch({type:'flow.v1',command:'create',mode:'quick',id,
+    input:{kind:'text',title:'港口',text:'A port.'}}) as FlowView
+  for(const stage of ['quick','resume','trial','layout','polish','terms','review','checks','repair','cover']){
+    const files=service.prepareDraft({type:'book-draft.v1',stage,source:{kind:'book',id,revision}})
+    const guide=readFileSync(join(cwd,files.guide!),'utf8')
+    if(stage==='quick'||stage==='resume'){
+      assert.match(guide,/\.初翻完成\.json/)
+      assert.match(guide,/dsh\.initial\.v1/)
+      assert.match(guide,/mtime_ns/)
+      assert.match(guide,/试译.*不.*(生成|写入)/)
+    }else assert.doesNotMatch(guide,/\.初翻完成\.json/)
+  }
+})
 test('local, unregistered projects are discoverable and imported without overwriting supplied files',async t=>{
   const {cwd,service,book}=shelf(t)
   const dir=join(cwd,'翻译项目','星图','源文件')

@@ -224,7 +224,14 @@ export class PublicationService {
     if(!parse.success) throw new WorkbenchError('INVALID_INPUT','请检查 PDF 文件、书名、页码及文件大小。')
     const req=parse.data
     ensure(!this.closing,'CLOSED','转换服务正在关闭。')
-    if (req.command==='list') return this.store.list()
+    if(req.command==='list'){
+      const rows=this.store.list()
+      if(this.shelf)for(const row of rows){
+        if(!row.project&&(row.next??row.intent)!=='reflow'&&row.size&&row.size===row.received&&
+          this.shelf.hasInitial(row.id,row.name))row.initialComplete=true
+      }
+      return rows
+    }
     if (req.command==='begin') return this.transfers.begin(req)
     if (req.command==='indexed'){
       // Only reserve the project when inspection can start. Duplicate requests

@@ -17,9 +17,18 @@ const sub={quick:'选页试译或整书翻译',reflow:'用原文或译稿出书'
 function Icon({mode}:{mode:Mode}){
   return mode==='reflow'?<Editions/>:<Bookplate/>
 }
-function ShareMark(){
-  return <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor"
-    strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3h10L3 13h10"/></svg>
+function ShareLink(){
+  return <a className="q-share-initial" href="https://zh.fuckanthropic.ru/book-add" target="_blank" rel="noopener noreferrer"
+    aria-label="做得满意？分享给更多人！" title="在新窗口打开 Z-Library 上传页">
+    <span>做得满意？分享给更多人！</span>
+    <span className="q-share-site">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+        strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M2 5v13q5 0 10 3 5-3 10-3V5M5 15q4 0 7 2 3-2 7-2"/>
+        <path d="M8 3h8l-8 9h8" strokeWidth="2.5"/>
+      </svg>Z-Library
+    </span>
+  </a>
 }
 type Item={key:string,title:string,updated:number,status:string,active?:boolean,sample?:boolean,initialComplete?:boolean,entry:Entry}
 function pdfCard(e:RecentEdition):Item{
@@ -31,7 +40,7 @@ function pdfCard(e:RecentEdition):Item{
     ready:'待提取',done:'可复用',failed:'需要重试',interrupted:'已中断',cancelled:'已取消',
   }[e.state]
   return {key:'pdf-'+e.id,title:e.title||e.name,updated:e.updated,status:e.rescan?'重扫 · '+status:status,entry:{mode:e.next??e.intent??'quick',edition:e.id},
-    active:['uploading','inspecting','running'].includes(e.state)}
+    initialComplete:e.initialComplete,active:['uploading','inspecting','running'].includes(e.state)}
 }
 const chatVersion=(v?:string)=>v==='工作文件/会话稿'||!!v?.startsWith('工作文件/会话稿/')
 function Variant({item}:{item:IndexedBook}){
@@ -95,8 +104,7 @@ export function ModePicker({send,publish,open:choose,session}:{send:Flow,publish
       <span><b>{row.title}</b><small>{projectList?(row.active?'进行中':'已导入')+' · '+modes[row.entry.mode]+' · '+new Date(row.updated).toLocaleString('zh-CN',{hour12:false}):modes[row.entry.mode]+'　·　'+new Date(row.updated).toLocaleString('zh-CN',{hour12:false})}</small></span>
       <small className={row.active?'q-active':''}>{row.status}　›</small>
     </button>
-    {row.initialComplete&&<a className="q-share-initial" href="https://zh.fuckanthropic.ru/book-add" target="_blank" rel="noopener noreferrer">
-      <ShareMark/>做得满意？分享给更多人！</a>}
+    {row.initialComplete&&<ShareLink/>}
   </div>
   const recent=(items:Item[])=><div className="flow-recents">{items.map(row=>projectRow(row))}</div>
   if(source)return <>
@@ -117,10 +125,13 @@ export function ModePicker({send,publish,open:choose,session}:{send:Flow,publish
       <div className="row spread"><h2>项目列表</h2><small>{projects.length+(info?.books.length??0)} 本</small></div>
       <div className="flow-recents">
         {projects.map(row=>projectRow(row,true))}
-        {info?.books.map(b=><button key={b.key} onClick={()=>pick(b)}>
-          <span><b>{b.title}</b>{b.variant?<Variant item={b}/>:<small>本地目录 · {new Date(b.updated).toLocaleString('zh-CN',{hour12:false})}</small>}</span>
-          <small>本地{{pdf:'PDF',cache:'已有缓存',structure:'提取稿',text:'文字稿'}[b.kind]}　›</small>
-        </button>)}
+        {info?.books.map(b=><div className="flow-recent" key={b.key}>
+          <button onClick={()=>pick(b)}>
+            <span><b>{b.title}</b>{b.variant?<Variant item={b}/>:<small>本地目录 · {new Date(b.updated).toLocaleString('zh-CN',{hour12:false})}</small>}</span>
+            <small>本地{{pdf:'PDF',cache:'已有缓存',structure:'提取稿',text:'文字稿'}[b.kind]}　›</small>
+          </button>
+          {b.initialComplete&&<ShareLink/>}
+        </div>)}
       </div>
     </section>}
     {!!samples.length&&<details className="q-export">

@@ -1,18 +1,22 @@
-import {ensure} from '../../contracts/index.ts'
+import {ensure,WorkbenchError} from '../../contracts/index.ts'
+import {formulaInput} from '../../math/formula-input.ts'
 import {notation,standaloneBody} from '../../math/notation.ts'
 import type {Asset,Block,Book,Inline} from '../rules/book.ts'
 import {structure,slots} from './document.ts'
 import {readSnapshot} from './workspace.ts'
 
-export type Occurrence={
+type Translation={current_translation:string,previous_translation?:string}
+export type Translations=WeakMap<object,Translation>
+export type Occurrence=Partial<Translation>&{
   kind:'image'|'formula',page:number|null,location:string,quote:string,caption:string,
   display:boolean,source?:Asset,reason?:string,suspect?:boolean,syntax?:'tex'|'typst',editIssue?:string,
+  context?:string,captionPart?:boolean,
 }
 export type TextReplacement={content:string,rows?:string[][],header?:boolean,caption:string}
 export type Replacement={omit?:boolean,tex?:string,asset?:Asset,caption?:string,keep?:boolean,text?:TextReplacement}
 export type Visit=(item:Occurrence)=>Replacement|undefined
 type ScanAsset=Asset&{candidate_tex?:string,tex_verified?:boolean,page?:number}
-type Illustrated=Block&{caption?:string,image_caption?:string,suspect?:boolean,reason?:string,asset?:ScanAsset}
+type Illustrated=Block&{sources?:string[],caption?:string,image_caption?:string,suspect?:boolean,reason?:string,asset?:ScanAsset}
 const composite='复合公式含题注、注释或其他附属内容。请先把附属内容拆为独立段落，再修改公式。'
 function delimit(source:string,tex:string){
   if(source.startsWith('\\['))return '\\['+tex+'\\]'
@@ -25,11 +29,23 @@ function delimit(source:string,tex:string){
   }
   return '$'+tex+'$'
 }
-function equations(text:string,page:number|null,location:string,visit:Visit,mono=false){
+function equations(text:string,page:number|null,location:string,visit:Visit,
+  {mono,translation,markdown}:{mono?:boolean,translation?:Translation,markdown?:boolean}={}){
+  let at=0,start=0,end=0
+  let context=markdown?undefined:text
   return notation(text).map(piece=>{
-    if('text' in piece)return piece.text
+    if('text' in piece){at+=piece.text.length;return piece.text}
+    // Markdown buffers may span an entire chapter. Only the actual line(s)
+    // containing this expression can serve as revision evidence.
+    if(markdown&&(at>=end||at+piece.source.length>end)){
+      start=text.lastIndexOf('\n',at)+1
+      end=text.indexOf('\n',at+piece.source.length)
+      if(end<0)end=text.length
+      context=end-start<=12000?text.slice(start,end).trimEnd():undefined
+    }
+    at+=piece.source.length
     const result=visit({kind:'formula',page,location,display:piece.display,quote:piece.expression,caption:'',
-      reason:mono?'公式使用打字机体':''})
+      context,...translation,reason:mono?'公式使用打字机体':''})
     return result?.tex?delimit(piece.source,result.tex):piece.source
   }).join('')
 }
@@ -50,20 +66,79 @@ function markdownCaption(caption:string){
   return captionText(caption).replace(/[!-\/:-@\[-`{-~]/g,'\\$&')
 }
 
-function textBlocks(block:Illustrated,text:TextReplacement){
-  const place={id:block.id,page:block.page,...(block.page_unknown?{page_unknown:true as const}:{})}
+const complexCaption='图注含注释、附图或独立内容，无法无损转换。请先将图注拆为独立段落。'
+const inlineLimit='行内图片只能替换为一行文字、字形或行内公式。请留空图注，不要提供表格或独立公式。'
+function inlineText(text:TextReplacement){
+  ensure(!text.rows&&text.header===undefined&&!text.caption&&text.content.trim()&&!/[\r\n\u2028\u2029]/.test(text.content)&&
+    !notation(text.content).some(piece=>'display' in piece&&piece.display),'IMAGE',inlineLimit)
+}
+export function checkText(row:{display:boolean,caption:string},text:TextReplacement){
+  if(!row.display)inlineText(text)
+  else ensure(!row.caption.trim()||text.caption.trim(),'IMAGE','请保留并翻译原图注。')
+  const checked=new Set<string>()
+  const check=(value:string)=>{
+    ensure(!/!\[|<\s*(?:image|img|svg)\b/i.test(value),'IMAGE','请用文字或公式恢复内容，不要插入新的图片引用。')
+    for(const part of notation(value)){
+      if('text' in part){
+        ensure(!/(?<!\\)(?:\\(?:[()[\]]|[a-zA-Z]+\{)|\$(?:\$|[A-Za-z\\]))/.test(part.text),
+          'MATH','请给数学式补齐 TeX 定界符。')
+      }else{
+        const key=part.source
+        if(checked.has(key))continue
+        try{formulaInput({syntax:'tex',expression:part.expression},part.display)}
+        catch{throw new WorkbenchError('MATH','恢复内容中的公式无法排版。请检查定界符和公式语法。')}
+        checked.add(key)
+      }
+    }
+  }
+  if(text.rows)for(const row of text.rows)for(const cell of row)check(cell)
+  else check(text.content)
+}
+function captionParts(block:Illustrated,caption:string){
+  const parts=block.inline
+  const plain=parts.filter(p=>p.text?.trim())
+  const label=plain.map(p=>p.text).join('').trim()
+  // When the literal caption is retained, the original run boundaries,
+  // styles, note references and attachment identities must travel with it.
+  if(caption&&caption===label)return parts
+  ensure(!parts.some(p=>p.asset||p.note&&p.text||p.label&&!p.note),'IMAGE',complexCaption)
+  if(!plain.length)return caption?[{text:caption},...parts]:parts
+  if(plain.length===1&&caption)return parts.map(p=>p===plain[0]?{...p,text:caption}:p)
+  ensure(!parts.some(p=>p.id||p.note||p.styles?.length),'IMAGE',complexCaption)
+  return caption?[{text:caption}]:[]
+}
+function textBlocks(block:Illustrated,text:TextReplacement,ids:Set<string>){
+  const assetPage=block.asset?.page
+  const page=assetPage?Math.min(assetPage,block.page_unknown?assetPage:block.page??assetPage):block.page
+  const last=Math.max(block.last_ref_page??0,assetPage??0,block.page_unknown?0:block.page??0)
+  const place={id:block.id,page,...(block.page_unknown&&!assetPage?{page_unknown:true as const}:{}),
+    ...(block.sources?{sources:block.sources}:{}),...(last>page||block.last_ref_page?{last_ref_page:last}:{})}
+  const {asset,inline,caption,image_caption,suspect,reason,page_unknown,rows:originalRows,column_labels,header_rows,long_cells,...metadata}=block
   const rows=text.rows?.map((row,r)=>row.map(cell=>text.header&&r===0?{inline:[{text:cell}],header:true}:cell))
-  const content:Block=text.rows?{...place,kind:'table',inline:[],rows:rows!,
-    ...(text.header?{header_rows:1}:{})}:{...place,kind:'paragraph',inline:[{text:text.content}]}
-  const result=[content],caption=captionText(text.caption)
-  if(caption)result.push({...place,id:block.id?block.id+'-caption':block.id,kind:'paragraph',inline:[{text:caption}]})
+  const content:Block=text.rows?{...metadata,...place,kind:'table',inline:[],rows:rows!,
+    ...(text.header?{header_rows:1}:{})}:{...metadata,...place,kind:'paragraph',inline:[{text:text.content}]}
+  const result=[content],parts=captionParts(block,captionText(text.caption))
+  if(parts.length){
+    let id=block.id
+    if(id){
+      const name=id+'-caption'
+      id=name
+      for(let suffix=2;ids.has(id);suffix++)id=name+'-'+suffix
+      ids.add(id)
+    }
+    result.push({...place,id,kind:'paragraph',inline:parts})
+  }
   return result
 }
 
-function markdownText(text:TextReplacement){
+export function markdownText(text:TextReplacement){
   let output=text.content
   if(text.rows){
-    const cell=(value:string)=>value.replace(/\\/g,'\\\\').replace(/\|/g,'\\|').replace(/\r\n?|\n/g,'<br>')
+    const cell=(value:string)=>notation(value).map(part=>{
+      if('text' in part)return part.text.replace(/\\/g,'\\\\').replace(/\|/g,'\\|').replace(/\r\n?|\n/g,'<br>')
+      ensure(!/[\r\n]|(?<!\\)\|/.test(part.source),'MATH','Markdown 表格单元格内请用单行公式，竖线请用 TeX 的 \\vert。')
+      return part.source
+    }).join('')
     const line=(values:string[])=>'| '+values.map(cell).join(' | ')+' |'
     const separator='| '+text.rows[0].map(()=>'---').join(' | ')+' |'
     const first=text.header?text.rows[0]:text.rows[0].map(()=>'')
@@ -76,7 +151,7 @@ function markdownText(text:TextReplacement){
 
 // Read the actual book, preserving its metadata and stable IDs. Decisions are
 // replayed by traversal, never by a path or array index provided by a client.
-export function readStructure(raw:unknown){
+export function readStructure(raw:unknown,translations?:Translations){
   const cache=readSnapshot(raw)
   const data=cache?cache.book:raw
   const parsed=structure.safeParse(data)
@@ -88,18 +163,36 @@ export function readStructure(raw:unknown){
     ensure(fields.length===cache.items.length,'CACHE','快照与书稿位置不一致，请重新保存。')
     cache.items.forEach((unit,i)=>{
       const field=fields[i]
-      ensure(field.text===unit.source,'CACHE','快照中的原文与书稿位置不一致。')
-      field.set(unit.keep||!unit.target||unit.priorDraft?unit.source:unit.target,unit.keep)
+      ensure(field.text===unit.source&&(!('chapter' in unit)||unit.chapter===field.chapter),'CACHE','快照中的原文与书稿位置不一致。')
+      const translated=!unit.keep&&!!unit.target&&!unit.priorDraft
+      field.set(translated?unit.target:unit.source,unit.keep)
+      if(!translations||!translated||unit.target===unit.source&&!unit.sameAsSource)return
+      // Only walk paths produced by slots(book), never a path in a cache or
+      // a reply. Equal formula text in another cell is a different binding.
+      let owner:object=book
+      for(const key of field.path.slice(0,-1))owner=Reflect.get(owner,key)
+      const saved=cache.schema==='dsh.cache.v2'?cache.items[i]:undefined
+      const initial=saved&&!saved.sourceChanged&&(!saved.initialSource||saved.initialSource===unit.source)&&
+        (!saved.initialVersions||saved.initialVersions.sourceVersion===saved.sourceVersion)?saved.initial:undefined
+      translations.set(owner,{current_translation:unit.target,...(initial?{previous_translation:initial}:{})})
     })
     for(const c of book.chapters)if(c.title_inline)c.title=titleText(c.title_inline)
+    ensure(structure.safeParse(book).success,'CACHE','快照译文越出结构稿允许的范围，请先修正。')
   }
   return book
 }
 
-export function visitBook(book:Book,visit:Visit){
+export function visitBook(book:Book,visit:Visit,translations?:Translations){
   // Append newly supported formula attachments after the original walk.
   // Never shift the IDs of existing occurrences or reparse formula text.
   const attachments:(()=>void)[]=[]
+  const ids=new Set<string>()
+  for(const group of [...book.chapters,...book.notes??[]])for(const block of group.blocks)if(block.id)ids.add(block.id)
+  function single(parts:Inline[]){
+    if(!translations)return
+    const fields=parts.filter(p=>p.text?.trim())
+    return fields.length===1?translations.get(fields[0]):undefined
+  }
   function parts(items:Inline[],page:number|null,location:string,apply=visit,assetsOnly=false){
     return items.filter(p=>{
       const a=p.asset as ScanAsset|undefined
@@ -115,12 +208,17 @@ export function visitBook(book:Book,visit:Visit){
         else if(result?.asset)p.asset={...a,...result.asset}
       }else if(a){
         const result=apply({kind:'image',page:a.page??page,location,display:false,quote:a.alt??'',caption:'',source:a})
-        ensure(!result?.text,'IMAGE','只能将独立的误识别图片块恢复为文本。')
+        if(result?.text||result?.omit)
+          ensure(!p.note&&!p.label&&!p.text?.trim()&&!assetsOnly,'IMAGE','这处图片还包含正文、注释或公式附属内容，请先拆分后再处理。')
         if(result?.omit)return false
-        if(result?.asset)p.asset={...a,...result.asset,alt:result.caption??a.alt}
+        if(result?.text){
+          inlineText(result.text)
+          delete p.asset
+          p.text=result.text.content
+        }else if(result?.asset)p.asset={...a,...result.asset,alt:result.caption??a.alt}
       }else if(p.text&&!assetsOnly){
         const mono=p.styles?.includes('code')
-        const revised=equations(p.text,page,location,apply,mono)
+        const revised=equations(p.text,page,location,apply,{mono,translation:translations?.get(p)})
         if(mono&&revised!==p.text)p.styles=p.styles!.filter(s=>s!=='code')
         p.text=revised
       }
@@ -138,6 +236,7 @@ export function visitBook(book:Book,visit:Visit){
         const editIssue=block.inline.length>1||block.inline.some(p=>p.asset||p.note||p.label)||
           a&&label&&(!math||standaloneBody(label)!==quote)?composite:undefined
         const result=visit({kind:'formula',page,location,display:true,quote,caption:'',source:a,suspect,editIssue,
+          context:label||quote,...(translations?.get(block)??single(block.inline)),
           reason:reason||transcriptionIssue(a)||(block.inline.some(p=>p.styles?.includes('code'))?'公式使用打字机体':'')})
         if(result?.tex){
           ensure(!editIssue,'MATH',composite)
@@ -153,10 +252,11 @@ export function visitBook(book:Book,visit:Visit){
       }
       if(['figure','image','table-image'].includes(block.kind)){
         const caption=[block.caption,block.image_caption,label].find(v=>typeof v==='string'&&v.trim())||''
-        const result=visit({kind:'image',page,location,display:true,source:a,caption,quote:a?.alt??'',suspect,reason})
+        const result=visit({kind:'image',page,location,display:true,source:a,caption,quote:a?.alt??'',suspect,reason,
+          context:caption,...(caption===label?single(block.inline):undefined)})
         let kept=false,edited=false
         block.inline=parts(block.inline,page,location+' · 图注',item=>{
-          const change=visit(item)
+          const change=visit({...item,captionPart:true})
           if(change?.keep)kept=true
           // Unchanged attachments also get a new media path in a copy.
           // A replacement image carries a caption, even when it is empty.
@@ -167,8 +267,16 @@ export function visitBook(book:Book,visit:Visit){
         if(result?.omit||result?.text||result?.caption!==undefined)
           ensure(!edited&&!(kept&&(result.omit||result.text||newCaption)),
             'IMAGE','图注中的内容也有独立决定，请先撤销其中一项，避免覆盖。')
-        if(result?.omit)return []
-        if(result?.text)return textBlocks(block,result.text)
+        if(result?.omit||result?.text){
+          ensure(!block.rows?.length&&!block.column_labels?.length,'IMAGE','这张图片已有表格内容，请先单独保留原表格。')
+          const labels=[block.caption,block.image_caption,label].flatMap(value=>typeof value==='string'&&value.trim()?[captionText(value)]:[])
+          ensure(new Set(labels).size<=1&&!block.inline.some(p=>p.asset),'IMAGE',complexCaption)
+        }
+        if(result?.omit){
+          ensure(!block.inline.some(p=>p.note||p.label),'IMAGE',complexCaption)
+          return []
+        }
+        if(result?.text)return textBlocks(block,result.text,ids)
         if(result?.asset)block.asset={...a,...result.asset,alt:result.caption||a?.alt}
         if(newCaption){
           ensure(!block.inline.some(p=>p.note||p.asset),'IMAGE','复合图注包含注释或图片，无法直接覆盖。请将图注拆为独立文字后重试。')
@@ -204,7 +312,7 @@ export function visitBook(book:Book,visit:Visit){
       const after=titleText(chapter.title_inline)
       if(after!==before)chapter.title=after
     }
-    else chapter.title=equations(chapter.title,page,label+' · 章名',visit)
+    else chapter.title=equations(chapter.title,page,label+' · 章名',visit,{translation:translations?.get(chapter)})
     chapter.blocks=body(chapter.blocks,label)
   }
   for(const note of book.notes??[])note.blocks=body(note.blocks,'注释 '+note.label)
@@ -213,41 +321,50 @@ export function visitBook(book:Book,visit:Visit){
 
 // Handle local Markdown figures and delimited expressions. Preserve punctuation,
 // line endings, fenced examples and inline code. No remote images are fetched.
-export function visitMarkdown(text:string,visit:Visit){
+export function visitMarkdown(text:string,visit:Visit,fragment=false){
   const mark=String.fromCharCode(96)
   const fence=new RegExp('^ {0,3}('+mark+'{3,}|~{3,})')
   const figure=new RegExp(mark+'+[^'+mark+'\\n]*'+mark+'+|(?<!\\\\)!\\[([^\\]\\n]*)\\]\\((?:<([^>\\n]+)>|([^\\s()]+))(?:[ \\t]+"([^"\\n]*)")?\\)','gu')
   let buffer='',out='',block='',section='正文'
+  const newline=text.includes('\r\n')?'\r\n':'\n'
   function standaloneFigure(start:number,end:number){
-    const before=buffer.slice(0,start).split(/(?<=\n)/)
-    let beginning=0
-    for(let i=0;i<before.length;i++)if(before[i].endsWith('\n')&&!before[i].trim())beginning=i+1
-    if(before.slice(beginning).some(line=>line.trim()))return false
-    const after=buffer.slice(end).split(/(?<=\n)/)
-    for(let i=0;i<after.length;i++){
-      if(i>0&&!after[i].trim())break
-      if(after[i].trim())return false
+    // Check adjacent lines only. Splitting the entire remaining chapter for
+    // every figure would make source filtering quadratic in illustrated books.
+    const before=buffer.lastIndexOf('\n',start-1)
+    if(buffer.slice(before+1,start).trim())return false
+    if(before>0){
+      const previous=buffer.slice(buffer.lastIndexOf('\n',before-1)+1,before)
+      if(previous.trim()&&!/^#{1,6}[ \t]+/.test(previous))return false
     }
-    return true
+    const after=buffer.indexOf('\n',end)
+    if(after===-1)return !buffer.slice(end).trim()
+    const next=buffer.indexOf('\n',after+1)
+    return !buffer.slice(end,next<0?buffer.length:next).trim()
   }
   function flush(){
     if(!buffer)return
     let at=0
     for(const m of buffer.matchAll(figure)){
       if(m[0].startsWith(mark))continue
-      out+=equations(buffer.slice(at,m.index),null,section,visit)
+      out+=equations(buffer.slice(at,m.index),null,section,visit,{markdown:true})
       const [,alt,quoted,plain,title]=m
       const standalone=standaloneFigure(m.index,m.index+m[0].length)
       const result=visit({kind:'image',page:null,location:section,display:standalone,source:{path:quoted||plain,alt},
-        caption:title||alt,quote:alt})
-      ensure(!result?.text||standalone,'IMAGE','只能将独立的误识别图片块恢复为文本。')
-      if(result?.text){out+=markdownText(result.text);at=m.index+m[0].length;continue}
+        caption:title||alt,quote:alt,context:title||alt})
+      if(result?.text||result?.omit||result?.caption!==undefined)
+        ensure(!/\[\^[^\]]+\]/.test(title||alt),'IMAGE',complexCaption)
+      if(result?.text){
+        if(!standalone)inlineText(result.text)
+        out+=markdownText(result.text).replace(/\r\n?|\n/g,newline)
+        at=m.index+m[0].length
+        continue
+      }
       const caption=(result?.caption??alt).replace(/[\\[\]]/g,'\\$&').replace(/\s+/g,' ')
       if(!result?.omit)out+=result?.asset?'!['+caption+']('+result.asset.path+
         (result.caption===undefined&&title?' "'+title+'"':'')+')':m[0]
       at=m.index+m[0].length
     }
-    out+=equations(buffer.slice(at),null,section,visit)
+    out+=equations(buffer.slice(at),null,section,visit,{markdown:true})
     buffer=''
   }
   for(const line of text.split(/(?<=\n)/)){
@@ -263,5 +380,6 @@ export function visitMarkdown(text:string,visit:Visit){
     }
   }
   flush()
+  ensure(!fragment||!block,'INPUT','修订片段的代码围栏未闭合，会改变后续正文或公式边界。')
   return out
 }

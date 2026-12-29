@@ -1,32 +1,59 @@
 import type {DatabaseSync} from 'node:sqlite'
 import {join,posix} from 'node:path'
 import {ensure,WorkbenchError} from '../../contracts/index.ts'
-import type {VisualCandidate,VisualChoice,VisualOperation,VisualPublication,VisualState} from '../../contracts/visual-review.ts'
+import {needsTranslation,type VisualCandidate,type VisualChoice,type VisualOperation,type VisualPublication,type VisualState} from '../../contracts/visual-review.ts'
 import {fingerprint} from '../state.ts'
 import {digest} from '../files.ts'
 import {describe,type Home,type ProjectMaterials} from './materials.ts'
 import {evidence,visualInventory,visualSources,type Inventory} from './visual-inventory.ts'
-import {candidateFile,compileMath,issueVisual,publishVisual,receiveVisual,revealOutput,reviewedOutput,uploadVisual,visualAnswerDigest,type StoredRound,type Output} from './visual-files.ts'
+import {candidateFile,compileMath,graphicOnly,issueVisual,publishVisual,receiveVisual,revealOutput,reviewedOutput,storedAnswerDigest,uploadVisual,visualAnswerDigest,type StoredRound,type Output} from './visual-files.ts'
 
-type RecordState={number:number,choices:Record<string,VisualChoice>,current?:StoredRound,published?:VisualPublication}
+type RecordState={number:number,choices:Record<string,VisualChoice>,translations?:VisualState['translations'],current?:StoredRound,published?:VisualPublication}
 type RecordRow={revision:number,state:string,last_action:string}
 type Action=Exclude<VisualOperation,{kind:'open'}>
 const expired='图文底稿、证据或审核记录已变化。请刷新后再操作。'
 const pending='请先完成本轮复核，或撤回尚未返回的请求。'
 
 function edit(home:Home,book:Inventory,state:RecordState,op:Action,library:ProjectMaterials,answerSha?:string){
-  const {current,choices}=state
-  const busy=current?.items.some(t=>!t.vote||t.vote==='redo')
+  const {current,choices,translations}=state
+  const busy=current?.items.some(t=>!t.vote||t.vote==='redo'||needsTranslation(current,t,translations))
   const row=(id:string)=>{
     const item=book.rows.find(r=>r.id===id)
     ensure(item,'STALE',expired)
     return item
   }
+  // An explicit undo in the comparison keeps the candidate available for a new vote or reread.
+  const undoVote=(task:StoredRound['items'][number])=>{
+    delete task.vote
+    delete task.feedback
+    delete choices[task.id]
+    delete state.published
+  }
+  if(op.kind==='translation'){
+    const source=row(op.id)
+    if(op.vote===null){
+      ensure(translations?.[op.id],'STALE','此项没有可撤销的译文决定。')
+      delete translations[op.id]
+    }else{
+      const task=current?.items.find(t=>t.id===op.id),proposal=task?.candidate?.translation
+      ensure(current?.translationReview&&current.status==='compare'&&proposal&&task.vote!=='redo'&&
+        proposal.current===source.current_translation&&proposal.previous===source.previous_translation,
+        'STALE','此项没有可独立复核的译文建议。')
+      ensure(!translations?.[op.id],'INPUT','本项译文已有决定，请先撤销再选择。')
+      state.translations??={}
+      state.translations[op.id]={...proposal,vote:op.vote,round:current.number}
+    }
+    delete state.published
+    return
+  }
   if(op.kind==='mark'){
     const r=row(op.id),choice=op.choice
+    const task=current?.items.find(t=>t.id===op.id)
+    // Reconsider one vote without dropping the rest of an unfinished batch.
+    if(!choice&&busy&&task?.vote){undoVote(task);return}
     // A pre-upgrade redraw may contain a formula no longer safe to edit.
     // Let the reviewer resolve just that item, including an old redo.
-    const legacy=r.editIssue&&current?.status==='compare'&&current.items.find(t=>t.id===r.id)
+    const legacy=r.editIssue&&current?.status==='compare'&&task
     if(legacy&&choice?.mode==='keep'){
       legacy.vote='keep'
       choices[r.id]=choice
@@ -43,25 +70,25 @@ function edit(home:Home,book:Inventory,state:RecordState,op:Action,library:Proje
       ensure(choice.mode!=='omit'||r.kind==='image','INPUT','只可删除非正文图片。')
       choices[r.id]=choice
     }
-    if(current?.items.some(t=>t.id===r.id))delete state.current
+    if(task)delete state.current
     delete state.published
     return
   }
   if(op.kind==='request'){
     ensure(!busy,'PENDING',pending)
     ensure(!op.items.some(t=>choices[t.id]),'INPUT','所选条目已有决定，请先撤销再要求改写。')
-    state.current=issueVisual(home,book,++state.number,op.items,undefined,op)
+    state.current=issueVisual(home,book,++state.number,op.items,undefined,op,translations)
     return
   }
   if(op.kind==='publish'){
     ensure(!busy,'PENDING',pending)
-    if(!state.published)return publishVisual(home,book,choices)
+    if(!state.published)return publishVisual(home,book,choices,translations)
     return
   }
   if(op.kind==='upload'){
     const r=row(op.id)
     ensure(r.kind==='image'&&r.original&&!r.editIssue,'INPUT','上传替代图只适用于有原图的图片。')
-    ensure(!current,'PENDING',current?.items.some(t=>t.vote)?'本轮已有人工决定，请保留现有候选，撤销决定后再上传。':pending)
+    ensure(!busy,'PENDING',pending)
     ensure(!choices[r.id],'INPUT','该条目已有决定，请先撤销再上传。')
     state.current=uploadVisual(home,r,++state.number,library.proof(home,op.key))
     return
@@ -75,12 +102,11 @@ function edit(home:Home,book:Inventory,state:RecordState,op:Action,library:Proje
   if(op.kind==='receive'){
     ensure(current.status==='waiting'||current.status==='compare','STALE','当前没有待处理的图文任务。')
     if(current.status==='compare'){
-      if(current.answerSha===answerSha)return
       // Pre-upgrade rounds have unknown answer history. An explicit receive
       // establishes the current bytes as their baseline, not as a new candidate.
-      if(current.answerSha===undefined){current.answerSha=answerSha;return}
-      ensure(!Object.keys(choices).length&&current.items.every(task=>!task.vote),'CONFLICT',
-        '图文答复已变化，但本轮已有人工决定。已保留原候选、投票和选择，请撤回后另开一轮。')
+      if(current.answerSha===undefined){current.answerSha=answerSha;current.receipt='assets-v1';return}
+      ensure(current.items.every(task=>!task.vote&&!choices[task.id]&&translations?.[task.id]?.round!==current.number),'CONFLICT',
+        '图文答复已变化，但本轮已有人工决定。已保留原候选、投票和选择。如要换用新答复，请先撤销本轮的图文和译文决定，再重新读取。')
     }
     receiveVisual(home,book,current,answerSha)
     return
@@ -88,16 +114,23 @@ function edit(home:Home,book:Inventory,state:RecordState,op:Action,library:Proje
   ensure(current.status==='compare','PENDING','请先读取本轮答复。')
   if(op.kind==='decide'){
     const task=current.items.find(t=>t.id===op.id)
+    if(op.vote===null){
+      ensure(task?.vote&&task.candidate,'STALE','本轮没有对应的图文决定，请刷新后再操作。')
+      undoVote(task);return
+    }
     ensure(task?.candidate&&!task.vote,'STALE','此项不在本轮待复核范围内。')
     const issue=row(task.id).editIssue
-    if(issue)throw new WorkbenchError('MATH',issue+'请保留原式并结束此项。')
+    if(issue&&op.vote!=='keep')throw new WorkbenchError('MATH',issue+'请保留原式并结束此项。')
     if(op.vote==='approve'){
       const candidate=task.candidate
       if(candidate.kind==='image'){
         try{candidateFile(home,candidate)}
         catch{throw new WorkbenchError('STALE','本轮图片或源码已变化或缺失，无法通过。请打回重做，下一轮会保留原图。')}
       }else if(candidate.kind==='formula')ensure(compileMath(candidate,row(task.id).display)===candidate.tex,'STALE',expired)
-      choices[task.id]={mode:'accepted',candidate,round:current.number}
+      choices[task.id]={mode:'accepted',candidate:graphicOnly(candidate),round:current.number}
+      delete state.published
+    }else if(op.vote==='keep'){
+      choices[task.id]={mode:'keep'}
       delete state.published
     }else{
       ensure(op.note?.trim(),'INPUT','请填写打回意见，说明需要重做的地方。')
@@ -106,10 +139,10 @@ function edit(home:Home,book:Inventory,state:RecordState,op:Action,library:Proje
     task.vote=op.vote
     return
   }
-  ensure(current.items.every(t=>t.vote),'PENDING','请先完成本轮所有决定。')
+  ensure(current.items.every(t=>t.vote&&!needsTranslation(current,t,translations)),'PENDING','请先完成本轮所有决定。')
   const again=current.items.filter(t=>t.vote==='redo').map(t=>({id:t.id,note:t.feedback!,mode:t.mode}))
   ensure(again.length,'INPUT','本轮没有打回的条目。')
-  state.current=issueVisual(home,book,++state.number,again,current,current)
+  state.current=issueVisual(home,book,++state.number,again,current,current,translations)
 }
 
 /** Decisions and frozen answers belong to the exact project, edition and media.
@@ -124,9 +157,17 @@ export class VisualReviews{
       'CREATE TABLE IF NOT EXISTS visual_outputs (directory TEXT PRIMARY KEY, basis TEXT UNIQUE, data TEXT NOT NULL);'+
       'CREATE TABLE IF NOT EXISTS visual_history (scope TEXT NOT NULL, revision INTEGER NOT NULL, recorded INTEGER NOT NULL, action TEXT NOT NULL, result TEXT NOT NULL, PRIMARY KEY(scope, revision))')
   }
+  private origin(home:Home,key:string){
+    const record=this.db.prepare('SELECT data FROM visual_outputs WHERE basis=?').get(key)
+    if(!record)return
+    const output:Output=JSON.parse(String(record.data))
+    if(!output.origin)return
+    ensure(output.publication.file?.key===key&&reviewedOutput(home,output),'STALE','修订稿或关联证据已变化，请重新核对。')
+    return output.origin
+  }
   list(home?:Home){
     if(!home)return {items:[],truncated:false}
-    const {files,truncated}=visualSources(home)
+    const {files,truncated}=visualSources(home,key=>!!this.origin(home,key))
     return {items:files.map(f=>f.item),truncated}
   }
   verifyDraft(home:Home,basis:string,path:string){
@@ -151,15 +192,16 @@ export class VisualReviews{
     // the manuscript and this occurrence. Round boundaries and publication
     // always rebuild the full inventory, including all dependent media.
     const identity=fingerprint([home.dir,home.scope,home.input,key])
-    const single=op.kind==='mark'||op.kind==='decide'
+    const single=op.kind==='mark'||op.kind==='decide'||op.kind==='translation'
     const cached=single&&this.last?.identity===identity?this.last.book:undefined
-    const book=cached??visualInventory(home,key)
+    const load=()=>visualInventory(home,key,this.origin(home,key))
+    const book=cached??load()
     if(cached&&single){
       const path=join(home.root,book.source.path)
       ensure(describe(home,path,book.source.group).item.key===key&&digest(path,book.source.size)===book.sha,'STALE',expired)
       const media=book.files.get(op.id)
       if(media)ensure(evidence(home,media.path,media.sha).item.key===media.item.key,'STALE',expired)
-      else if(book.rows.find(r=>r.id===op.id)?.missing)ensure(visualInventory(home,key).scope===book.scope,'STALE',expired)
+      else if(book.rows.find(r=>r.id===op.id)?.missing)ensure(load().scope===book.scope,'STALE',expired)
     }
     const {scope,rows,coverage,source,skipped,badIndices,duplicateIds}=book
     const token=(revision:number)=>fingerprint([scope,revision])
@@ -167,7 +209,7 @@ export class VisualReviews{
     const saved=get()
     let revision=saved?.revision??0
     const state:RecordState=saved?JSON.parse(saved.state):{number:0,choices:{}}
-    ensure(op.kind!=='receive'||!state.current?.requestId.startsWith('user-upload-'),'INPUT',
+    ensure(op.kind!=='receive'||!state.current?.requestId?.startsWith('user-upload-'),'INPUT',
       '用户上传候选没有会话答复，不能重新读取。')
     const answerSha=op.kind==='receive'&&state.current?visualAnswerDigest(home,state.current):undefined
     const action=op.kind==='receive'?{...op,answerSha}:op
@@ -187,7 +229,7 @@ export class VisualReviews{
             return action.token===op.token&&result?.requestId===state.current?.requestId
           })
       ensure(op.token===token(revision)||previousReceive,'STALE',expired)
-      const sameAnswer=op.kind==='receive'&&state.current?.status==='compare'&&state.current.answerSha===answerSha
+      const sameAnswer=op.kind==='receive'&&state.current?.status==='compare'&&storedAnswerDigest(state.current)===answerSha
       if(!sameAnswer){
         this.db.exec('BEGIN IMMEDIATE')
         let output:Output|undefined
@@ -195,7 +237,7 @@ export class VisualReviews{
           ensure((get()?.revision??0)===revision,'STALE',expired)
           output=edit(home,book,state,op,library,answerSha)
           if(op.kind==='publish'||op.kind==='request'||op.kind==='retry'||op.kind==='receive'||op.kind==='upload')
-            ensure(visualInventory(home,key).scope===scope,'STALE',expired)
+            ensure(load().scope===scope,'STALE',expired)
           if(output){
             ensure(reviewedOutput(home,output),'STALE','保存时图文发生变化，请核对后重试。')
             state.published=output.publication
@@ -205,7 +247,7 @@ export class VisualReviews{
           revision++
           this.db.prepare('INSERT OR REPLACE INTO visual_reviews VALUES(?,?,?,?)')
             .run(scope,revision,JSON.stringify(state),actionFingerprint)
-          const result=op.kind==='publish'?state.published:op.kind==='mark'||op.kind==='decide'?
+          const result=op.kind==='publish'?state.published:op.kind==='translation'?state.translations?.[op.id]:op.kind==='mark'||op.kind==='decide'?
             state.choices[op.id]:state.current
           this.db.prepare('INSERT INTO visual_history VALUES(?,?,?,?,?)').run(scope,revision,Date.now(),JSON.stringify(action),JSON.stringify(result??null))
           this.db.exec('COMMIT')

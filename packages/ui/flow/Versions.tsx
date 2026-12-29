@@ -327,7 +327,7 @@ function Contents({result,file,domain,select,library,open,continueWith}:Contents
 
 export function Lexicon({library:l,select,archive,initial,domain,extract,continueWith}:Context&{
   continueWith:Context['select'],
-  initial?:Material,domain:Domain,extract:(file?:Material)=>void}){
+  initial?:Material,domain:Domain,extract:(file:Material|undefined,domain:Domain)=>void}){
   const files=l.items.filter(v=>v.group==='terms')
   const [key,choose]=useState(initial?.key??'')
   const [loaded,mark]=useState('')
@@ -335,6 +335,9 @@ export function Lexicon({library:l,select,archive,initial,domain,extract,continu
   const current=key||preferredTerms(files)?.key||domain
   const file=files.find(v=>v.key===current)
   const builtin=Object.hasOwn(domains,current)
+  // Switching to a module changes the reference side of the comparison only.
+  const [bookKey,rememberBook]=useState(initial?.key)
+  const partner=builtin?(bookKey?files.find(f=>f.key===bookKey):preferredTerms(files)):file
   useEffect(()=>{
     mark('');set(undefined);warn('');show('')
     if(l.loading)return
@@ -357,7 +360,10 @@ export function Lexicon({library:l,select,archive,initial,domain,extract,continu
   ]
   return <div className="stack q-lexicon q-glossary">
     <style>{lexiconStyles}</style>
-    <label className="q-term-file">词表来源<select disabled={l.editing} aria-label="词表来源" onChange={e=>choose(e.target.value)} value={current}>
+    <label className="q-term-file">词表来源<select disabled={l.editing} aria-label="词表来源" onChange={e=>{
+      if(file)rememberBook(file.key)
+      choose(e.target.value)
+    }} value={current}>
       {!builtin&&!file&&<option value={current} disabled>文件已变化，请重新选择</option>}
       {groups.map(group=>!!group.items.length&&<optgroup label={group.label} key={group.label}>
         {group.items.map(v=><option value={v.key} key={v.key}>{group.label==='会话稿'?v.path.split('/会话稿/').at(-1):shortName(v)}</option>)}
@@ -375,7 +381,9 @@ export function Lexicon({library:l,select,archive,initial,domain,extract,continu
       <div className="q-empty"><b>这份词表暂无条目</b><small>可以切换词表来源，或先与模组比对并提取术语。</small></div>)}
     <div className="q-lexicon-footer">
       {file&&<FileActions key={file.key} item={file} library={l}/>}
-      <div className="flow-actions"><button disabled={l.editing} onClick={()=>extract(file)}>与模组比对并提取术语</button>{archive}</div>
+      {builtin&&bookKey&&!partner&&<small role="alert">本书词表已变化，请重新选择后比对。</small>}
+      <div className="flow-actions"><button disabled={l.editing||l.loading||loaded!==current||!!error||!!bookKey&&builtin&&!partner}
+        onClick={()=>extract(partner,builtin?current as Domain:domain)}>与模组比对并提取术语</button>{archive}</div>
     </div>
   </div>
 }

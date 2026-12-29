@@ -12,7 +12,7 @@ const issue=z.object({
 })
 type Finding={row:z.infer<typeof issue>,n:number}
 
-export function analyzeFindings(text:string){
+function inspectFindings(text:string){
   const data=JSON.parse(unwrapJsonText(text))
   const items:unknown[]=Array.isArray(data)?data:data?.items
   if(!Array.isArray(items)||items.length>100000)throw Error('无法读取清单')
@@ -31,9 +31,14 @@ export function analyzeFindings(text:string){
     else badIndices.push(index+1)
   }
   const valid=rows.filter(({row})=>!duplicates.has(row.id.toLowerCase()))
-  if(items.length&&!valid.length)throw Error('无法识别条目')
   const coverage:'all'|'suspects'|'unknown'=data?.inventory==='all'?'all':data?.inventory==='suspects'?'suspects':'unknown'
   return {coverage,rows:valid,skipped:items.length-valid.length,badIndices,duplicateIds}
+}
+
+export function analyzeFindings(text:string){
+  const result=inspectFindings(text)
+  if(result.skipped&&!result.rows.length)throw Error('无法识别条目')
+  return result
 }
 
 // Never renumber or reassign decisions after filtering. Repeated evidence IDs are
@@ -44,7 +49,9 @@ export function readFindings(text:string){
 }
 
 export function diagnoseFindings(text:string){
-  const {badIndices,duplicateIds}=analyzeFindings(text)
+  // An entirely duplicated or malformed list still has repairable positions.
+  // It must not become an empty, apparently valid review.
+  const {badIndices,duplicateIds}=inspectFindings(text)
   return {badIndices,duplicateIds}
 }
 

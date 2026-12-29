@@ -1,7 +1,7 @@
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {classics,domains,roseLabel,isClassic,type Classic,type DraftSelection,type Domain} from '../../contracts/book-draft.ts'
 import {canDelegate,defaultDelegation,composeBookPrompt,copyName,draftOutputs,matchDraftOutput,failureLocation,formats,needsDomain,needsOutput,usesGlossary,stages,wereadScopeErrors,
-  defaultTitlePage,restoreTitlePage,type Stage,type Choice,type Format,type TitlePageChoice} from '../../contracts/compose-book.ts'
+  defaultTitlePage,needsTitleLogos,restoreTitlePage,type Stage,type Choice,type Format,type TitlePageChoice} from '../../contracts/compose-book.ts'
 import type {Material} from '../../contracts/book-material.ts'
 import {active,checkIds,defaultOptions,publicationSpecs,restoreSpecs,selectedSpecs,restoreTranslation,translationDefaults,
   withTranslation,type TranslationSpecs,type Options} from '../../contracts/check-options.ts'
@@ -319,7 +319,7 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
       const files=await session.prepare({source,pages,stage:which,domain:needsDomain(which,layoutOnly)?prefs.domain:undefined,
         template:needsOutput(which)?template:undefined,basis:which==='repair'?undefined:basis?.key,
         lexicon:usesGlossary({stage:which,checks,options,layoutOnly})?lexicon?.key:undefined,attachment:which==='review'?attachment?.key:undefined,
-        cover:needsOutput(which)?cover?.key:undefined,logos:needsOutput(which)&&prefs.titlePage.enabled?true:undefined})
+        cover:needsOutput(which)?cover?.key:undefined,logos:needsOutput(which)&&needsTitleLogos(prefs.titlePage)?true:undefined})
       if(!mounted.current||!panel.current?.isConnected||draftVersion.current!==version)return
       const choice:Choice={...prefs,stage:which,layoutOnly,template,failure,checks,pages,uncertain,options,style,scan,translation,
         delegate:useAgents(which),review:review.source,reading:review.reading,allNotes:review.allNotes,
@@ -377,10 +377,16 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
       {page==='visuals'?<button className="quiet" disabled={lock} onClick={()=>{rescan(n=>n+1);void library.refresh()}}><Mini name="refresh"/>刷新</button>:<Refresh library={library}/>}
     </div>
     <FileState library={library}/>
-    {page==='visuals'?<VisualReview library={library} initial={visualFile??basis} storageKey={key+':visual'} version={visualVersion}
+    {page==='visuals'?<VisualReview library={library} initial={visualFile} basis={basis} storageKey={key+':visual'} version={visualVersion}
       select={inspectVisual} prepare={checkVisuals} useBasis={item=>{setRef('basis',item);task('layout')}}/>:
       page==='readReview'?<ReviewReader library={library} initial={report} useBasis={item=>{setRef('basis',item);task('layout')}}/>:page==='versions'?<Versions {...{library,archive,select,layoutOnly}}/>:<Lexicon library={library} initial={termsFile} domain={prefs.domain}
-      archive={termArchive} continueWith={file=>{setRef('lexicon',file);task('resume')}} extract={file=>{if(file)setRef('lexicon',file);task('terms')}} select={file=>{setRef('lexicon',file);task(needsDomain(stage)?stage:'quick')}}/>}
+      archive={termArchive} continueWith={file=>{setRef('lexicon',file);task('resume')}}
+      extract={(file,domain)=>{
+        if(file)setRef('lexicon',file)
+        if(domain!==prefs.domain)update({domain})
+        task('terms')
+      }}
+      select={file=>{setRef('lexicon',file);task(needsDomain(stage)?stage:'quick')}}/>}
   </section>
   return <div className="flow q-compose stack" ref={panel}>
     <div className="q-resources row spread">

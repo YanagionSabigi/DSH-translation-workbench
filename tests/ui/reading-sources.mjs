@@ -99,7 +99,7 @@ test('weread selector admits text exports but never visual replacement images',a
   assert.doesNotMatch(text,/替代图|\.png|\.jpe?g/i)
 })
 
-test('weread custom controls render local product previews, validate groups and restore selections without requests',async t=>{
+test('weread previews only the last choice while the draft keeps every selected combination',async t=>{
   const b=await sample()
   t.after(()=>b.pub.close())
   const u=await preview.mount(b,{width:1280,snapshot:true})
@@ -119,17 +119,26 @@ test('weread custom controls render local product previews, validate groups and 
   const colors=page.getByRole('group',{name:'颜色',exact:true})
   assert.equal(await kinds.getByRole('checkbox',{name:'波浪线',exact:true}).isChecked(),true)
   assert.equal(await colors.getByRole('checkbox',{name:'浅蓝色',exact:true}).isChecked(),true)
-  await kinds.getByRole('checkbox',{name:'下划线',exact:true}).check()
-  await colors.getByRole('checkbox',{name:'黄色',exact:true}).check()
   const previews=page.locator('.q-weread-preview')
-  assert.equal(await previews.count(),4)
-  assert.deepEqual(await previews.locator('figcaption').allTextContents(),[
-    '下划线 × 浅蓝色','下划线 × 黄色','波浪线 × 浅蓝色','波浪线 × 黄色',
-  ])
-  await page.getByText('本地样式示意，不是微信读书界面截图',{exact:true}).waitFor()
-  assert.equal(await previews.locator('svg').count(),4)
+  assert.equal(await previews.count(),0)
+  await kinds.getByRole('checkbox',{name:'下划线',exact:true}).check()
+  assert.deepEqual(await previews.locator('figcaption').allTextContents(),['下划线 × 浅蓝色'])
+  await colors.getByRole('checkbox',{name:'黄色',exact:true}).check()
+  assert.deepEqual(await previews.locator('figcaption').allTextContents(),['下划线 × 黄色'])
+  assert.equal(await previews.locator('svg').count(),1)
   assert.equal(await previews.locator('img').count(),0)
+  await kinds.getByRole('checkbox',{name:'高亮',exact:true}).press('Space')
+  for(const name of ['红色','绿色','紫色'])await colors.getByRole('checkbox',{name,exact:true}).check()
+  assert.deepEqual(await previews.locator('figcaption').allTextContents(),['高亮 × 紫色'])
+  assert.equal(await previews.locator('svg rect').count(),1)
+  await click('生成审校提示词')
+  await page.waitForFunction(()=>document.getElementById('chat').value.includes('高亮 × 紫色'))
+  assert.equal(new Set((await chat.inputValue()).match(/(?:下划线|波浪线|高亮) × (?:浅蓝色|黄色|红色|绿色|紫色)/g)).size,15)
+  await kinds.getByRole('checkbox',{name:'高亮',exact:true}).uncheck()
+  for(const name of ['红色','绿色','紫色'])await colors.getByRole('checkbox',{name,exact:true}).uncheck()
+  assert.deepEqual(await previews.locator('figcaption').allTextContents(),['下划线 × 黄色'])
   for(const name of ['下划线','波浪线'])await kinds.getByRole('checkbox',{name,exact:true}).uncheck()
+  assert.equal(await previews.count(),0)
   await kinds.getByRole('alert').waitFor()
   assert.match(await kinds.getByRole('alert').innerText(),/至少.*线型/)
   assert.equal(await button('生成审校提示词').isDisabled(),true)
@@ -143,8 +152,13 @@ test('weread custom controls render local product previews, validate groups and 
   await colors.getByRole('checkbox',{name:'红色',exact:true}).check()
   await all.check()
   assert.equal(await kinds.count(),0)
+  assert.equal(await previews.count(),0)
   assert.equal(await button('生成审校提示词').isDisabled(),false)
+  await chat.fill('')
+  await click('生成审校提示词')
+  await page.waitForFunction(()=>document.getElementById('chat').value.includes('核对全部划线与想法。'))
   await custom.check()
+  assert.equal(await previews.count(),0)
   assert.equal(await kinds.getByRole('checkbox',{name:'下划线',exact:true}).isChecked(),true)
   assert.equal(await kinds.getByRole('checkbox',{name:'波浪线',exact:true}).isChecked(),false)
   assert.equal(await colors.getByRole('checkbox',{name:'红色',exact:true}).isChecked(),true)
@@ -162,8 +176,8 @@ test('weread custom controls render local product previews, validate groups and 
   assert.deepEqual(requests,[])
 })
 
-test('weread labels keep native controls and whole words together at 320 and 692',async t=>{
-  for(const width of [320,692]){
+test('weread every character hits its own label, including narrow sidebar widths',async t=>{
+  for(const width of [320,443,519,656,692]){
     const b=await sample()
     t.after(()=>b.pub.close())
     const u=await preview.mount(b,{width,snapshot:true})
@@ -178,7 +192,9 @@ test('weread labels keep native controls and whole words together at 320 and 692
       const range=document.createRange()
       range.selectNode(text)
       const rect=range.getBoundingClientRect(),control=label.querySelector('input').getBoundingClientRect(),style=getComputedStyle(label)
+      const bounds=label.getBoundingClientRect()
       return {name:text.textContent.trim(),flex:style.flex,whiteSpace:style.whiteSpace,lines:range.getClientRects().length,
+        contained:rect.left>=bounds.left-1&&rect.right<=bounds.right+1,
         horizontal:rect.left>=control.left+control.width&&rect.top<control.bottom&&rect.bottom>control.top}
     }))
     assert.equal(metrics.length,10)
@@ -187,12 +203,35 @@ test('weread labels keep native controls and whole words together at 320 and 692
       assert.equal(metric.whiteSpace,'nowrap',width+' '+metric.name)
       assert.equal(metric.lines,1,width+' '+metric.name)
       assert.equal(metric.horizontal,true,width+' '+metric.name)
+      assert.equal(metric.contained,true,width+' '+metric.name)
     }
     assert.deepEqual(await page.locator('.q-weread-mode,.q-weread-options').evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node).flexWrap)),
       ['wrap','wrap','wrap'])
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
     assert.equal(await page.getByRole('radio',{name:'自定义',exact:true}).count(),1)
     assert.equal(await page.getByRole('radio',{name:'全部划线与想法',exact:true}).count(),1)
+    assert.equal(await page.locator('.q-weread-preview').count(),0)
+    for(const item of await labels.all()){
+      await item.scrollIntoViewIfNeeded()
+      const name=await item.innerText()
+      const glyphs=await item.evaluate(label=>{
+        const text=[...label.childNodes].find(node=>node.nodeType===Node.TEXT_NODE&&node.textContent.trim())
+        const range=document.createRange()
+        return [...text.textContent].map((glyph,index)=>{
+          range.setStart(text,index)
+          range.setEnd(text,index+1)
+          const rect=range.getBoundingClientRect(),x=rect.left+rect.width/2,y=rect.top+rect.height/2
+          return {glyph,x,y,matched:document.elementFromPoint(x,y)?.closest('label')===label}
+        })
+      })
+      for(const {glyph,x,y,matched} of glyphs){
+        assert.equal(matched,true,width+' '+name+' '+glyph)
+        if((glyph==='划'&&name==='下划线')||glyph==='黄')await page.mouse.click(x,y)
+      }
+    }
+    for(const name of ['下划线','波浪线','浅蓝色','黄色'])assert.equal(await label(name).isChecked(),true,width+' '+name)
+    assert.equal(await label('高亮').isChecked(),false)
+    assert.deepEqual(await page.locator('.q-weread-preview figcaption').allTextContents(),['下划线 × 黄色'])
     assert.equal(await page.locator('.q-weread-preview svg').count(),1)
     assert.equal(await page.locator('.q-weread-preview img').count(),0)
   }

@@ -58,7 +58,7 @@ export type Edition = {
   inspection?:z.infer<typeof ready>, options?:EditionOptions, progress?:z.infer<typeof progress>,
   result?:z.infer<typeof result>, error?:string,
 }
-export type RecentEdition = Pick<Edition,'id'|'name'|'state'|'updated'> & Partial<Pick<Edition,'intent'|'project'|'next'|'received'|'size'|'progress'|'parent'|'rescan'>> & {title?:string}
+export type RecentEdition = Pick<Edition,'id'|'name'|'state'|'updated'> & Partial<Pick<Edition,'intent'|'project'|'next'|'received'|'size'|'progress'|'parent'|'rescan'>> & {title?:string,initialComplete?:boolean}
 export type DownloadPart = {offset:number,data:string}
 type Action<T> = T extends unknown ? Omit<T,'type'> : never
 export type PublicationAction = Action<PublicationRequest>

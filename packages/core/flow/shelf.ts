@@ -1,7 +1,8 @@
 import {randomUUID} from 'node:crypto'
-import {constants,copyFileSync,existsSync,lstatSync,mkdirSync,readFileSync,readdirSync,realpathSync,renameSync,writeFileSync} from 'node:fs'
+import {closeSync,constants,copyFileSync,existsSync,fstatSync,lstatSync,mkdirSync,openSync,readFileSync,readdirSync,readSync,realpathSync,renameSync,writeFileSync} from 'node:fs'
 import {join,relative,isAbsolute} from 'node:path'
 import type {DatabaseSync} from 'node:sqlite'
+import {z} from 'zod'
 import type {BookSource,DraftFiles,DraftSelection} from '../../contracts/book-draft.ts'
 import {provision} from './bundled.ts'
 import type {IndexedBook} from '../../contracts/session.ts'
@@ -44,6 +45,36 @@ function upload(path:string,max=96*1024*1024):Uploaded{
 function duplicate(src:string,dest:string){
   regular(src,lstatSync(src).size)
   copyFileSync(src,dest,constants.COPYFILE_EXCL|constants.COPYFILE_FICLONE)
+}
+
+// Chat agents may use their own cache format. A small coverage report can
+// show the optional link, never authorize an edit or stand in for approval.
+// The sidebar only stats host-selected files. No path in a report is opened.
+const version=z.strictObject({bytes:z.int().positive(),mtime_ns:z.string().regex(/^\d+$/)})
+const completion=z.strictObject({
+  schema:z.literal('dsh.initial.v1'),scope:z.literal('book'),project:z.string(),edition:z.string(),input:z.string(),
+  source:version,cache:version,total:z.int().positive(),translated:z.int().positive(),preserved:z.int().nonnegative(),pending:z.literal(0),
+})
+const wholeEdition=/^(?:初翻|续译)-\d{8}-\d{6}-[a-f0-9]{6}$/
+function matchesVersion(path:string,expected:z.infer<typeof version>){
+  const file=lstatSync(path,{bigint:true,throwIfNoEntry:false})
+  return file?.isFile()&&file.nlink===1n&&file.size===BigInt(expected.bytes)&&String(file.mtimeNs)===expected.mtime_ns
+}
+function completed(dir:string,edition:string,project:string,root:string,input?:string){
+  const path=join(dir,'.初翻完成.json'),stat=lstatSync(path,{throwIfNoEntry:false})
+  if(!stat?.isFile()||stat.nlink!==1||!stat.size||stat.size>4096)return false
+  const fd=openSync(path,constants.O_RDONLY|(constants.O_NOFOLLOW??0))
+  try{
+    const current=fstatSync(fd),buf=Buffer.alloc(stat.size)
+    if(!current.isFile()||current.nlink!==1||current.dev!==stat.dev||current.ino!==stat.ino||current.size!==stat.size||
+      readSync(fd,buf)!==stat.size)return false
+    const r=completion.parse(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(buf)))
+    if(r.project!==project||r.edition!==edition||r.total!==r.translated+r.preserved)return false
+    if(input){
+      if(r.input!==relative(root,input).replaceAll('\\','/')||!matchesVersion(input,r.source))return false
+    }else if(!r.input.startsWith(project+'/')||r.input.split('/').some(p=>!p||p==='.'||p==='..'||/[\\:]/.test(p)))return false
+    return matchesVersion(join(dir,'cache.json'),r.cache)
+  }finally{closeSync(fd)}
 }
 
 /** The registry holds only book-to-directory bindings. Never trust a root from
@@ -133,8 +164,50 @@ export class ProjectShelf{
     }
     return results.sort((a,b)=>b.updated-a.updated)
   }
+  private chatComplete(name:string,work:string|undefined,input:string){
+    const chat=work&&optional(work,'会话稿')
+    if(!chat)return false
+    const editions=readdirSync(chat).filter(label=>wholeEdition.test(label)).sort((a,b)=>b.slice(3).localeCompare(a.slice(3)))
+    for(const label of editions){
+      try{
+        if(completed(child(chat,label),label,'翻译项目/'+name,this.root,input))return true
+      }catch{/* An invalid report cannot hide the project or a previous edition. */}
+    }
+    return false
+  }
+  hasInitial(id:string,pdfName?:string){
+    try{
+      const b=this.binding(pdfName?'pdf':'book',id)
+      if(!b)return false
+      const work=this.work(b)
+      if(!pdfName)return this.chatComplete(b.name,work,join(work,'cache.json'))
+      if(!/^[^\\/:*?"<>|\0]+\.pdf$/i.test(pdfName))return false
+      const project=child(this.base(),b.name),source=child(project,'源文件')
+      for(const dir of [source,project]){
+        for(const file of new Set([clean(pdfName.replace(/\.pdf$/i,''))+'.pdf',pdfName])){
+          const input=join(dir,file)
+          if(existsSync(input)&&this.chatComplete(b.name,work,input))return true
+        }
+      }
+    }catch{/* The home page needs no write or recovery access to this directory. */}
+    return false
+  }
   list():IndexedBook[]{
-    return this.available().map(({file:_file,dir:_dir,...item})=>item)
+    return this.available().map(({file,dir,...item})=>{
+      try{
+        const edition=item.variant?.split('/')[2]
+        if(item.variant?.startsWith('工作文件/会话稿/')&&edition){
+          // A transferred, standalone result is its own card. A sibling
+          // folder's status can never certify this exact cache.
+          if(item.kind==='cache'&&wholeEdition.test(edition)&&completed(dir,edition,'翻译项目/'+item.title,this.root))
+            item.initialComplete=true
+        }else{
+          const work=optional(child(this.base(),item.title),'工作文件')
+          if(this.chatComplete(item.title,work,join(dir,file)))item.initialComplete=true
+        }
+      }catch{/* A missing or redirected directory is not completion evidence. */}
+      return item
+    })
   }
   private find(key:string){
     const item=this.available().find(row=>row.key===key)

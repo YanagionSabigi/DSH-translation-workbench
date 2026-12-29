@@ -16,7 +16,7 @@ import {fingerprint} from '../state.ts'
 import type {StudioService} from '../studio.ts'
 import {projectBook,slots,mediaUpload} from './document.ts'
 import {editionDetails,formulaPicture} from '../../contracts/flow.ts'
-import {blockBytes} from '../../contracts/publication.ts'
+import {blockBytes,maxPages,selectedPages} from '../../contracts/publication.ts'
 import {readPart,digest} from '../files.ts'
 import {displayExpression,notation} from '../../math/notation.ts'
 import {textFormula} from '../../math/unicode.ts'
@@ -388,12 +388,26 @@ export class BookService{
     this.pending.set(p.id,s)
     return s.preview
   }
+  private fullExtraction(id:string){
+    const pdf=this.records.db.prepare("SELECT json_extract(payload,'$.options.pages') AS spec,"+
+      "json_extract(payload,'$.inspection.pages') AS pages FROM editions WHERE id=?").get(id)
+    const total=Number(pdf?.pages)
+    return pdf?.spec==='all'||typeof pdf?.spec==='string'&&Number.isInteger(total)&&total>0&&total<=maxPages&&
+      selectedPages(pdf.spec,total).length===total
+  }
   async dispatch(raw:unknown){
     const parsed=flowRequest.safeParse(raw)
     ensure(parsed.success,'INVALID_INPUT','书稿请求无效，请检查内容、版本与输入范围。')
     const req=parsed.data
     const records=this.records
-    if(req.command==='list')return records.list(this.jobs.engine.live)
+    if(req.command==='list'){
+      const cards=records.list(this.jobs.engine.live)
+      for(const c of cards){
+        if(!c.initialComplete&&!c.sample&&c.mode!=='reflow'&&this.shelf?.hasInitial(c.id))c.initialComplete=true
+        if(c.initialComplete&&c.sourceId&&!this.fullExtraction(c.sourceId))c.initialComplete=false
+      }
+      return cards
+    }
     if(req.command==='create')return this.create(req)
     if(req.command==='file')return this.imports.begin(req)
     if(req.command==='append')return this.imports.append(req)
