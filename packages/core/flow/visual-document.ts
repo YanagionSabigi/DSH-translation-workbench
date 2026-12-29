@@ -15,7 +15,11 @@ export type Occurrence=Partial<Translation>&{
   context?:string,position?:TextPosition,captionPart?:boolean,inlineCaption?:string,
 }
 export type TextReplacement={content:string,rows?:string[][],header?:boolean,caption:string}
-export type Replacement={omit?:boolean,tex?:string,asset?:Asset,caption?:string,keep?:boolean,text?:TextReplacement}
+export type Replacement={
+  omit?:boolean,tex?:string,asset?:Asset,caption?:string,keep?:boolean,text?:TextReplacement,
+  // A caption can outlive a figure that was restored as text or a table.
+  captureCaption?:(position:TextPosition)=>void,
+}
 export type Visit=(item:Occurrence)=>Replacement|undefined
 type ScanAsset=Asset&{candidate_tex?:string,tex_verified?:boolean,page?:number}
 type Illustrated=Block&{sources?:string[],caption?:string,image_caption?:string,suspect?:boolean,reason?:string,asset?:ScanAsset}
@@ -66,7 +70,13 @@ function transcriptionIssue(asset?:ScanAsset){
 
 export function captionText(caption:string){return caption.trim().replace(/\s*(?:\r\n?|\n)\s*/g,' ')}
 function markdownLiteral(text:string){
-  return text.replace(/[!-\/:-@\[-`{-~]/g,'\\$&')
+  // A backslash before a literal bracket or parenthesis would create a
+  // TeX delimiter when the saved Markdown is opened again.
+  return text.replace(/[!-\/:-@\[-`{-~]/g,char=>{
+    if(char==='('||char===')')return char
+    if(char==='['||char===']')return '&#'+char.charCodeAt(0)+';'
+    return '\\'+char
+  })
 }
 
 const complexCaption='图注含注释、附图或独立内容，无法无损转换。请先将图注拆为独立段落。'
@@ -153,6 +163,7 @@ function markdownCell(value:string,inline=false){
     return part.source
   }).join('')
 }
+export function markdownCaption(value:string){return markdownLiteral(captionText(value))}
 export function markdownText(text:TextReplacement){
   let output=text.content
   if(text.rows){
@@ -162,7 +173,7 @@ export function markdownText(text:TextReplacement){
     const body=text.header?text.rows.slice(1):text.rows
     output=[line(first),separator,...body.map(line)].join('\n')
   }
-  const caption=markdownLiteral(captionText(text.caption))
+  const caption=markdownCaption(text.caption)
   return output+(caption?'\n\n'+caption:'')
 }
 
@@ -243,6 +254,7 @@ export function visitBook(book:Book,visit:Visit,translations?:Translations){
     })
   }
   function body(blocks:Block[],location:string,path:FieldPath){
+    let shift=0
     return blocks.flatMap((block:Illustrated,j)=>{
       const root=[...path,'blocks',j],inline=[...root,'inline']
       const a=block.asset,page=a?.page??(block.page_unknown?null:block.page??null)
@@ -296,9 +308,19 @@ export function visitBook(book:Book,visit:Visit,translations?:Translations){
         }
         if(result?.omit){
           ensure(!block.inline.some(p=>p.note||p.label),'IMAGE',complexCaption)
+          shift--
           return []
         }
-        if(result?.text)return textBlocks(block,result.text,ids)
+        if(result?.text){
+          const restored=textBlocks(block,result.text,ids)
+          if(result.captureCaption&&restored[1]){
+            const label=captionText(result.text.caption)
+            const index=restored[1].inline.findIndex(part=>part.text===label)
+            if(index>=0)result.captureCaption({path:[...path,'blocks',j+shift+1,'inline',index,'text']})
+          }
+          shift+=restored.length-1
+          return restored
+        }
         if(result?.asset)block.asset={...a,...result.asset}
         if(newCaption){
           block.inline=captionParts(block,proposed)
@@ -381,6 +403,10 @@ export function visitMarkdown(text:string,visit:Visit,fragment=false){
       if(result?.text){
         if(!standalone)inlineText(result.text)
         out+=standalone?markdownText(result.text).replace(/\r\n?|\n/g,newline):markdownCell(result.text.content,true)
+        if(standalone&&result.captureCaption){
+          const label=markdownCaption(result.text.caption)
+          if(label)result.captureCaption({start:out.length-label.length,end:out.length})
+        }
         at=m.index+m[0].length
         continue
       }

@@ -121,6 +121,18 @@ test('recovering an inline glyph or formula cannot split a Markdown table cell',
   assert.throws(()=>recover('$x\\\\|y$'),/\\vert/)
 })
 
+test('literal brackets and units are not reinterpreted as equations when a restored Markdown copy reopens',()=>{
+  for(const [source,content,caption] of [
+    ['A ![scan](media/a.png) 值为 2。',' (m) [cm]',''],
+    ['![scan](media/a.png)','恢复为文字','表 1. 高度 (m) [原表]'],
+  ]){
+    const copy=visitMarkdown(source,()=>({text:{content,caption}}))
+    const found:string[]=[]
+    visitMarkdown(copy,item=>{found.push(item.quote);return undefined})
+    assert.deepEqual(found,[])
+  }
+})
+
 test('an unsafe inline formula leaves the Markdown answer open for correction before approval',async t=>{
   const table='| ID | Mark | Unit |\n| --- | --- | --- |\n| A | ![bar](media/a.png) | volts |\n'
   const {run,start,id,cwd,dir}=await source(t,table)
@@ -139,10 +151,12 @@ test('an unsafe inline formula leaves the Markdown answer open for correction be
   assert.equal(readFileSync(join(dir,'底稿.md'),'utf8'),table)
 })
 
-for(const kind of ['image','text'] as const)test('keeping a bound translation protects the caption of an accepted '+kind+' answer',async t=>{
-  const doc=manuscript({blocks:[{kind:'figure',asset,inline:[{id:'label',text:'Tide',styles:['italic']}]}]})
+for(const kind of ['image','text','markdown'] as const)test('independent translation decisions follow the caption of an accepted '+kind+' answer',async t=>{
+  const doc=kind==='markdown'?'段落 👀\r\n\r\n![潮位](media/a.png "Tide")\r\n\r\n图 1. 潮高':manuscript({
+    blocks:[{kind:'figure',asset,inline:[{id:'label',text:'Tide',styles:['italic']}]}],
+  })
   const {run,send,cwd,start,id}=await source(t,doc)
-  const current='现成图注',proposal='译文建议',different='随图答复的另一图注'
+  const current=kind==='markdown'?'图 1. 潮高':'现成图注',proposal='译文建议 (米)',different='随图答复的另一图注'
   function candidate(review:typeof run,token:string,caption:string,asText=false,translation_proposal?:string){
     const waiting=review({kind:'request',token,items:[{id,note:'核对图片'}]})
     const {directory,requestId}=waiting.current!
@@ -159,25 +173,35 @@ for(const kind of ['image','text'] as const)test('keeping a bound translation pr
   const review=(operation:VisualOperation)=>send({command:'visual',key,operation})
   const opened=review({kind:'open'})
   assert.equal(opened.rows[0].current_translation,current)
-  const accepted=candidate(review,opened.token,different,kind==='text',proposal)
+  const accepted=candidate(review,opened.token,different,kind!=='image',proposal)
   const kept=review({kind:'translation',token:accepted.token,id,vote:'keep'})
   const saved=review({kind:'publish',token:kept.token}).published!
-  const blocks=JSON.parse(readFileSync(join(cwd,saved.file!.path),'utf8')).chapters[0].blocks
-  assert.deepEqual(blocks.at(-1).inline,[{id:'label',text:current,styles:['italic']}])
-  if(kind==='text')assert.deepEqual(blocks[0].inline,[{text:'恢复正文'}])
+  const savedText=readFileSync(join(cwd,saved.file!.path),'utf8')
+  if(kind==='markdown')assert.equal(savedText,'段落 👀\r\n\r\n恢复正文\r\n\r\n图 1\\. 潮高\r\n\r\n图 1. 潮高')
+  else{
+    const blocks=JSON.parse(savedText).chapters[0].blocks
+    assert.deepEqual(blocks.at(-1).inline,[{id:'label',text:current,styles:['italic']}])
+    if(kind==='text')assert.deepEqual(blocks[0].inline,[{text:'恢复正文'}])
+  }
   const manifest=readFileSync(join(cwd,saved.directory,'图文决定.json'),'utf8')
   assert.doesNotMatch(manifest,/译文建议|随图答复的另一图注/)
   const reopened=review({kind:'open'})
   assert.equal(reopened.translations?.[id].vote,'keep')
-  if(kind==='image'){
-    const undone=review({kind:'translation',token:reopened.token,id,vote:null})
-    const adopted=review({kind:'translation',token:undone.token,id,vote:'approve'})
-    const later=review({kind:'publish',token:adopted.token}).published!
-    const output=JSON.parse(readFileSync(join(cwd,later.file!.path),'utf8'))
-    assert.equal(output.chapters[0].blocks[0].inline[0].text,current)
-    const decision=JSON.parse(readFileSync(join(cwd,later.directory,'图文决定.json'),'utf8')).decisions[0]
-    assert.equal(decision.translation.proposal,proposal)
-    assert.equal(decision.translation.current,current)
-    assert.equal(decision.translated_caption,undefined)
+  const undone=review({kind:'translation',token:reopened.token,id,vote:null})
+  const adopted=review({kind:'translation',token:undone.token,id,vote:'approve'})
+  const later=review({kind:'publish',token:adopted.token}).published!
+  const output=readFileSync(join(cwd,later.file!.path),'utf8')
+  assert.equal(output,savedText)
+  const decision=JSON.parse(readFileSync(join(cwd,later.directory,'图文决定.json'),'utf8')).decisions[0]
+  assert.equal(decision.translation.proposal,proposal)
+  assert.equal(decision.translation.current,current)
+  if(kind==='image')assert.equal(decision.translated_caption,undefined)
+  if(kind==='markdown'){
+    const expected='图 1\\. 潮高',start=output.indexOf(expected)
+    assert.deepEqual(decision.translation_target,{start,end:start+expected.length,current:expected,replacement:'译文建议 (米)'})
+  }else{
+    assert.deepEqual(decision.translation_target,{
+      path:['chapters',0,'blocks',kind==='text'?1:0,'inline',0,'text'],current,replacement:proposal,
+    })
   }
 })

@@ -13,7 +13,7 @@ import {digest,readPart} from '../files.ts'
 import {fingerprint,hash} from '../state.ts'
 import {checkedText,describe,type Home} from './materials.ts'
 import {evidence,visualSourceLimit,type Inventory,type Evidence} from './visual-inventory.ts'
-import {checkCaption,checkText,type Occurrence,type TextPosition} from './visual-document.ts'
+import {checkCaption,checkText,markdownCaption,type Occurrence,type TextPosition} from './visual-document.ts'
 import type {Origin} from './visual-origin.ts'
 import {child,pendingVisual} from './shelf.ts'
 import {readDrawing,sourceFile} from './visual-vector.ts'
@@ -337,7 +337,7 @@ export function reviewedOutput(home:Home,record:Output){
 }
 type TranslationTarget=TextPosition&{current:string,replacement:string}
 type ProseDecision={id:string,translation?:VisualTranslationDecision,translation_target?:TranslationTarget}
-function translationTarget(id:string,translation:VisualTranslationDecision,item:Occurrence):TranslationTarget{
+function translationTarget(id:string,translation:VisualTranslationDecision,item:Pick<Occurrence,'context'|'position'|'kind'>):TranslationTarget{
   const {context,position}=item
   ensure(position&&context&&context.trim(),'STALE','无法在副本中准确定位 '+id+' 的译文，请重新核对。')
   ensure(!/!\[|<\s*(?:image|img|svg)\b/i.test(translation.proposal),'INPUT','条目 '+id+' 的译文不能插入图片。请重新核对。')
@@ -363,6 +363,7 @@ function translationTarget(id:string,translation:VisualTranslationDecision,item:
 function checkTranslations(decisions:Iterable<ProseDecision>,draft:string){
   const seen=new Map<string,TranslationTarget>()
   let end=0
+  let document:unknown
   for(const {id,translation_target:target} of decisions){
     ensure(target,'STALE','副本中缺少 '+id+' 的译文位置，请核对是否删除或替换了相应图注。')
     const key='path' in target?JSON.stringify(target.path):target.start+','+target.end
@@ -376,6 +377,15 @@ function checkTranslations(decisions:Iterable<ProseDecision>,draft:string){
       ensure(target.start>=end,'INPUT',conflict)
       ensure(draft.slice(target.start,target.end)===target.current,'STALE','副本中的译文位置已变化，请重新核对。')
       end=target.end
+    }else{
+      // Use only paths produced by the book walker, never paths in replies.
+      document??=JSON.parse(draft)
+      let value:unknown=document
+      for(const key of target.path){
+        ensure(value&&typeof value==='object'&&Object.hasOwn(value,key),'STALE','副本中的译文位置已变化，请重新核对。')
+        value=Reflect.get(value,key)
+      }
+      ensure(value===target.current,'STALE','副本中的译文位置已变化，请重新核对。')
     }
     seen.set(key,target)
   }
@@ -437,13 +447,26 @@ export function publishVisual(home:Home,book:Inventory,choices:Record<string,Vis
     // A candidate may still carry an unapproved suggestion from an older
     // round. Only the separate human vote can authorize a prose change.
     const choice=mark?.mode==='accepted'&&answer?{...mark,candidate:graphicOnly(answer)}:mark
+    let captureCaption:((position:TextPosition)=>void)|undefined
     if(choice||translation){
       const decision={id,kind,n,page,location,original:backup,original_sha256:original?.sha,quote:row.quote,caption:row.caption,
         choice,translation,output:asset,drawing,translated_caption:caption,tex}
       decisions.push(decision)
-      if(translation&&book.render)proseByNumber.set(n,decision)
+      if(translation&&book.render){
+        proseByNumber.set(n,decision)
+        if(text&&boundCaption)captureCaption=position=>{
+          const target=translationTarget(id,translation,{kind,context:text.caption,position})
+          // Markdown prints a restored caption as literal text. Its escapes
+          // and offsets must match the new paragraph, not the image title.
+          if('start' in target){
+            target.current=markdownCaption(target.current)
+            target.replacement=markdownCaption(target.replacement)
+          }
+          proseByNumber.get(n)!.translation_target=target
+        }
+      }
     }
-    return {omit,tex,asset,caption:text?undefined:caption,text,keep:mark?.mode==='keep'}
+    return {omit,tex,asset,caption:text?undefined:caption,text,keep:mark?.mode==='keep',captureCaption}
   }
   let output:ReturnType<NonNullable<Inventory['render']>>|undefined
   if(book.render){
