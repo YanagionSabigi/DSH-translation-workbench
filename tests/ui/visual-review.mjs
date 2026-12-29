@@ -73,7 +73,7 @@ test('uploading another image preserves pending notes and independent approvals'
 })
 
 test('returning an uploaded picture for rework keeps unrelated unsent instructions',async t=>{
-  const {click,label,button,card,v,chat}=await setup(t)
+  const {click,label,button,card,v,chat,page}=await setup(t)
   await label('选择 eq-0002').check()
   await label('修改说明 eq-0002').fill('核对下标')
   await label('公式修改说明').fill('保留公式编号')
@@ -92,6 +92,10 @@ test('returning an uploaded picture for rework keeps unrelated unsent instructio
   assert.doesNotMatch(await chat.inputValue(),/核对下标|保留公式编号/)
   await v.reply()
   await click('读取本轮结果')
+  await button('重新读取本轮结果').waitFor()
+  assert.ok(await button('重新读取本轮结果').isEnabled())
+  await click('重新读取本轮结果')
+  await page.getByText('已重新读取，本轮结果没有变化。',{exact:true}).waitFor()
   await card('img-0001').getByRole('button',{name:'通过',exact:true}).click()
   await card('img-0001').getByText('已通过',{exact:true}).waitFor()
   await click('查看原清单')

@@ -55,6 +55,82 @@ test('Markdown uploads change only the destination, preserving alt, title, delim
   }
 })
 
+test('redrawing a caption and editing math preserve Markdown cell boundaries',()=>{
+  const header='| Key | Mark | Unit |\n| --- | --- | --- |\n'
+  const input=header+'| 1 | ![Tide](media/a.png "Figure 1") | m |\n'
+  const revised=visitMarkdown(input,()=>({asset:{path:'media/z.svg'},caption:'A|B'}))
+  assert.equal(revised,header+'| 1 | ![Tide](media/z.svg "A&#124;B") | m |\n')
+  const formula=header+'| 1 | $x$ | m |\n'
+  assert.throws(()=>visitMarkdown(formula,()=>({tex:'|x|'})),/\\vert/)
+  const adjacent=header+'| 1 | ![a](a.png) $x$ ![b](b.png) | m |\n'
+  assert.throws(()=>visitMarkdown(adjacent,row=>row.kind==='formula'?{tex:'|x|'}:undefined),/\\vert/)
+  assert.equal(visitMarkdown(formula,()=>({tex:'\\vert x\\vert'})),formula.replace('$x$','$\\vert x\\vert$'))
+  assert.equal(visitMarkdown('Outside $x$.\n',()=>({tex:'|x|'})),'Outside $|x|$.\n')
+})
+
+async function captionVote(t:TestContext,doc:object|string,proposal:string){
+  const {run,start,id,send,cwd}=await source(t,doc)
+  const first=run({kind:'request',token:start.token,items:[{id,note:'校正图注'}]})
+  const {directory,requestId}=first.current!
+  writeFileSync(join(cwd,directory,'重绘',id+'.html'),
+    '<meta charset="utf-8"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M0 0 L20 20"/></svg>')
+  const item={id,kind:'image',drawing:'html',caption:'New tide',reason:'图注核对'}
+  writeFileSync(join(cwd,directory,'图文答复.json'),JSON.stringify({request_id:requestId,items:[item]}))
+  const original=run({kind:'receive',token:first.token})
+  const revised=run({kind:'decide',token:original.token,id,vote:'approve'})
+  const key=run({kind:'publish',token:revised.token}).published!.file!.key
+  const review=(operation:VisualOperation)=>send({command:'visual',key,operation})
+  const opened=review({kind:'open'})
+  assert.equal(opened.rows[0].current_translation,'New tide')
+  const next=review({kind:'request',token:opened.token,items:[{id,note:'复核图注'}]})
+  const path=join(cwd,next.current!.directory)
+  writeFileSync(join(path,'重绘',id+'.html'),readFileSync(join(cwd,directory,'重绘',id+'.html')))
+  writeFileSync(join(path,'图文答复.json'),JSON.stringify({
+    request_id:next.current!.requestId,items:[{...item,translation_proposal:proposal}],
+  }))
+  const compared=review({kind:'receive',token:next.token})
+  const kept=review({kind:'decide',token:compared.token,id,vote:'keep'})
+  const approved=review({kind:'translation',token:kept.token,id,vote:'approve'})
+  const saved=review({kind:'publish',token:approved.token}).published!
+  const text=readFileSync(join(cwd,saved.file!.path),'utf8')
+  const target=JSON.parse(readFileSync(join(cwd,saved.directory,'图文决定.json'),'utf8')).decisions[0].translation_target
+  return {target,text,prompt:saved.prompt!}
+}
+
+test('Markdown title and alt targets safely encode delimiters and survive a second parse',async t=>{
+  for(const [doc,expected] of [
+    ['![Tide](media/a.png "First tide")','Title &quot;B&quot; &#124; [1]'],
+    ['![First tide](media/a.png)','Title "B" &#124; &#91;1&#93;'],
+  ]){
+    const {text,target}=await captionVote(t,doc,'Title "B" | [1]')
+    assert.equal(text.slice(target.start,target.end),target.current)
+    assert.equal(target.replacement,expected)
+    const out=text.slice(0,target.start)+target.replacement+text.slice(target.end)
+    const seen:string[]=[]
+    visitMarkdown(out,part=>{seen.push(part.caption);return undefined})
+    assert.deepEqual(seen,[expected])
+  }
+})
+
+test('approving a caption updates all matching caption fields without changing an independent alt',async t=>{
+  const {target,text,prompt}=await captionVote(t,manuscript({blocks:[
+    {kind:'figure',asset,caption:'Tide',image_caption:'Tide',inline:[{id:'note',text:'Tide',styles:['italic']}]},
+  ]}),'Final tide')
+  assert.match(prompt,/mirrors/)
+  assert.deepEqual(target.path,['chapters',0,'blocks',0,'inline',0,'text'])
+  assert.deepEqual(target.mirrors,[{path:['chapters',0,'blocks',0,'caption']},{path:['chapters',0,'blocks',0,'image_caption']}])
+  const copy=JSON.parse(text)
+  for(const {path} of [target,...target.mirrors]){
+    const owner=path.slice(0,-1).reduce((current:any,key:string|number)=>current[key],copy)
+    assert.equal(owner[path.at(-1)],target.current)
+    owner[path.at(-1)]=target.replacement
+  }
+  const doc=readStructure(copy),titles:string[]=[]
+  visitBook(doc,p=>{titles.push(p.caption);return undefined})
+  assert.deepEqual(titles,['Final tide'])
+  assert.equal(doc.chapters[0].blocks[0].asset?.alt,asset.alt)
+})
+
 test('redrawing an image leaves independent Markdown alt text and uncaptioned title glyphs intact',()=>{
   const markdown='![meaningful-alt](<media/a.png> "Figure 1")'
   const revised=visitMarkdown(markdown,()=>({asset:{path:'media/fig.svg'},caption:'图 1'}))

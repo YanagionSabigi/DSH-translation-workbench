@@ -12,7 +12,8 @@ export type TextPosition={start:number,end:number}|{path:FieldPath}
 export type Occurrence=Partial<Translation>&{
   kind:'image'|'formula',page:number|null,location:string,quote:string,caption:string,
   display:boolean,source?:Asset,reason?:string,suspect?:boolean,syntax?:'tex'|'typst',editIssue?:string,
-  context?:string,position?:TextPosition,captionPart?:boolean,inlineCaption?:string,
+  context?:string,position?:TextPosition,mirrors?:{path:FieldPath}[],attribute?:'title'|'alt',
+  captionPart?:boolean,inlineCaption?:string,
 }
 export type TextReplacement={content:string,rows?:string[][],header?:boolean,caption:string}
 export type Replacement={
@@ -36,7 +37,7 @@ function delimit(source:string,tex:string){
   return '$'+tex+'$'
 }
 function equations(text:string,page:number|null,location:string,visit:Visit,
-  {mono,translation,offset,path}:{mono?:boolean,translation?:Translation,offset?:number,path?:FieldPath}={}){
+  {mono,translation,offset,markdown,path}:{mono?:boolean,translation?:Translation,offset?:number,markdown?:string,path?:FieldPath}={}){
   let at=0,start=0,end=0
   let context=offset===undefined?text:undefined
   return notation(text).map(piece=>{
@@ -53,7 +54,16 @@ function equations(text:string,page:number|null,location:string,visit:Visit,
     const position=path?{path}:offset!==undefined&&context?{start:offset+start,end:offset+start+context.length}:undefined
     const result=visit({kind:'formula',page,location,display:piece.display,quote:piece.expression,caption:'',
       context,position,...translation,reason:mono?'公式使用打字机体':''})
-    return result?.tex?delimit(piece.source,result.tex):piece.source
+    if(!result?.tex)return piece.source
+    if(markdown!==undefined&&offset!==undefined&&/[\r\n|]/.test(result.tex)){
+      // The local expression buffer stops at adjacent pictures. Look for
+      // table separators on the complete input line on either side.
+      const from=offset+at-piece.source.length,to=offset+at
+      const left=markdown.slice(markdown.lastIndexOf('\n',from)+1,from)
+      const next=markdown.indexOf('\n',to),right=markdown.slice(to,next<0?undefined:next)
+      if(hasCellDivider.test(left)||hasCellDivider.test(right))checkCellMath(result.tex)
+    }
+    return delimit(piece.source,result.tex)
   }).join('')
 }
 function transcribed(asset?:ScanAsset){
@@ -85,8 +95,9 @@ function inlineText(text:TextReplacement){
   ensure(!text.rows&&text.header===undefined&&!text.caption&&text.content.trim()&&!/[\r\n\u2028\u2029]/.test(text.content)&&
     !notation(text.content).some(piece=>'display' in piece&&piece.display),'IMAGE',inlineLimit)
 }
+const hasCellDivider=/(?:^|[^\\])(?:\\\\)*\|/
 function checkCellMath(source:string){
-  ensure(!/[\r\n]|(?:^|[^\\])(?:\\\\)*\|/.test(source),'MATH','Markdown 行内或表格中请用单行公式，竖线请用 TeX 的 \\vert。')
+  ensure(!/[\r\n]/.test(source)&&!hasCellDivider.test(source),'MATH','Markdown 行内或表格中请用单行公式，竖线请用 TeX 的 \\vert。')
 }
 function checkContent(value:string,checked:Set<string>,cell=false){
   ensure(!/!\[|<\s*(?:image|img|svg)\b/i.test(value),'IMAGE','请用文字或公式恢复内容，不要插入新的图片引用。')
@@ -164,6 +175,11 @@ function markdownCell(value:string,inline=false){
   }).join('')
 }
 export function markdownCaption(value:string){return markdownLiteral(captionText(value))}
+// A replacement in a Markdown image must not close its attribute or split a cell.
+export function markdownAttribute(value:string,attribute:'title'|'alt'){
+  const label=captionText(value).replace(/\|/g,'&#124;')
+  return attribute==='title'?label.replace(/"/g,'&quot;'):label.replace(/\[/g,'&#91;').replace(/\]/g,'&#93;')
+}
 export function markdownText(text:TextReplacement){
   let output=text.content
   if(text.rows){
@@ -284,12 +300,18 @@ export function visitBook(book:Book,visit:Visit,translations?:Translations){
       }
       if(['figure','image','table-image'].includes(block.kind)){
         const caption=[block.caption,block.image_caption,label].find(v=>typeof v==='string'&&v.trim())||''
-        const position=caption===label?labelPosition:{path:[...root,caption===block.caption?'caption':'image_caption']}
+        // Some exports repeat a caption in several fields. Only bind
+        // byte-identical copies of the label, never a separate description.
+        const fields:{path:FieldPath}[]=[]
+        if(caption&&caption===label&&labelPosition)fields.push(labelPosition)
+        if(caption&&caption===block.caption)fields.push({path:[...root,'caption']})
+        if(caption&&caption===block.image_caption)fields.push({path:[...root,'image_caption']})
+        const [position,...mirrors]=fields
         const result=visit({kind:'image',page,location,display:true,source:a,caption,inlineCaption:label,quote:a?.alt??'',suspect,reason,
-          context:caption,position,...(caption===label?single(block.inline):undefined)})
+          context:caption,position,mirrors,...(caption===label?single(block.inline):undefined)})
         let kept=false,edited=false
         block.inline=parts(block.inline,page,location+' · 图注',inline,item=>{
-          const change=visit({...item,captionPart:true})
+          const change=visit({...item,captionPart:true,mirrors:item.context===caption&&position===labelPosition?mirrors:undefined})
           if(change?.keep)kept=true
           // Unchanged attachments also get a new media path in a copy.
           // A replacement image carries a caption, even when it is empty.
@@ -392,12 +414,12 @@ export function visitMarkdown(text:string,visit:Visit,fragment=false){
     let at=0
     for(const m of buffer.matchAll(figure)){
       if(m[0].startsWith(mark))continue
-      out+=equations(buffer.slice(at,m.index),null,section,visit,{offset:offset+at})
+      out+=equations(buffer.slice(at,m.index),null,section,visit,{offset:offset+at,markdown:text})
       const [,alt,quoted,plain,title]=m
       const standalone=standaloneFigure(m.index,m.index+m[0].length)
       const start=offset+m.index+(title?m[0].lastIndexOf('"')-title.length:2)
       const result=visit({kind:'image',page:null,location:section,display:standalone,source:{path:quoted||plain,alt},
-        caption:title||alt,quote:alt,context:title||alt,position:{start,end:start+(title||alt).length}})
+        caption:title||alt,quote:alt,context:title||alt,attribute:title?'title':'alt',position:{start,end:start+(title||alt).length}})
       if(result?.text||result?.omit||result?.caption!==undefined)
         ensure(!/\[\^[^\]]+\]/.test(title||alt),'IMAGE',complexCaption)
       if(result?.text){
@@ -419,15 +441,15 @@ export function visitMarkdown(text:string,visit:Visit,fragment=false){
           let left=m[0].slice(0,start),right=m[0].slice(start+(quoted||plain).length)
           if(result.caption!==undefined&&result.caption!==(title||alt)){
             const caption=captionText(result.caption)
-            if(title)right=right.slice(0,right.indexOf('"')+1)+caption.replace(/"/g,'&quot;')+'")'
-            if(!title||title===alt)left='!['+caption.replace(/[\\[\]]/g,'\\$&')+']('+(quoted?'<':'')
+            if(title)right=right.slice(0,right.indexOf('"')+1)+markdownAttribute(caption,'title')+'")'
+            if(!title||title===alt)left='!['+markdownAttribute(caption,'alt')+']('+(quoted?'<':'')
           }
           out+=left+result.asset.path+right
         }
       }
       at=m.index+m[0].length
     }
-    out+=equations(buffer.slice(at),null,section,visit,{offset:offset+at})
+    out+=equations(buffer.slice(at),null,section,visit,{offset:offset+at,markdown:text})
     buffer=''
   }
   for(const line of text.split(/(?<=\n)/)){

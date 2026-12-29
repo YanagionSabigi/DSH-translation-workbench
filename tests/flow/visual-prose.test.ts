@@ -46,6 +46,20 @@ test('a translation follows its retained Markdown ID even when only a different 
   assert.deepEqual(run({kind:'open'}).published,published)
 })
 
+test('previewing all approved Markdown changes stops a fence that would swallow formulas',async t=>{
+  const {run,id,revised,cwd}=await markdown(t)
+  const task=run({kind:'request',token:revised.token,items:[{id,note:'复核原句'}]})
+  const {requestId,directory}=task.current!
+  writeFileSync(join(cwd,directory,'图文答复.json'),JSON.stringify({request_id:requestId,items:[
+    {id,kind:'formula',syntax:'tex',expression:'x',reason:'核对',translation_proposal:'~~~\nRewrite $x$.'},
+  ]}))
+  const compared=run({kind:'receive',token:task.token})
+  const kept=run({kind:'decide',token:compared.token,id,vote:'keep'})
+  const approved=run({kind:'translation',token:kept.token,id,vote:'approve'})
+  assert.throws(()=>run({kind:'publish',token:approved.token}),/译文.*公式/)
+  assert.deepEqual(run({kind:'open'}).translations,approved.translations)
+})
+
 async function cacheReview(t:TestContext,target='先算 $x$'){
   const p=await project(t,'First calculate $x$.')
   const cache=join(p.work,'cache.json'),snapshot=json(cache)

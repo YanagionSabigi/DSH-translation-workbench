@@ -248,7 +248,7 @@ function VisualSheet({library:l,initial,useBasis}:{library:Library,initial:Visua
     <div className="v-actions">
       {current?.status==='compare'&&<button type="button" disabled={busy||!!reject||!!l.progress} onClick={()=>toggle(!diff)}>{diff?'查看原清单':'前后对比'}</button>}
       {current?.status==='compare'&&current.requestId?.startsWith('user-upload-')!==true&&
-        <button type="button" disabled={locked} onClick={()=>void act({kind:'receive'})}>重新读取本轮结果</button>}
+        <button type="button" disabled={busy||!!reject||!!l.progress} onClick={()=>void act({kind:'receive'})}>重新读取本轮结果</button>}
       {changed>0&&!blocked&&!published&&<button type="button" className="primary" disabled={locked} onClick={()=>void act({kind:'publish'})}>{applyName}</button>}
     </div>
   </div>

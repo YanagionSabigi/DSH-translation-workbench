@@ -1575,8 +1575,8 @@ test('visual text captions become one literal Markdown paragraph and plain book 
     ['`code`','\\`code\\`'],
     ['~~strike~~',String.raw`\~\~strike\~\~`],
     ['<span>text</span>',String.raw`\<span\>text\<\/span\>`],
-    ['[label](https://example.invalid)',String.raw`\[label\]\(https\:\/\/example\.invalid\)`],
-    ['![alt](image.png)',String.raw`\!\[alt\]\(image\.png\)`],
+    ['[label](https://example.invalid)',String.raw`&#91;label&#93;(https\:\/\/example\.invalid)`],
+    ['![alt](image.png)',String.raw`\!&#91;alt&#93;(image\.png)`],
     ['第一段\n\n第二段','第一段 第二段'],
     [String.raw`目录\图\注`,String.raw`目录\\图\\注`],
     ['甲　乙','甲　乙'],
@@ -1585,6 +1585,7 @@ test('visual text captions become one literal Markdown paragraph and plain book 
     const output=visitMarkdown(source,()=>({text:{content:'恢复正文',caption}}))
     assert.equal(output,'恢复正文\n\n'+expected+'\n')
     assert.equal(output.trimEnd().split(/\r?\n/).length,3)
+    visitMarkdown(output,()=>assert.fail('a literal caption must not create equations or images'))
   }
   assert.equal(source,'![Tide](media/chart.png "Fig 1")\n')
   const data=readStructure({metadata:{title:'海潮'},chapters:[{id:'c',title:'',blocks:[
