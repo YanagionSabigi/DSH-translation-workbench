@@ -73,9 +73,11 @@ export class PublicationService {
     })
     if(action.command==='pdf_notes')return pdfNotes(this.worker,shelf.project(source),action.key)
     if(action.command==='visual_sources')return this.visuals.list(shelf.project(source),action.diagnose)
-    if(action.command==='visual'){
+    if(action.command==='visual'||action.command==='visual_progress'||action.command==='visual_signal'){
       const home=shelf.project(source)
       ensure(home,'SOURCE','请先打开当前书稿。')
+      if(action.command==='visual_signal')return this.visuals.signal(home,action.key,action.token,action.requestId)
+      if(action.command==='visual_progress')return this.visuals.save(home,action.key,action.token,action.change)
       return this.visuals.run(home,action.key,action.operation,this.library)
     }
     if(action.command==='round'){

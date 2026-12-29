@@ -240,6 +240,7 @@ function checks(o:Choice,files:DraftFiles){
   }
   const kinds=[selected.includes('math')?'formula':'',selected.includes('images')?'image':''].filter(Boolean)
   if(kinds.length){
+    if(kinds.includes('image')&&kinds.includes('formula'))steps.push('先按内容分类，再逐项核查。PDF 文本层可能把公式或单个字形作为内嵌位图。对照原页、上下文和同源 MinerU 识别结果，不得仅按文件类型或图注判断。含义明确的数学片段（包括分数和行内式）归 formula，附可核实的数学源码。无法辨认时保留截图并标疑，不要猜写。缺少图注本身不算错误。')
     if(kinds.includes('image')&&options.fields.images.some(k=>k==='tables'||k==='captions')){
       steps.push('在所选范围内检查误识别为图片的表格、公式、正文或单个字形。核对原页、图号和引用，只列还原建议，不直接修改或删除。')
       if(!o.layoutOnly)steps.push('“可疑”也包括图上内容需要翻译。对所选范围内的表格、统计图、流程图、图注和图中正文，在建议中给出忠实的简体中文译法并保留数据结构。'+

@@ -24,6 +24,11 @@ export const visualStyles=`
 .dwt .q-visual .v-title{gap:20px}
 .dwt .q-visual .v-title small{font-size:13px}
 .dwt .q-visual .v-intro{padding-block:2px}
+.dwt .q-visual .v-screen,.dwt .q-visual .v-screen-label{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}
+.dwt .q-visual .v-screen{justify-content:space-between}
+.dwt .q-visual .v-screen-label{font-size:14px;overflow-wrap:anywhere}
+.dwt .q-visual .v-screen-label b{color:var(--v-strong)}
+.dwt .q-visual .v-screen-label span{color:var(--mute)}
 .dwt .q-visual .v-filters{display:grid;grid-template-columns:auto auto minmax(180px,1fr);gap:12px}
 .dwt .q-visual .v-switch{display:flex;gap:3px;padding:3px;background:var(--soft);border-radius:9px}
 .dwt .q-visual .v-switch button{border:none;background:none;min-height:30px;padding:3px 16px;flex:1;color:var(--mute);white-space:nowrap}

@@ -1,6 +1,7 @@
 import React,{useMemo,useState} from 'react'
 import type {VisualRow,VisualChoice,VisualCandidate,VisualTask,VisualTranslationDecision} from '../../contracts/visual-review.ts'
 import {formulaInput,type FormulaInput} from '../../math/formula-input.ts'
+import {notation} from '../../math/notation.ts'
 import {message,type Library} from './library.ts'
 import {Thumbnail} from './Materials.tsx'
 
@@ -19,6 +20,25 @@ function MathProof({input,display,alt,source=true}:{input:FormulaInput,display:b
   </>
 }
 
+// Older checklists can contain literal placeholders in addition to empty fields.
+const emptyField=/^(?:未提供|未找到|没有|缺少|无)(?:图注|现成译文|本轮建议|此版本)。?$/
+function present(value?:string){
+  if(value?.trim()&&!emptyField.test(value.trim()))return value
+}
+export function evidenceText(value?:string){
+  if(!value)return
+  const parts=value.split(/\s+·\s+/),kept=parts.filter(present)
+  return parts.length===kept.length?value:kept.join(' · ')
+}
+
+function RestoredText({value,id}:{value:string,id:string}){
+  const parts=notation(value.trim())
+  const only=parts[0]
+  if(parts.length===1&&'expression' in only)
+    return <MathProof input={{syntax:'tex',expression:only.expression}} display={only.display} alt={'还原公式 '+id}/>
+  return <div className="v-text-content">{value}</div>
+}
+
 type ProofProps={library:Library,row:VisualRow,candidate?:VisualCandidate,manual?:FormulaInput,
   onRendered?:(image:HTMLImageElement)=>void}
 export function Proof({library,row,candidate,manual,onRendered}:ProofProps){
@@ -28,11 +48,11 @@ export function Proof({library,row,candidate,manual,onRendered}:ProofProps){
       <tbody>{(candidate.header?candidate.rows.slice(1):candidate.rows).map((cells,r)=><tr key={r}>
         {cells.map((cell,i)=><td key={i}>{cell}</td>)}
       </tr>)}</tbody>
-    </table>:<div className="v-text-content">{candidate.content}</div>}
-    {candidate.caption.trim()&&<p className="v-text-caption">{candidate.caption}</p>}
+    </table>:<RestoredText value={candidate.content} id={row.id}/>}
+    {present(candidate.caption)&&<p className="v-text-caption">{candidate.caption}</p>}
   </div>
   const image=candidate?.kind==='image'?candidate.image:manual||candidate?undefined:row.original
-  const caption=candidate?.kind==='image'?candidate.caption:row.caption
+  const caption=present(candidate?.kind==='image'?candidate.caption:row.caption)
   const uploaded=candidate?.kind==='image'&&candidate.origin==='user_upload'
   const alt=(uploaded?'用户上传':candidate?'本轮 AI':manual?'编辑后':'原始 OCR')+' '+row.id
   const math=candidate?.kind==='formula'?candidate:manual??{syntax:row.syntax??'tex',expression:row.quote}
@@ -40,7 +60,7 @@ export function Proof({library,row,candidate,manual,onRendered}:ProofProps){
     {image&&<Thumbnail library={library} item={image} alt={alt} onRendered={onRendered}/>}
     {row.kind==='image'?<>
       {!image&&<div className="v-empty-proof">未找到原图{row.quote&&<small>{row.quote}</small>}</div>}
-      <div className="v-caption"><b>图注</b><span>{caption||'未提供图注'}</span></div>
+      {caption&&<div className="v-caption"><b>图注</b><span>{caption}</span></div>}
       {candidate?.kind==='image'&&candidate.drawing&&<small title={candidate.drawing.source.path}>
         SVG 矢量图 · {candidate.drawing.kind==='tex'?'TeX / TikZ':'HTML'} 源码　{candidate.drawing.source.name}
       </small>}
@@ -128,13 +148,15 @@ type TranslationProps={
 }
 
 export function Translation({row,candidate,decision,busy,needsVote,translate}:TranslationProps){
-  const previous=decision?.previous??row.previous_translation,current=decision?.current??row.current_translation
-  if(!current&&!previous&&!decision)return <small><span>未提供现成译文</span> · 之前版本　<span>无此版本</span></small>
+  const previous=present(decision?.previous??row.previous_translation)
+  const current=present(decision?.current??row.current_translation)
+  const proposal=present(decision?.proposal??candidate?.translation?.proposal)
+  if(!current&&!previous&&!proposal&&!decision&&!needsVote)return null
   return <div className="v-detail v-translation">
     <b>译文对照</b>
-    <p><b>之前版本</b>　<span>{previous??'无此版本'}</span></p>
-    <p><b>现成译文</b>　<span>{current??'未提供现成译文'}</span></p>
-    {(decision||candidate)&&<p><b>{decision?'第 '+decision.round+' 轮建议':'本轮建议'}</b>　<span>{decision?.proposal??candidate?.translation?.proposal??'未提供本轮建议'}</span></p>}
+    {previous&&<p><b>之前版本</b>　<span>{previous}</span></p>}
+    {current&&<p><b>现成译文</b>　<span>{current}</span></p>}
+    {proposal&&<p><b>{decision?'第 '+decision.round+' 轮建议':'本轮建议'}</b>　<span>{proposal}</span></p>}
     {decision?<div className="v-actions">
       <strong>{decision.vote==='approve'?'已采用译文建议':'已保留现成译文'}</strong>
       <button type="button" disabled={busy} onClick={()=>translate(null)}>撤销译文决定</button>

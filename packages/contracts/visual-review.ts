@@ -11,22 +11,42 @@ const edit=z.strictObject({mode:z.literal('edit'),...math})
 const choice=z.discriminatedUnion('mode',[
   z.strictObject({mode:z.literal('keep')}),z.strictObject({mode:z.literal('omit')}),edit,
 ])
-export const visualBatchLimit=200
+// A work order may cover the entire visual inventory.
+export const visualInventoryLimit=100000
 const task=z.strictObject({id:visualId,note,mode:z.enum(['redraw','text','auto']).optional()})
 const token=sha
+const selection=z.strictObject({id:visualId,note,mode:z.enum(['auto','redraw'])})
+const view=z.strictObject({
+  page:z.int().min(0).max(visualInventoryLimit),anchor:visualId.optional(),
+  filter:z.enum(['all','image','formula','selected','unreviewed','mathImage','restore','uncertain','realImage']),
+  query:text(2000),suspects:z.boolean(),compare:z.boolean(),
+})
+const progressChange=z.strictObject({
+  stamp:sha.optional(),put:z.array(selection).max(visualInventoryLimit),remove:z.array(visualId).max(visualInventoryLimit),
+  imageNote:note,formulaNote:note,view,
+})
+export const visualProgressRequest=z.strictObject({command:z.literal('visual_progress'),key:sha,token,change:progressChange})
+export type VisualProgressChange=z.infer<typeof progressChange>
+export type VisualProgress=Pick<VisualProgressChange,'imageNote'|'formulaNote'|'view'>&{stamp:string,items:z.infer<typeof selection>[]}
 const operation=z.discriminatedUnion('kind',[
   z.strictObject({kind:z.literal('open')}),
   z.strictObject({kind:z.literal('mark'),token,id:visualId,choice:choice.nullable()}),
-  z.strictObject({kind:z.literal('request'),token,items:z.array(task).min(1).max(visualBatchLimit),
+  z.strictObject({kind:z.literal('request'),token,items:z.array(task).min(1).max(visualInventoryLimit),
     imageNote:note.optional(),formulaNote:note.optional()}),
+  z.strictObject({kind:z.literal('submit'),token,stamp:sha}),
+  z.strictObject({kind:z.literal('recover'),token,key:sha}),
+  z.strictObject({kind:z.literal('screen'),token}),
+  z.strictObject({kind:z.literal('readScreen'),token}),
+  z.strictObject({kind:z.literal('cancelScreen'),token}),
   z.strictObject({kind:z.literal('receive'),token}),
   z.strictObject({kind:z.literal('upload'),token,id:visualId,key:sha}),
   z.strictObject({kind:z.literal('decide'),token,id:visualId,vote:z.enum(['approve','redo','keep']).nullable(),note:note.optional()}),
   z.strictObject({kind:z.literal('translation'),token,id:visualId,vote:z.enum(['approve','keep']).nullable()}),
   z.strictObject({kind:z.literal('retry'),token}),
   z.strictObject({kind:z.literal('cancel'),token}),
-  z.strictObject({kind:z.literal('publish'),token}),
+  z.strictObject({kind:z.literal('publish'),token,confirmedOnly:z.literal(true).optional()}),
 ])
+export const visualSignalRequest=z.strictObject({command:z.literal('visual_signal'),key:sha,token,requestId:id})
 export const visualSourcesRequest=z.strictObject({command:z.literal('visual_sources'),diagnose:sha.optional()})
 export const visualRequest=z.strictObject({command:z.literal('visual'),key:sha,operation})
 const drawing=z.enum(['html','tex'])
@@ -48,7 +68,39 @@ export const textAnswer=z.strictObject({...base,kind:z.literal('text'),content:t
       if(!value.rows.some(row=>row.some(cell=>cell.trim())))ctx.addIssue({code:'custom',message:'表格不能全为空白'})
     }
   })
-export const visualAnswer=z.strictObject({request_id:id,items:z.array(z.discriminatedUnion('kind',[imageAnswer,formulaAnswer,textAnswer])).min(1).max(visualBatchLimit)})
+export const visualAnswer=z.strictObject({request_id:id,items:z.array(z.discriminatedUnion('kind',[imageAnswer,formulaAnswer,textAnswer])).min(1).max(visualInventoryLimit)})
+export function boundIds(ids:string[]){
+  return ids.length===1?z.literal(ids[0]):z.enum(ids)
+}
+
+// Generate the narrower, per-order contract from the same field definitions
+// as the reader. Relational checks (one entry per ID, rectangular tables,
+// attachment hashes, TeX validity) remain authoritative at import.
+export function visualAnswerSchema(requestId:string,tasks:{id:string,kind:VisualRow['kind'],mode?:VisualTask['mode']}[]){
+  const ids=(kind:'image'|'text'|'formula')=>tasks.filter(t=>kind==='formula'?t.kind==='formula':
+    t.kind==='image'&&(kind==='text'?t.mode==='text'||t.mode==='auto':t.mode!=='text')).map(t=>t.id)
+  const images=ids('image'),formulas=ids('formula'),texts=ids('text')
+  const types:z.ZodType[]=[]
+  if(images.length)types.push(imageAnswer.required({drawing:true}).extend({id:boundIds(images)}))
+  if(formulas.length)types.push(formulaAnswer.extend({id:boundIds(formulas)}))
+  if(texts.length)types.push(textAnswer.safeExtend({id:boundIds(texts)}))
+  return z.toJSONSchema(z.strictObject({
+    request_id:z.literal(requestId),
+    items:z.array(types.length===1?types[0]:z.union(types)).length(tasks.length)
+      .describe('按本轮任务逐项交付。每个 ID 恰好一次，不可新增、遗漏或重复。表格各行等宽，正文和表格二选一。'),
+  }))
+}
+// A project copied to a new host may retain its work orders but not the
+// review database. Only annotations and verifiable evidence identify a round.
+export const archivedRequest=z.object({
+  request_id:id,round:z.int().min(1).max(visualInventoryLimit),source:text(4096),sha256:sha,
+  imageNote:note.optional(),formulaNote:note.optional(),translation_review:z.literal(true),
+  drawing:z.literal('svg-v1').optional(),
+  items:z.array(task.extend({kind:z.enum(['image','formula']),mode:z.enum(['redraw','text','auto']),
+    original_sha256:sha.optional(),original:text(300).optional(),display:z.boolean(),quote:z.string(),caption:z.string(),
+    previous:z.never().optional(),translation_decided:z.never().optional(),
+  }).strip()).min(1).max(visualInventoryLimit),
+})
 export type VisualOperation=z.infer<typeof operation>
 export type VisualRow={
   id:string,n:number,kind:'image'|'formula',page:number|null,location:string,quote:string,
@@ -67,14 +119,28 @@ export type VisualCandidate=(
 export type VisualChoice={mode:'keep'}|{mode:'omit'}|(z.infer<typeof edit>&{tex:string})|
   {mode:'accepted',candidate:VisualCandidate,round:number}
 export type VisualTask=z.infer<typeof task>&{candidate?:VisualCandidate,vote?:'approve'|'redo'|'keep',feedback?:string}
-export type VisualRound={number:number,requestId:string,directory:string,prompt:string,drawing?:'svg-v1',
+export type VisualRound={number:number,requestId:string,directory:string,prompt:string,drawing?:'svg-v1',answerKey?:string,
   imageNote?:string,formulaNote?:string,translationReview?:true,status:'waiting'|'compare',items:VisualTask[]}
+const screened=z.strictObject({
+  id:visualId,kind:z.enum(['formula','image','table','text','decoration','uncertain']),reason:text(500).trim().min(1),
+})
+export const screenAnswer=z.strictObject({request_id:id,items:z.array(screened).min(1).max(visualInventoryLimit)})
+export function screenAnswerSchema(requestId:string,ids:string[]){
+  return z.toJSONSchema(z.strictObject({
+    request_id:z.literal(requestId),items:z.array(screened.extend({id:boundIds(ids)})).length(ids.length),
+  }))
+}
+export type ScreenFinding=Omit<z.infer<typeof screened>,'id'>
+export type VisualScreen={requestId:string,directory:string,prompt:string,ids:string[],answerKey?:string,
+  results?:Record<string,ScreenFinding>}
 export type VisualPublication={directory:string,file?:Material,prompt?:string}
+export type VisualArchive={key:string,count:number,updated:number,number:number}
 export type VisualState={
+  archives?:VisualArchive[],
   token:string,source:Material,coverage:'structure'|'markdown'|'all'|'suspects'|'unknown',rows:VisualRow[],
   skipped:number,badIndices:number[],duplicateIds:string[],
   choices:Record<string,VisualChoice>,translations?:Record<string,VisualTranslationDecision>,
-  number:number,current?:VisualRound,published?:VisualPublication,
+  number:number,current?:VisualRound,published?:VisualPublication,progress?:VisualProgress,screen?:VisualScreen,
 }
 
 // Old rounds never asked reviewers for a second vote. Their suggestions

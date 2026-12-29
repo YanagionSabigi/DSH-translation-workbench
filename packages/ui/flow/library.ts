@@ -1,7 +1,7 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react'
 import type {RoundOperation} from '../../contracts/review-round.ts'
 import type {ZoteroOperation} from '../../contracts/reader-sources.ts'
-import type {VisualOperation} from '../../contracts/visual-review.ts'
+import type {VisualOperation,VisualProgressChange} from '../../contracts/visual-review.ts'
 import type {SessionAccess} from '../../contracts/session.ts'
 import type {BookSource,Domain} from '../../contracts/book-draft.ts'
 import {fileLimit,textLimit,imageLimit,type UploadKind,type Material,type Catalog,type Materials} from '../../contracts/book-material.ts'
@@ -127,6 +127,8 @@ export function useLibrary(session:SessionAccess,source:BookSource){
   const identity=JSON.stringify(source)
   const access=useMemo(()=>({
     visualSources:(diagnose?:string)=>send(source,{command:'visual_sources',...(diagnose?{diagnose}:{})}),
+    visualSignal:(file:Material,token:string,requestId:string)=>send(source,{command:'visual_signal',key:file.key,token,requestId}),
+    saveVisual:(file:Material,token:string,change:VisualProgressChange)=>send(source,{command:'visual_progress',key:file.key,token,change}),
     visual:(file:Material,operation:VisualOperation)=>send(source,{command:'visual',key:file.key,operation}),
     zotero:(operation:ZoteroOperation)=>send(source,{command:'zotero',operation}),
     pdfNotes:(file:Material)=>send(source,{command:'pdf_notes',key:file.key}),

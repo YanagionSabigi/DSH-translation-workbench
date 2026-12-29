@@ -1,6 +1,6 @@
 {
   "name": "dsh-translation-workbench-dev",
-  "version": "0.3.0-rc",
+  "version": "0.3.1",
   "private": true,
   "type": "module",
   "license": "AGPL-3.0-only",

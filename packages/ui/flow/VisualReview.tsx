@@ -1,11 +1,14 @@
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import type {ChecklistDiagnosis,Material} from '../../contracts/book-material.ts'
 import {repairFindingsPrompt} from '../../contracts/round-instructions.ts'
-import {needsTranslation,visualBatchLimit,type VisualOperation,type VisualState,type VisualRow,type VisualChoice,type VisualTask} from '../../contracts/visual-review.ts'
+import {needsTranslation,type ScreenFinding,type VisualOperation,type VisualState,type VisualRow,type VisualChoice,type VisualTask} from '../../contracts/visual-review.ts'
 import {DraftResult,useFillDraft,type Receipt} from './Draft.tsx'
 import {AddFile,Pager} from './Materials.tsx'
 import {editionName,fileDate,message,type Library} from './library.ts'
-import {Comparison,FormulaEditor,Proof,SourceLine,Translation} from './VisualContent.tsx'
+import {Comparison,evidenceText,FormulaEditor,Proof,SourceLine,Translation} from './VisualContent.tsx'
+import {ScreenLabel,ScreenPanel,screenGroup} from './VisualScreen.tsx'
+import {startView,useReadingPosition,useVisualProgress,useVisualReply,type Selection} from './visual-progress.ts'
+import {saveAs} from '../studio/transfer.ts'
 import {visualStyles} from './visual-style.ts'
 
 type Props={library:Library,initial?:Material,basis?:Material,version:number,storageKey:string,select:(file:Material)=>void,prepare:(file?:Material)=>void,useBasis:(file:Material)=>void}
@@ -16,7 +19,6 @@ const name=(file:Material)=>editionName(file)+' / '+file.name+' · '+fileDate(fi
 const sourceOrder=(file:Material)=>file.name==='book.json'||file.name==='cache.json'||file.group==='issues'?0:1
 type Mutation=Exclude<VisualOperation,{kind:'open'}>
 type Change<T>=T extends Mutation?Omit<T,'token'>:never
-type Selection={note:string,mode:'auto'|'redraw'}
 const defaultSelection=(row:VisualRow):Selection=>({note:'',mode:row.kind==='image'?'auto':'redraw'})
 const rowEditable=(item:VisualRow,v?:VisualChoice)=>!v&&!item.editIssue&&(!!item.original||item.kind==='formula'&&!!item.quote.trim())
 
@@ -88,19 +90,21 @@ export function VisualReview(props:Props){
         <p>有 {state.skipped} 项编号冲突或格式不完整，已跳过。其余条目沿用原始编号。</p>
         <button type="button" disabled={l.editing} onClick={()=>repair(state.source)}>修复清单格式</button>
       </div>}
-      <VisualSheet key={state.source.key} initial={state} library={l} useBasis={props.useBasis}/>
+      <VisualSheet key={state.source.key} initial={state} library={l} useBasis={props.useBasis}
+        reload={()=>void open(state.source,true)} onCopy={copy=>list(files=>[copy,...files.filter(f=>f.key!==copy.key)])}/>
     </>}
     {receipt&&<DraftResult value={receipt} session={l.session}/>}
   </div>
 }
 
-type CardProps={decision?:NonNullable<VisualState['translations']>[string],undoTranslation:()=>void,library:Library,row:VisualRow,value?:VisualChoice,busy:boolean,selected?:Selection,allow:boolean,
+type CardProps={finding?:ScreenFinding,decision?:NonNullable<VisualState['translations']>[string],undoTranslation:()=>void,library:Library,row:VisualRow,value?:VisualChoice,busy:boolean,selected?:Selection,
   select:(v?:Selection)=>void,edit:()=>void,mark:(choice:{mode:'keep'|'omit'}|null)=>void,upload:(key:string)=>void}
-function Item({library,row,decision,undoTranslation,value,busy,allow,selected,select,edit,mark,upload}:CardProps){
+function Item({library,row,finding,decision,undoTranslation,value,busy,selected,select,edit,mark,upload}:CardProps){
   const image=row.kind==='image'
   const [removing,askRemove]=useState(false)
   const active=selected!==undefined
   const available=rowEditable(row,value)
+  const reason=evidenceText(row.reason),suggestion=evidenceText(row.suggestion)
   const changed=value?.mode==='edit'||value?.mode==='accepted'
   return <article className={'v-card v-item '+(image?'v-image':'v-math')+(active?' is-selected':'')+
     (value?.mode==='omit'?' is-omitted':value?' is-decided':'')} data-visual-id={row.id}>
@@ -111,16 +115,17 @@ function Item({library,row,decision,undoTranslation,value,busy,allow,selected,se
       </span>
     </div>
     <Proof library={library} row={row} manual={value?.mode==='edit'?value:undefined} candidate={value?.mode==='accepted'?value.candidate:undefined}/>
+    {finding&&<ScreenLabel finding={finding}/>}
     <Translation {...{row,decision,busy}} translate={undoTranslation}/>
     {changed&&<details><summary>查看原始 OCR</summary><Proof library={library} row={row}/></details>}
     {value?.mode==='omit'?<p className="v-warn">已标记从副本删除。原图和清单编号保留，请复核图号与正文引用。</p>:
-      (row.reason||row.suggestion)&&<div className={row.suspect&&!changed?'v-reason':'v-detail'}>
-        {row.reason&&<p>{row.reason}</p>}
-        {row.suggestion&&<small>{row.suggestion}</small>}
+      (reason||suggestion)&&<div className={row.suspect&&!changed?'v-reason':'v-detail'}>
+        {reason&&<p>{reason}</p>}
+        {suggestion&&<small>{suggestion}</small>}
       </div>}
     <div className="v-foot">
       {!value&&<label className="q-tick" title={row.editIssue??(!available?'缺少原图或公式，暂不能请求修改':undefined)}>
-        <input type="checkbox" aria-label={'选择 '+row.id} checked={active} disabled={busy||!available||!allow&&!active}
+        <input type="checkbox" aria-label={'选择 '+row.id} checked={active} disabled={busy||!available}
           onChange={e=>{askRemove(false);select(e.target.checked?defaultSelection(row):undefined)}}/>修改说明
       </label>}
       <div className="v-actions">
@@ -151,32 +156,41 @@ function Item({library,row,decision,undoTranslation,value,busy,allow,selected,se
   </article>
 }
 
-function VisualSheet({library:l,initial,useBasis}:{library:Library,initial:VisualState,useBasis:Props['useBasis']}){
+function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
+  library:Library,initial:VisualState,useBasis:Props['useBasis'],onCopy:(copy:Material)=>void,reload:()=>void,
+}){
   const [data,set]=useState(initial)
   const [receiptNote,notify]=useState('')
-  const [selected,pick]=useState<Record<string,Selection>>({})
-  const [imageNote,setImageNote]=useState(''),[formulaNote,setFormulaNote]=useState('')
-  const [kind,filter]=useState('all'),[suspects,limit]=useState(false),[query,search]=useState(''),[index,page]=useState(0)
+  const progress=useVisualProgress(l,initial)
+  const [discard,askDiscard]=useState(false)
+  function downloadNotes(){
+    const file=JSON.stringify({sourceKey:initial.source.key,...progress.draft},null,2)
+    saveAs(new Blob([file],{type:'application/json'}),'图文未存意见.json')
+  }
+  const {selected,imageNote,formulaNote,view}=progress.draft
+  const {page:index,filter:kind,suspects,query,compare}=view
   const [busy,wait]=useState(false),[warning,warn]=useState(''),[receipt,show]=useState<Receipt>()
   const fillDraft=useFillDraft(l.session,initial.source.key)
   const [editor,edit]=useState<VisualRow>(),[reject,rejecting]=useState<string>(),[cancel,confirm]=useState(false)
-  const [compare,switchTo]=useState(initial.current?.status==='compare')
   const top=useRef<HTMLDivElement>(null),flight=useRef(false),returnTo=useRef<string>()
-  const {current,choices,rows,published}=data
+  const {current,choices,rows,published,screen}=data
   const catalog=useMemo(()=>new Map(rows.map(r=>[r.id,r])),[rows])
   const needsOriginal=(t:VisualTask)=>!!catalog.get(t.id)?.editIssue&&t.vote!=='keep'
   const pendingTranslation=(task:VisualTask)=>needsTranslation(current,task,data.translations)
   const count=Object.keys(selected).length,unresolved=current?.items.filter(t=>!t.vote||needsOriginal(t)||pendingTranslation(t)).length??0
   const returned=current?.items.filter(t=>t.vote==='redo'&&!needsOriginal(t)).length??0
   const blocked=!!(unresolved||returned),waiting=current?.status==='waiting',diff=current?.status==='compare'&&compare
-  const dirty=!!(count||editor||reject),locked=dirty||busy||!!l.progress
-  function chooseItems(next:Record<string,Selection>){
-    pick(next)
+  const locked=!!(editor||reject||busy||l.progress)
+  const leaving=locked||progress.dirty
+  function chooseItems(next:Record<string,Selection>,anchor?:string){
     const ids=Object.keys(next)
-    if(!ids.some(id=>catalog.get(id)?.kind==='image'))setImageNote('')
-    if(!ids.some(id=>catalog.get(id)?.kind==='formula'))setFormulaNote('')
+    progress.patch({selected:next,
+      imageNote:ids.some(id=>catalog.get(id)?.kind==='image')?imageNote:'',
+      formulaNote:ids.some(id=>catalog.get(id)?.kind==='formula')?formulaNote:'',
+      view:{...view,anchor,...(!ids.length&&kind==='selected'?{filter:'all',page:0}:{})}})
   }
-  useLayoutEffect(()=>{l.edit(locked);return ()=>l.edit(false)},[locked,l.edit])
+  useLayoutEffect(()=>{l.edit(leaving);return ()=>l.edit(false)},[leaving,l.edit])
+  useReadingPosition(top,initial,progress,locked)
   useEffect(()=>{
     if(editor||!returnTo.current)return
     const id=returnTo.current
@@ -184,59 +198,64 @@ function VisualSheet({library:l,initial,useBasis}:{library:Library,initial:Visua
     returnTo.current=undefined
   },[editor])
   const backToTop=()=>top.current?.scrollIntoView({block:'start'})
-  function reset(){page(0);filter('all');search('');limit(false)}
-  function toggle(next:boolean){reset();switchTo(next);warn('');notify('');show(undefined)}
+  function reset(){progress.view(startView)}
+  function toggle(next:boolean){progress.view({...startView,compare:next,anchor:undefined});warn('');notify('');show(undefined)}
   function fill(text:string){void fillDraft(text,show)}
-  async function act(op:Change<Mutation>){
+  useVisualReply(l,data,current,leaving,()=>act({kind:'receive'},true),warn)
+  useVisualReply(l,data,screen,leaving,()=>act({kind:'readScreen'},true),warn)
+  async function act(op:Change<Mutation>|{kind:'submit'},automatic=false){
     if(flight.current)return
     flight.current=true;wait(true);warn('');notify('');show(undefined)
     try{
-      const result=await l.visual(data.source,{...op,token:data.token})
+      const stamp=await progress.flush()
+      const result=await l.visual(data.source,op.kind==='submit'?{kind:'submit',token:data.token,stamp:stamp!}:{...op,token:data.token})
       if(!top.current)return
-      set(result);confirm(false);rejecting(undefined)
-      if(op.kind==='receive'&&current?.status==='compare')
+      progress.accept(result);set(result);confirm(false);rejecting(undefined)
+      if(op.kind==='screen'){
+        fill(result.screen!.prompt)
+        if(['mathImage','restore','realImage','uncertain'].includes(kind))reset()
+        return
+      }
+      if(op.kind==='cancelScreen'||op.kind==='readScreen')return
+      if(automatic)notify('已自动读取本轮结果，请复核候选。')
+      else if(op.kind==='receive'&&current?.status==='compare')
         notify(result.token===data.token?'已重新读取，本轮结果没有变化。':'已重新读取，请复核更新后的候选。')
-      if(op.kind==='mark'){edit(undefined);return}
-      if(op.kind==='decide'||op.kind==='translation')return
-      if(op.kind==='request'||op.kind==='retry'){
-        if(op.kind==='request')chooseItems({})
+      if(op.kind==='mark'||op.kind==='decide'||op.kind==='translation'){
+        progress.view({anchor:op.id})
+        edit(undefined);return
+      }
+      if(op.kind==='submit'||op.kind==='request'||op.kind==='retry'){
         fill(result.current!.prompt)
       }else if(op.kind==='publish'){
+        if(result.published?.file)onCopy(result.published.file)
         await l.refresh({silent:true,afterSave:true})
         if(top.current&&result.published?.prompt)fill(result.published.prompt)
       }
-      if(op.kind!=='publish'){reset();switchTo(result.current?.status==='compare')}
+      if(op.kind==='upload'||op.kind==='receive'&&current?.status==='waiting')
+        progress.view({...startView,compare:true,anchor:undefined})
+      if(op.kind==='receive'&&current?.status==='compare')return
       backToTop()
-    }catch(e){warn(message(e));backToTop()}
+    }catch(e){warn(message(e));if(!automatic)backToTop()}
     finally{flight.current=false;wait(false)}
   }
   const searchText=query.trim().toLocaleLowerCase()
   const filtered=useMemo(()=>rows.filter(r=>
-    (!suspects||r.suspect)&&(kind==='all'||kind===r.kind||kind==='selected'&&r.id in selected)&&
+    (!suspects||r.suspect)&&(kind==='all'||kind===r.kind||kind==='selected'&&r.id in selected||kind==='unreviewed'&&!choices[r.id]||kind===screenGroup(screen?.results?.[r.id]))&&
     (!searchText||[r.id,r.caption,r.quote,r.location,r.reason,r.page,r.current_translation,r.previous_translation].join(' ').toLocaleLowerCase().includes(searchText))),
-    [rows,suspects,kind,selected,searchText])
+    [rows,suspects,kind,selected,searchText,choices,screen])
   const total=diff?current.items.length:filtered.length
   const at=Math.max(0,Math.min(index,Math.ceil(total/pageSize)-1))
   const slice=<T,>(items:T[])=>items.slice(at*pageSize,(at+1)*pageSize)
   const visible=slice(filtered)
-  const eligible=visible.filter(r=>rowEditable(r,choices[r.id]))
-  const all=!!eligible.length&&eligible.every(r=>r.id in selected)
   const approvedTranslations=Object.values(data.translations??{}).filter(t=>t.vote==='approve').length
-  const changed=approvedTranslations+Object.values(choices).filter(c=>c.mode!=='keep').length
+  const graphics=Object.values(choices).filter(c=>c.mode!=='keep').length
+  const changed=approvedTranslations+graphics
   const images=rows.filter(r=>r.kind==='image').length
   const issueCount=rows.filter(r=>r.suspect).length
   const selectedImages=Object.keys(selected).filter(id=>catalog.get(id)?.kind==='image').length
   const outside=count-visible.filter(r=>r.id in selected).length
-  const tooMuch=JSON.stringify(selected).length+imageNote.length+formulaNote.length>220000
-  function batch(){
-    const next={...selected}
-    for(const r of eligible){
-      if(all)delete next[r.id]
-      else if(Object.keys(next).length<visualBatchLimit)next[r.id]??=defaultSelection(r)
-    }
-    chooseItems(next)
-  }
-  const applyName=data.coverage==='structure'||data.coverage==='markdown'?'另存排版副本':'导出替换材料'
+  const copy=data.coverage==='structure'||data.coverage==='markdown'
+  const applyName=copy?'另存排版副本':'导出替换材料'
   const header=<div className="v-intro">
     <div className="v-title">
       <div><h3>{diff?'前后对比':titles[data.coverage]}</h3>
@@ -249,7 +268,22 @@ function VisualSheet({library:l,initial,useBasis}:{library:Library,initial:Visua
       {current?.status==='compare'&&<button type="button" disabled={busy||!!reject||!!l.progress} onClick={()=>toggle(!diff)}>{diff?'查看原清单':'前后对比'}</button>}
       {current?.status==='compare'&&current.requestId?.startsWith('user-upload-')!==true&&
         <button type="button" disabled={busy||!!reject||!!l.progress} onClick={()=>void act({kind:'receive'})}>重新读取本轮结果</button>}
-      {changed>0&&!blocked&&!published&&<button type="button" className="primary" disabled={locked} onClick={()=>void act({kind:'publish'})}>{applyName}</button>}
+      {!blocked&&(!screen||screen.results)&&rows.some(r=>r.kind==='image'&&rowEditable(r,choices[r.id]))&&
+        <button type="button" disabled={locked} onClick={()=>void act({kind:'screen'})}>{screen?'重新初筛':'模型初筛'}</button>}
+      {rows.length>0&&<>
+        {progress.error?<>
+          <small role="alert" className="v-warn">{progress.error}</small>
+          <button type="button" disabled={locked} onClick={downloadNotes}>下载未存意见</button>
+          <button type="button" disabled={locked} onClick={()=>discard?reload():askDiscard(true)}>
+            {discard?'放弃本窗口未存意见':'重新载入进度'}
+          </button>
+          {discard&&<button type="button" onClick={()=>askDiscard(false)}>取消</button>}
+        </>:
+          <small role="status">{progress.dirty?'正在保存…':progress.confirmed?'进度已保存':progress.saved?'已自动保存':''}</small>}
+        <button type="button" disabled={locked} onClick={()=>void progress.flush(true)}>保存进度</button>
+      </>}
+      {changed>0&&(copy||!blocked)&&!published&&<button type="button" className="primary" disabled={locked}
+        onClick={()=>void act({kind:'publish',confirmedOnly:true})}>{applyName}</button>}
     </div>
   </div>
   return <div ref={top} className="v-sheet">
@@ -257,9 +291,14 @@ function VisualSheet({library:l,initial,useBasis}:{library:Library,initial:Visua
     {editor?<FormulaEditor library={l} row={editor} choice={choices[editor.id]} busy={busy}
       close={()=>edit(undefined)} save={input=>void act({kind:'mark',id:editor.id,choice:{mode:'edit',...input}})}/>:<>
       {header}
+      {copy&&!!graphics&&!published&&(blocked||!!count)&&<small>副本仅包含已确认的 {graphics} 处图文改动。</small>}
+      {!count&&data.archives?.map(order=><div key={order.key} className="v-notice">
+        <small>旧工单 · 第 {order.number} 轮 · {order.count} 项　{new Date(order.updated).toLocaleString('zh-CN')}</small>
+        <button type="button" disabled={locked} onClick={()=>void act({kind:'recover',key:order.key})}>恢复旧工单</button>
+      </div>)}
       {receiptNote&&<small role="status">{receiptNote}</small>}
       {diff&&count>0&&<small role="status">另有 {count} 项修改说明已保留，可在「查看原清单」中继续编辑。</small>}
-      {published&&!blocked&&<div className="v-notice">
+      {published&&<div className="v-notice">
         <div><b>{published.file?'已另存排版副本':'已导出替换材料，尚未改动书稿'}</b>
           <small>{published.file?.path??published.directory}</small></div>
         {approvedTranslations>0&&<small>已选的 {approvedTranslations} 处译文改动仍需用替换提示词另存。请核对新稿后再排版。</small>}
@@ -270,11 +309,7 @@ function VisualSheet({library:l,initial,useBasis}:{library:Library,initial:Visua
       </div>}
       {waiting&&<div className="v-notice v-round">
         <div><b>第 {current.number} 轮 · 等待 {current.items.length} 项结果</b>
-          <p>把提示词发送到当前会话。完成后读取答复，再逐项比较。原书保持不变。</p>
-          {current.items.some(t=>t.mode==='auto')?<small>按说明还原误识别内容，需重绘时提交静态 SVG 和源码。</small>:
-            current.drawing?<small>用 HTML 或 TeX 绘制静态 SVG，保留制图源码。</small>:
-            current.items.some(t=>t.mode==='text')?<small>非图片项恢复为正文、表格或公式，非空图注改为普通段落。</small>:
-              current.items.some(t=>catalog.get(t.id)?.kind==='image')&&<small>旧版请求只收 PNG。可撤回后改用矢量制图。</small>}
+          <small>{cancel?'撤回后保留选择和修改说明，旧答复不再自动读取。':'答复写入后自动读取'}</small>
           <details><summary>查看请求和输出位置</summary>
             <small>{current.directory}/图文答复.json</small>
             <ul>{current.items.map(t=><li key={t.id}>{t.id}　{t.note||catalog.get(t.id)?.caption||catalog.get(t.id)?.quote}</li>)}</ul>
@@ -302,48 +337,53 @@ function VisualSheet({library:l,initial,useBasis}:{library:Library,initial:Visua
         {blocked&&!waiting&&<small>当前仅供对照。请在「前后对比」中完成本轮决定。</small>}
         <div className="v-filters">
           <div className="v-switch" role="group" aria-label="图文范围">
-            <button type="button" aria-pressed={!suspects} onClick={()=>{limit(false);page(0)}}>全部内容</button>
-            <button type="button" aria-pressed={suspects} onClick={()=>{limit(true);page(0)}}>可疑内容</button>
+            <button type="button" aria-pressed={!suspects} disabled={busy} onClick={()=>progress.view({suspects:false,page:0,anchor:undefined})}>全部内容</button>
+            <button type="button" aria-pressed={suspects} disabled={busy} onClick={()=>progress.view({suspects:true,page:0,anchor:undefined})}>可疑内容</button>
           </div>
-          <select aria-label="图文类型" value={kind} onChange={e=>{if(e.target.value==='selected')reset();filter(e.target.value);page(0)}}>
+          <select aria-label="图文类型" value={kind} disabled={busy} onChange={e=>{
+            const filter=e.target.value as typeof kind
+            progress.view({...filter==='selected'?startView:view,filter,page:0,anchor:undefined})
+          }}>
             <option value="all">全部类型</option><option value="image">仅图片</option><option value="formula">仅公式</option>
+            <option value="unreviewed">仅看未审</option>
+            {screen?.results&&<>
+              <option value="mathImage">疑似公式</option><option value="restore">表格与文字</option>
+              <option value="realImage">初筛为图片</option><option value="uncertain">页饰与待判断</option>
+            </>}
             {(count>0||kind==='selected')&&<option value="selected">仅看已选</option>}
           </select>
           <input type="search" aria-label="查找图片与公式" placeholder="搜索图注、公式、章节或页码" value={query}
-            onChange={e=>{search(e.target.value);page(0)}}/>
+            maxLength={2000} disabled={busy} onChange={e=>progress.view({query:e.target.value,page:0,anchor:undefined})}/>
         </div>
+        {screen&&!blocked&&<ScreenPanel order={screen} busy={locked} eligible={filtered.filter(r=>rowEditable(r,choices[r.id]))}
+          selected={selected} select={chooseItems} fill={()=>fill(screen.prompt)}
+          read={()=>void act({kind:'readScreen'})} cancel={()=>void act({kind:'cancelScreen'})}/>}
         {rows.length>0&&!blocked&&<div className="v-batch">
           <div className="v-actions">
-            <button type="button" className="quiet" disabled={busy||!eligible.length||count===visualBatchLimit&&!all} onClick={batch}>{all?'取消本页':'选择本页'}</button>
             <small>{count?'已选图片 '+selectedImages+'、公式 '+(count-selectedImages):'勾选待修改项，可跨页选择'}</small>
-            {outside>0&&kind!=='selected'&&<button type="button" className="quiet" onClick={()=>{reset();filter('selected')}}>另有 {outside} 项未显示 · 查看已选</button>}
-            {!!count&&<button type="button" className="quiet" disabled={busy} onClick={()=>{chooseItems({});if(kind==='selected')filter('all')}}>清空已选</button>}
+            {outside>0&&kind!=='selected'&&<button type="button" className="quiet" disabled={busy} onClick={()=>progress.view({...startView,filter:'selected',anchor:undefined})}>另有 {outside} 项未显示 · 查看已选</button>}
+            {!!count&&<button type="button" className="quiet" disabled={busy} onClick={()=>chooseItems({})}>清空已选</button>}
           </div>
           <div className="v-global-notes">
             {selectedImages>0&&<label>图片修改说明<textarea aria-label="图片修改说明" rows={2} maxLength={2000}
-              disabled={busy} value={imageNote} placeholder="只用于本轮已选图片，不扩大选择范围" onChange={e=>setImageNote(e.target.value)}/></label>}
+              disabled={busy} value={imageNote} placeholder="只用于本轮已选图片，不扩大选择范围" onChange={e=>progress.patch({imageNote:e.target.value})}/></label>}
             {count-selectedImages>0&&<label>公式修改说明<textarea aria-label="公式修改说明" rows={2} maxLength={2000}
-              disabled={busy} value={formulaNote} placeholder="只用于本轮已选公式，不扩大选择范围" onChange={e=>setFormulaNote(e.target.value)}/></label>}
+              disabled={busy} value={formulaNote} placeholder="只用于本轮已选公式，不扩大选择范围" onChange={e=>progress.patch({formulaNote:e.target.value})}/></label>}
           </div>
-          <button type="button" className="primary" disabled={!count||busy||tooMuch} onClick={()=>void act({kind:'request',
-            ...(selectedImages?{imageNote}:{}),...(count-selectedImages?{formulaNote}:{}),
-            items:Object.entries(selected).map(([id,value])=>({id,note:value.note,mode:value.mode}))})}>生成修改提示词</button>
+          <button type="button" className="primary" disabled={!count||busy} onClick={()=>void act({kind:'submit'})}>生成修改提示词</button>
         </div>}
-        {!blocked&&selectedImages>0&&<small>按说明还原文字、表格、字形或公式。需要重绘时用 HTML 内嵌 SVG 或 TeX / TikZ，保留原图和制图源码。</small>}
-        {count===visualBatchLimit&&<small>本轮最多选择 {visualBatchLimit} 项。</small>}
-        {tooMuch&&<small role="alert">修改说明过长，请分成两轮提交，或缩短单项意见。</small>}
         {total?<div className="v-grid">
-          {visible.map(row=><Item key={row.id} row={row} library={l} value={choices[row.id]} selected={selected[row.id]}
+          {visible.map(row=><Item key={row.id} row={row} library={l} finding={screen?.results?.[row.id]} value={choices[row.id]} selected={selected[row.id]}
             decision={data.translations?.[row.id]} undoTranslation={()=>void act({kind:'translation',id:row.id,vote:null})}
-            allow={count<visualBatchLimit} busy={busy||blocked||!!l.progress} edit={()=>{returnTo.current=row.id;edit(row);backToTop()}}
+            busy={busy||blocked||!!l.progress} edit={()=>{returnTo.current=row.id;edit(row);backToTop()}}
             mark={choice=>void act({kind:'mark',id:row.id,choice})}
             upload={key=>void act({kind:'upload',id:row.id,key})}
-            select={value=>{const next={...selected};if(value===undefined)delete next[row.id];else next[row.id]=value;chooseItems(next)}}/>)}
+            select={value=>{const next={...selected};if(value===undefined)delete next[row.id];else next[row.id]=value;chooseItems(next,row.id)}}/>)}
         </div>:<div className="v-empty"><b>{rows.length?'当前条件下没有匹配项':'此稿没有识别出图片或公式'}</b>
           {rows.length?<button type="button" onClick={reset}>清除筛选</button>:
             <p>试试其他版本。若书中仍有图或公式，可用「生成全书清单」逐页核对。</p>}</div>}
       </>}
-      <Pager total={total} index={at} pageSize={pageSize} go={i=>{if(!reject){page(i);backToTop()}}}/>
+      <Pager total={total} index={at} pageSize={pageSize} go={i=>{if(!locked){progress.view({page:i,anchor:undefined});backToTop()}}}/>
       {total>1&&<button type="button" className="quiet v-top" onClick={backToTop}>回到顶部 ↑</button>}
     </>}
   </div>

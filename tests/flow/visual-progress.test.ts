@@ -1,0 +1,206 @@
+import {test,type TestContext} from 'node:test'
+import assert from 'node:assert/strict'
+import {cpSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs'
+import {join} from 'node:path'
+import type {VisualOperation,VisualProgressChange,VisualState} from '../../packages/contracts/visual-review.ts'
+import {project} from './review-fixture.ts'
+
+const json=(file:string)=>JSON.parse(readFileSync(file,'utf8'))
+async function manuscript(t:TestContext,n=3){
+  const p=await project(t)
+  const dir=join(p.chat,'第一版'),source=join(dir,'book.json')
+  mkdirSync(join(dir,'media'),{recursive:true})
+  writeFileSync(join(dir,'media','scan.png'),Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIW2NQNrR4DwACVwGCz17QqwAAAABJRU5ErkJggg==','base64'))
+  const book={metadata:{title:'灯塔'},chapters:[{id:'x',title:'观测记录',blocks:[
+    ...Array.from({length:n},(_,i)=>({kind:'image',page:i+1,asset:{path:'media/scan.png',alt:'图形片段'}})),
+    {kind:'formula',page:n,inline:[{text:'\\[a+b\\]'}]},
+  ]}]}
+  writeFileSync(source,JSON.stringify(book))
+  const key=p.send({command:'visual_sources'}).items.find(f=>f.name==='book.json')!.key
+  const run=(operation:VisualOperation):VisualState=>p.send({command:'visual',key,operation})
+  const open=()=>run({kind:'open'})
+  const save=(token:string,change:VisualProgressChange)=>p.send({command:'visual_progress',key,token,change})
+  return {...p,key,source,run,open,save}
+}
+
+test('a long review saves per-item notes, both global notes and reading position, then issues and receives 501 items',async t=>{
+  const p=await manuscript(t,500),baseline=p.open(),token=baseline.token
+  const items=baseline.rows.map(({id,kind},i)=>({id,note:'复核 '+i,mode:kind==='image'?'auto' as const:'redraw' as const}))
+  const view={page:16,filter:'all' as const,query:'',suspects:false,compare:false,anchor:items[199].id}
+  const first=p.save(token,{view,put:items.slice(0,200),remove:[],imageNote:'保留图题',formulaNote:''})
+  const change={view:{...view,page:41,anchor:items[500].id},stamp:first.stamp,put:items.slice(200),remove:[],imageNote:'还原公式',formulaNote:'保留编号'}
+  const next=p.save(token,change)
+  assert.notEqual(first.stamp,next.stamp)
+  assert.deepEqual(p.save(token,change),next)
+  assert.throws(()=>p.save(token,{...change,put:[]}),/进度/)
+  assert.throws(()=>p.save(token,{...change,stamp:next.stamp,put:[{id:'nonexistent',mode:'auto',note:''}]}),/条目/)
+  await p.resume()
+  const reopened=p.open()
+  assert.equal(reopened.token,token)
+  assert.deepEqual(reopened.progress,{stamp:next.stamp,view:change.view,items,imageNote:change.imageNote,formulaNote:change.formulaNote})
+  assert.throws(()=>p.run({kind:'submit',token,stamp:first.stamp}),/进度/)
+  const sent=p.run({kind:'submit',token,stamp:next.stamp}),round=sent.current!
+  assert.equal(sent.progress!.items.length,0)
+  assert.equal(round.items.length,501)
+  assert.equal(round.imageNote,'还原公式')
+  assert.equal(round.formulaNote,'保留编号')
+  assert.equal(round.items[200].note,'复核 200')
+  const root=join(p.cwd,round.directory)
+  assert.equal(json(join(root,'本轮任务.json')).items.length,501)
+  writeFileSync(join(root,'图文答复.json'),JSON.stringify({request_id:round.requestId,items:baseline.rows.map(({id,kind})=>
+    kind==='image'?{id,kind:'text',reason:'数学片段',content:'$x$',caption:''}:{id,kind:'formula',reason:'核实',syntax:'tex',expression:'x+y'})}))
+  const answer=p.run({kind:'receive',token:sent.token})
+  assert.equal(answer.current!.items.filter(item=>item.candidate).length,501)
+  assert.deepEqual(answer.choices,{})
+  assert.throws(()=>p.save(token,change),/已变化/)
+})
+
+test('withdrawing a pre-progress work order restores its notes and modes without touching its files',async t=>{
+  const p=await manuscript(t),start=p.open()
+  const [a,b]=start.rows
+  const items=[{id:a.id,note:'还原为公式',mode:'auto' as const},{id:b.id,note:'标题翻译',mode:'redraw' as const}]
+  const waiting=p.run({kind:'request',token:start.token,items,imageNote:'核实数据'})
+  const path=join(p.cwd,waiting.current!.directory,'本轮任务.json'),original=readFileSync(path)
+  await p.resume()
+  const withdrawn=p.run({kind:'cancel',token:p.open().token})
+  assert.deepEqual(withdrawn.progress!.items,items)
+  assert.equal(withdrawn.progress!.imageNote,'核实数据')
+  assert.equal(withdrawn.current,undefined)
+  assert.deepEqual(readFileSync(path),original)
+  assert.deepEqual(p.open().progress,withdrawn.progress)
+  const reissued=p.run({kind:'submit',token:withdrawn.token,stamp:withdrawn.progress!.stamp})
+  assert.deepEqual(reissued.current!.items,items)
+  assert.notEqual(reissued.current!.requestId,waiting.current!.requestId)
+  assert.equal(reissued.progress!.items.length,0)
+})
+
+test('explicit partial copy uses only approved edits while a response is pending or partly reviewed',async t=>{
+  const p=await manuscript(t),start=p.open(),before=readFileSync(p.source)
+  const [first,second,third,equation]=start.rows
+  const edited=p.run({kind:'mark',token:start.token,id:equation.id,choice:{mode:'edit',expression:'t+1',syntax:'tex'}})
+  const waiting=p.run({kind:'request',token:edited.token,items:[first,second].map(({id})=>({id,note:'确认内容',mode:'auto'}))})
+  assert.throws(()=>p.run({kind:'publish',token:waiting.token}),/完成/)
+  const saved=p.run({kind:'publish',token:waiting.token,confirmedOnly:true})
+  assert.equal(saved.current!.status,'waiting')
+  const early=readFileSync(join(p.cwd,saved.published!.file!.path),'utf8')
+  assert.match(early,/t\+1/)
+  writeFileSync(join(p.cwd,saved.current!.directory,'图文答复.json'),JSON.stringify({
+    request_id:saved.current!.requestId,items:[first,second].map(({id},i)=>({id,kind:'text',content:'行 '+i,caption:'',reason:'普通文字'}))}))
+  const read=p.run({kind:'receive',token:saved.token})
+  const decision=p.run({kind:'decide',id:first.id,vote:'approve',token:read.token})
+  const copy=p.run({kind:'publish',token:decision.token,confirmedOnly:true})
+  const revised=readFileSync(join(p.cwd,copy.published!.file!.path),'utf8')
+  assert.match(revised,/行 0/)
+  assert.doesNotMatch(revised,/行 1/)
+  assert.ok(!copy.choices[second.id]&&!copy.choices[third.id])
+  assert.equal(copy.current!.items[1].vote,undefined)
+  assert.deepEqual(readFileSync(p.source),before)
+})
+
+test('answer schema and prompt bind the request ID, only the requested modes and every occurrence',async t=>{
+  const p=await manuscript(t),start=p.open()
+  const [auto,redraw,,formula]=start.rows
+  const sent=p.run({kind:'request',token:start.token,items:[
+    {id:auto.id,note:'公式片段',mode:'auto'},{id:redraw.id,note:'翻译',mode:'redraw'},{id:formula.id,note:''}]})
+  const round=sent.current!,root=join(p.cwd,round.directory)
+  const schema=json(join(root,'图文答复.schema.json'))
+  assert.match(schema.$schema,/2020-12/)
+  assert.equal(schema.properties.request_id.const,round.requestId)
+  assert.equal(schema.additionalProperties,false)
+  const list=schema.properties.items
+  assert.equal(list.minItems,3)
+  assert.equal(list.maxItems,3)
+  const cases=list.items.anyOf
+  const find=(type:string)=>cases.find((variant:any)=>variant.properties.kind.const===type)
+  assert.deepEqual(find('image').properties.id.enum,[auto.id,redraw.id])
+  assert.ok(find('image').required.includes('drawing'))
+  assert.equal(find('text').properties.id.const,auto.id)
+  assert.equal(find('formula').properties.id.const,formula.id)
+  assert.match(round.prompt,/图文答复\.schema\.json/)
+  assert.match(round.prompt,/原子|重命名/)
+  assert.match(round.prompt,/cache\.json/)
+  assert.match(round.prompt,/行内公式.*独立公式/)
+  assert.doesNotMatch(round.prompt,/选择本页/)
+  assert.equal(p.send({command:'list'}).items.some(row=>row.name==='图文答复.schema.json'),false)
+})
+
+test('model screening is bounded to unresolved image evidence and never approves or replaces content',async t=>{
+  const p=await manuscript(t,7),before=readFileSync(p.source),start=p.open()
+  const marked=p.run({kind:'mark',token:start.token,choice:{mode:'keep'},id:start.rows[0].id})
+  const send=p.run({kind:'screen',token:marked.token}),order=send.screen!
+  assert.equal(order.ids.length,6)
+  assert.deepEqual(order.ids,start.rows.slice(1,7).map(t=>t.id))
+  assert.equal(send.current,undefined)
+  assert.match(order.prompt,/MinerU/)
+  assert.match(order.prompt,/位图/)
+  assert.match(order.prompt,/初筛答复\.schema\.json/)
+  const dir=join(p.cwd,order.directory),path=join(dir,'初筛答复.json')
+  const task=json(join(dir,'初筛任务.json'))
+  assert.equal(task.items.length,6)
+  assert.equal(task.request_id,order.requestId)
+  assert.equal(json(join(dir,'初筛答复.schema.json')).properties.request_id.const,order.requestId)
+  const signal=()=>p.send({command:'visual_signal',key:p.key,token:send.token,requestId:order.requestId})
+  assert.deepEqual(signal(),{})
+  const kinds=['formula','table','text','image','decoration','uncertain']
+  const items=order.ids.map((id,i)=>({id,kind:kinds[i],reason:'依据 '+i}))
+  const read=()=>p.run({kind:'readScreen',token:send.token})
+  for(const bad of [
+    {request_id:order.requestId,items:items.slice(1)},
+    {request_id:order.requestId,items:[items[1],...items.slice(1)]},
+    {request_id:order.requestId,items:[{...items[0],approve:true},...items.slice(1)]},
+    {request_id:order.requestId,items:[{...items[0],kind:'erase'},...items.slice(1)]},
+    {request_id:'10000000-0000-4000-8000-000000000000',items},
+  ]){
+    writeFileSync(path,JSON.stringify(bad))
+    assert.ok(signal().key)
+    assert.throws(read,/初筛/)
+    assert.equal(p.open().token,send.token)
+  }
+  writeFileSync(path,JSON.stringify({request_id:order.requestId,items}))
+  const key=signal().key,received=read()
+  assert.equal(received.screen!.answerKey,key)
+  assert.equal(received.screen!.results![order.ids[0]].kind,'formula')
+  assert.equal(received.rows[1].kind,'image')
+  assert.deepEqual(received.choices,marked.choices)
+  await p.resume()
+  assert.deepEqual(p.open().screen,received.screen)
+  assert.deepEqual(readFileSync(p.source),before)
+  assert.throws(signal,/已变化/)
+  assert.throws(()=>p.run({kind:'publish',token:received.token}),/还没有/)
+})
+
+test('a fresh host offers an original matching work order but only reattaches it on explicit request',async t=>{
+  const prior=await manuscript(t),state=prior.open()
+  const items=state.rows.slice(0,2).map(({id},i)=>({id,mode:i?'redraw' as const:'auto' as const,note:'意见 '+i}))
+  const job=prior.run({kind:'request',token:state.token,items,imageNote:'保留编号'}).current!
+  const p=await manuscript(t)
+  const original=join(prior.cwd,job.directory),dir=join(p.cwd,job.directory),file=join(dir,'本轮任务.json')
+  cpSync(original,dir,{recursive:true,filter:path=>!path.endsWith('图文答复.schema.json')})
+  const data=json(file),bytes=readFileSync(file)
+  for(const bad of [{...data,sha256:'f'.repeat(64)},{...data,source:'其他版本/book.json'},
+    {...data,items:data.items.map((x:any)=>({...x,original_sha256:'0'.repeat(64)}))}]){
+    writeFileSync(file,JSON.stringify(bad))
+    assert.ok(!p.open().archives?.length)
+  }
+  writeFileSync(file,bytes)
+  const opened=p.open()
+  assert.equal(opened.current,undefined)
+  assert.equal(opened.archives!.length,1)
+  const archive=opened.archives![0]
+  assert.equal(archive.count,2)
+  const recover=()=>p.run({kind:'recover',token:opened.token,key:archive.key})
+  writeFileSync(file,JSON.stringify({...data,imageNote:'更改过的说明'}))
+  assert.throws(recover,/工单|变化/)
+  writeFileSync(file,bytes)
+  const reloaded=p.open()
+  const bound=p.run({kind:'recover',token:reloaded.token,key:reloaded.archives![0].key})
+  assert.equal(bound.current!.requestId,job.requestId)
+  assert.deepEqual(bound.current!.items,items)
+  assert.equal(bound.current!.imageNote,'保留编号')
+  assert.doesNotMatch(bound.current!.prompt,/图文答复\.schema\.json/)
+  assert.deepEqual(bound.choices,{})
+  assert.deepEqual(readFileSync(file),bytes)
+  const withdrawn=p.run({kind:'cancel',token:bound.token})
+  assert.deepEqual(withdrawn.progress!.items,items)
+  assert.ok(!p.open().archives?.length)
+})

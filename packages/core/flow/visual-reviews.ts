@@ -1,16 +1,19 @@
 import type {DatabaseSync} from 'node:sqlite'
 import {join,posix} from 'node:path'
 import {ensure,WorkbenchError} from '../../contracts/index.ts'
-import {needsTranslation,type VisualCandidate,type VisualChoice,type VisualOperation,type VisualPublication,type VisualState} from '../../contracts/visual-review.ts'
+import {needsTranslation,type VisualCandidate,type VisualChoice,type VisualOperation,type VisualPublication,type VisualProgressChange,type VisualState} from '../../contracts/visual-review.ts'
 import {fingerprint} from '../state.ts'
+import {archivedVisuals} from './visual-archive.ts'
+import {VisualProgressStore} from './visual-progress.ts'
+import {issueScreen,readScreen,type StoredScreen} from './visual-screen.ts'
 import {digest} from '../files.ts'
 import {describe,type Home,type ProjectMaterials} from './materials.ts'
 import {evidence,visualInventory,visualSources,type Inventory} from './visual-inventory.ts'
-import {candidateFile,compileMath,graphicOnly,issueVisual,publishVisual,receiveVisual,revealOutput,reviewedOutput,storedAnswerDigest,uploadVisual,visualAnswerDigest,type StoredRound,type Output} from './visual-files.ts'
+import {candidateFile,compileMath,graphicOnly,issueVisual,publishVisual,receiveVisual,revealOutput,reviewedOutput,storedAnswerDigest,uploadVisual,visualAnswerDigest,visualSignal,type StoredRound,type Output} from './visual-files.ts'
 
-type RecordState={number:number,choices:Record<string,VisualChoice>,translations?:VisualState['translations'],current?:StoredRound,published?:VisualPublication}
+type RecordState={number:number,choices:Record<string,VisualChoice>,translations?:VisualState['translations'],current?:StoredRound,published?:VisualPublication,screen?:StoredScreen}
 type RecordRow={revision:number,state:string,last_action:string}
-type Action=Exclude<VisualOperation,{kind:'open'}>
+type Action=Exclude<VisualOperation,{kind:'open'|'submit'}>
 const expired='图文底稿、证据或审核记录已变化。请刷新后再操作。'
 const pending='请先完成本轮复核，或撤回尚未返回的请求。'
 
@@ -74,6 +77,28 @@ function edit(home:Home,book:Inventory,state:RecordState,op:Action,library:Proje
     delete state.published
     return
   }
+  if(op.kind==='recover'){
+    const order=archivedVisuals(home,book,op.key)[0]
+    ensure(order,'STALE','旧工单、原件或底稿已变化，请刷新后检查。')
+    state.current=order.round
+    state.number=order.round.number
+    return
+  }
+  if(op.kind==='screen'){
+    ensure(!busy,'PENDING',pending)
+    ensure(!state.screen||state.screen.results,'PENDING','请先完成或取消当前初筛。')
+    state.screen=issueScreen(home,book,choices)
+    return
+  }
+  if(op.kind==='readScreen'||op.kind==='cancelScreen'){
+    ensure(state.screen,'STALE','当前没有图片初筛。')
+    if(op.kind==='readScreen')readScreen(home,state.screen)
+    else{
+      ensure(!state.screen.results,'STALE','本轮初筛已经完成。')
+      delete state.screen
+    }
+    return
+  }
   if(op.kind==='request'){
     ensure(!busy,'PENDING',pending)
     ensure(!op.items.some(t=>choices[t.id]),'INPUT','所选条目已有决定，请先撤销再要求改写。')
@@ -81,7 +106,7 @@ function edit(home:Home,book:Inventory,state:RecordState,op:Action,library:Proje
     return
   }
   if(op.kind==='publish'){
-    ensure(!busy,'PENDING',pending)
+    ensure(!busy||op.confirmedOnly&&book.render,'PENDING',pending)
     if(!state.published)return publishVisual(home,book,choices,translations)
     return
   }
@@ -150,9 +175,11 @@ function edit(home:Home,book:Inventory,state:RecordState,op:Action,library:Proje
  * with their revision so a stale window cannot approve a newer candidate. */
 export class VisualReviews{
   private readonly db:DatabaseSync
+  private readonly progress:VisualProgressStore
   private last?:{identity:string,book:Inventory}
   constructor(db:DatabaseSync){
     this.db=db
+    this.progress=new VisualProgressStore(db)
     db.exec('CREATE TABLE IF NOT EXISTS visual_reviews (scope TEXT PRIMARY KEY, revision INTEGER NOT NULL, state TEXT NOT NULL, last_action TEXT NOT NULL);'+
       'CREATE TABLE IF NOT EXISTS visual_outputs (directory TEXT PRIMARY KEY, basis TEXT UNIQUE, data TEXT NOT NULL);'+
       'CREATE TABLE IF NOT EXISTS visual_history (scope TEXT NOT NULL, revision INTEGER NOT NULL, recorded INTEGER NOT NULL, action TEXT NOT NULL, result TEXT NOT NULL, PRIMARY KEY(scope, revision))')
@@ -186,6 +213,32 @@ export class VisualReviews{
       const match=/^源码\/([^/]+)\.(?:html|tex)$/.exec(path)
       if(match&&paths.has('media/'+match[1]+'.svg'))return result.checks.find(c=>c.path==='图文决定.json')?.sha
     }
+  }
+  // Probe only the bound reply. Reading or importing a changed answer still
+  // goes through the full evidence, ownership and revision checks in run().
+  signal(home:Home,key:string,token:string,requestId:string){
+    const identity=fingerprint([home.dir,home.scope,home.input,key])
+    const book=this.last?.identity===identity?this.last.book:visualInventory(home,key,this.origin(home,key))
+    const saved=this.db.prepare("SELECT revision, json_extract(state,'$.current.requestId') AS id,"+
+      " json_extract(state,'$.current.directory') AS directory, json_extract(state,'$.screen.requestId') AS screenId,"+
+      " json_extract(state,'$.screen.directory') AS screenDir FROM visual_reviews WHERE scope=?").get(book.scope)
+    ensure(saved&&token===fingerprint([book.scope,saved.revision]),'STALE',expired)
+    if(saved.screenId===requestId)return visualSignal(home,String(saved.screenDir),'初筛答复.json')
+    ensure(saved.id===requestId,'STALE',expired)
+    return visualSignal(home,String(saved.directory),'图文答复.json')
+  }
+  save(home:Home,key:string,token:string,change:VisualProgressChange){
+    const identity=fingerprint([home.dir,home.scope,home.input,key])
+    const book=this.last?.identity===identity?this.last.book:visualInventory(home,key,this.origin(home,key))
+    ensure(describe(home,join(home.root,book.source.path),book.source.group).item.key===key,'STALE',expired)
+    this.db.exec('BEGIN IMMEDIATE')
+    try{
+      const saved=this.db.prepare('SELECT revision,state FROM visual_reviews WHERE scope=?').get(book.scope) as RecordRow|undefined
+      ensure(fingerprint([book.scope,saved?.revision??0])===token,'STALE',expired)
+      const result=this.progress.save(book,saved?JSON.parse(saved.state):{choices:{}},change)
+      this.db.exec('COMMIT')
+      return result
+    }catch(error){this.db.exec('ROLLBACK');throw error}
   }
   run(home:Home,key:string,op:VisualOperation,library:ProjectMaterials):VisualState{
     // Do not reopen hundreds of unrelated scans for a single mark. Recheck
@@ -241,8 +294,13 @@ export class VisualReviews{
         let output:Output|undefined
         try{
           ensure((get()?.revision??0)===revision,'STALE',expired)
-          output=edit(home,book,state,op,library,answerSha)
-          if(op.kind==='publish'||op.kind==='request'||op.kind==='retry'||op.kind==='receive'||op.kind==='upload')
+          if(op.kind==='recover')ensure(!saved&&!this.progress.read(scope)?.items.length,'STALE','此版已有审核记录或未提交的意见，不能覆盖。')
+          const previous=state.current
+          const mutation:Action=op.kind==='submit'?{kind:'request',token:op.token,...this.progress.forSubmission(scope,op.stamp)}:op
+          output=edit(home,book,state,mutation,library,answerSha)
+          if(mutation.kind==='request')this.progress.transfer(book,state.current!,false)
+          if(mutation.kind==='cancel')this.progress.transfer(book,previous!,true)
+          if(mutation.kind==='recover'||mutation.kind==='screen'||mutation.kind==='readScreen'||mutation.kind==='publish'||mutation.kind==='request'||mutation.kind==='retry'||mutation.kind==='receive'||mutation.kind==='upload')
             ensure(load().scope===scope,'STALE',expired)
           if(output){
             ensure(reviewedOutput(home,output),'STALE','保存时图文发生变化，请核对后重试。')
@@ -253,7 +311,7 @@ export class VisualReviews{
           revision++
           this.db.prepare('INSERT OR REPLACE INTO visual_reviews VALUES(?,?,?,?)')
             .run(scope,revision,JSON.stringify(state),actionFingerprint)
-          const result=op.kind==='publish'?state.published:op.kind==='translation'?state.translations?.[op.id]:op.kind==='mark'||op.kind==='decide'?
+          const result=op.kind==='screen'||op.kind==='readScreen'||op.kind==='cancelScreen'?state.screen:op.kind==='publish'?state.published:op.kind==='translation'?state.translations?.[op.id]:op.kind==='mark'||op.kind==='decide'?
             state.choices[op.id]:state.current
           this.db.prepare('INSERT INTO visual_history VALUES(?,?,?,?,?)').run(scope,revision,Date.now(),JSON.stringify(action),JSON.stringify(result??null))
           this.db.exec('COMMIT')
@@ -281,6 +339,9 @@ export class VisualReviews{
       for(const choice of Object.values(state.choices))if(choice.mode==='accepted')register(choice.candidate)
       for(const task of state.current?.items??[])register(task.candidate)
     }
-    return {source,coverage,rows,skipped,badIndices,duplicateIds,token:token(revision),...state}
+    const progress=this.progress.read(scope)
+    const archives=op.kind==='open'&&!saved&&!progress?.items.length?archivedVisuals(home,book).map(item=>item.file):[]
+    return {source,coverage,rows,skipped,badIndices,duplicateIds,token:token(revision),...state,
+      ...(progress?{progress}:{}),...(archives.length?{archives}:{})}
   }
 }

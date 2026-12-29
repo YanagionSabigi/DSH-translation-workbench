@@ -254,7 +254,7 @@ export class ProjectMaterials{
     return {...fresh,sha:digest(fresh.path,fresh.item.size)}
   }
 
-  run(shelf:ProjectShelf,source:BookSource,a:Exclude<MaterialAction,{command:'round'|'zotero'|'pdf_notes'|'visual'|'visual_sources'}>,
+  run(shelf:ProjectShelf,source:BookSource,a:Exclude<MaterialAction,{command:'round'|'zotero'|'pdf_notes'|'visual'|'visual_sources'|'visual_progress'|'visual_signal'}>,
     isReviewed?:(home:Home,file:Local)=>boolean){
     if(a.command==='reference'){
       const file=referenceBytes(a.domain)

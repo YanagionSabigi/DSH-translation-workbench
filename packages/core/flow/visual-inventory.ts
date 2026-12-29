@@ -3,7 +3,7 @@ import {dirname,extname,join} from 'node:path'
 import {ensure,WorkbenchError} from '../../contracts/index.ts'
 import {diagnoseFindings,parseVisualChecklist} from '../../contracts/findings.ts'
 import {imageLimit,type ChecklistDiagnosis} from '../../contracts/book-material.ts'
-import type {VisualRow,VisualState} from '../../contracts/visual-review.ts'
+import {visualInventoryLimit,type VisualRow,type VisualState} from '../../contracts/visual-review.ts'
 import {displayExpression} from '../../math/notation.ts'
 import {digest,readPart} from '../files.ts'
 import {fingerprint} from '../state.ts'
@@ -100,7 +100,6 @@ function flags(row:Occurrence,missing:boolean){
   if(row.kind==='image'){
     if(/污渍|页眉|页脚|装饰|花纹|水印|扫描噪声|stain|ornament|header|footer|watermark/i.test(row.quote+' '+row.caption))
       messages.add('疑似污渍、页眉页脚或装饰花纹')
-    if(row.display&&!row.caption)messages.add('未找到图注')
   }else{
     if(/\\(?:mathtt|texttt|tt)\b/.test(row.quote))messages.add('公式使用打字机体')
     if(!row.quote.trim())messages.add('缺少公式源码')
@@ -147,7 +146,7 @@ export function visualInventory(home:Home,key:string,origin?:Origin):Inventory{
     }
   }else{
     const collect:Visit=item=>{
-      ensure(rows.length<100000,'SIZE','图文条目过多，请按章审校。')
+      ensure(rows.length<visualInventoryLimit,'SIZE','图文条目过多，请按章审校。')
       const n=origin?.numbers[rows.length]??rows.length+1
       const id=(item.kind==='image'?'img-':'eq-')+String(n).padStart(4,'0')
       const path=item.source?.path

@@ -617,7 +617,7 @@
                     },
                     "items": {
                       "minItems": 1,
-                      "maxItems": 200,
+                      "maxItems": 100000,
                       "type": "array",
                       "items": {
                         "$ref": "#/$defs/__schema7"
@@ -634,6 +634,99 @@
                     "kind",
                     "token",
                     "items"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "submit"
+                    },
+                    "token": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "stamp": {
+                      "$ref": "#/$defs/__schema1"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "token",
+                    "stamp"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "recover"
+                    },
+                    "token": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "key": {
+                      "$ref": "#/$defs/__schema1"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "token",
+                    "key"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "screen"
+                    },
+                    "token": {
+                      "$ref": "#/$defs/__schema1"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "token"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "readScreen"
+                    },
+                    "token": {
+                      "$ref": "#/$defs/__schema1"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "token"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "cancelScreen"
+                    },
+                    "token": {
+                      "$ref": "#/$defs/__schema1"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "token"
                   ],
                   "additionalProperties": false
                 },
@@ -798,6 +891,10 @@
                     },
                     "token": {
                       "$ref": "#/$defs/__schema1"
+                    },
+                    "confirmedOnly": {
+                      "type": "boolean",
+                      "const": true
                     }
                   },
                   "required": [
@@ -837,6 +934,134 @@
           "properties": {
             "command": {
               "type": "string",
+              "const": "visual_progress"
+            },
+            "key": {
+              "$ref": "#/$defs/__schema1"
+            },
+            "token": {
+              "$ref": "#/$defs/__schema1"
+            },
+            "change": {
+              "type": "object",
+              "properties": {
+                "stamp": {
+                  "$ref": "#/$defs/__schema1"
+                },
+                "put": {
+                  "maxItems": 100000,
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/__schema9"
+                  }
+                },
+                "remove": {
+                  "maxItems": 100000,
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/__schema6"
+                  }
+                },
+                "imageNote": {
+                  "$ref": "#/$defs/__schema8"
+                },
+                "formulaNote": {
+                  "$ref": "#/$defs/__schema8"
+                },
+                "view": {
+                  "type": "object",
+                  "properties": {
+                    "page": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100000
+                    },
+                    "anchor": {
+                      "$ref": "#/$defs/__schema6"
+                    },
+                    "filter": {
+                      "type": "string",
+                      "enum": [
+                        "all",
+                        "image",
+                        "formula",
+                        "selected",
+                        "unreviewed",
+                        "mathImage",
+                        "restore",
+                        "uncertain",
+                        "realImage"
+                      ]
+                    },
+                    "query": {
+                      "type": "string",
+                      "maxLength": 2000
+                    },
+                    "suspects": {
+                      "type": "boolean"
+                    },
+                    "compare": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "page",
+                    "filter",
+                    "query",
+                    "suspects",
+                    "compare"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "put",
+                "remove",
+                "imageNote",
+                "formulaNote",
+                "view"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "command",
+            "key",
+            "token",
+            "change"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "type": "string",
+              "const": "visual_signal"
+            },
+            "key": {
+              "$ref": "#/$defs/__schema1"
+            },
+            "token": {
+              "$ref": "#/$defs/__schema1"
+            },
+            "requestId": {
+              "$ref": "#/$defs/__schema0"
+            }
+          },
+          "required": [
+            "command",
+            "key",
+            "token",
+            "requestId"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "type": "string",
               "const": "list"
             }
           },
@@ -856,7 +1081,7 @@
               "$ref": "#/$defs/__schema1"
             },
             "offset": {
-              "$ref": "#/$defs/__schema9"
+              "$ref": "#/$defs/__schema10"
             }
           },
           "required": [
@@ -883,7 +1108,7 @@
               ]
             },
             "offset": {
-              "$ref": "#/$defs/__schema9"
+              "$ref": "#/$defs/__schema10"
             }
           },
           "required": [
@@ -944,7 +1169,7 @@
               "$ref": "#/$defs/__schema0"
             },
             "offset": {
-              "$ref": "#/$defs/__schema9"
+              "$ref": "#/$defs/__schema10"
             },
             "data": {
               "type": "string",
@@ -1066,6 +1291,30 @@
       "maxLength": 2000
     },
     "__schema9": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/__schema6"
+        },
+        "note": {
+          "$ref": "#/$defs/__schema8"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "redraw"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "note",
+        "mode"
+      ],
+      "additionalProperties": false
+    },
+    "__schema10": {
       "type": "integer",
       "minimum": 0,
       "maximum": 4294967296

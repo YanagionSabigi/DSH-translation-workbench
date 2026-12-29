@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import {visualRequest,visualSourcesRequest,type VisualState} from './visual-review.ts'
+import {visualRequest,visualSourcesRequest,visualProgressRequest,visualSignalRequest,type VisualState} from './visual-review.ts'
 import {roundRequest,type RoundState} from './review-round.ts'
 import {pdfNotesRequest,zoteroRequest,type PdfNotes,type ZoteroResult} from './reader-sources.ts'
 import {id,sha} from './index.ts'
@@ -16,7 +16,7 @@ const data=z.string().min(4).max(blockBytes*4/3).regex(/^[a-zA-Z0-9+/]+={0,2}$/)
 export const materialRequest=z.strictObject({
   type:z.literal('book-material.v1'),source:bookSource,
   action:z.discriminatedUnion('command',[
-    roundRequest,zoteroRequest,pdfNotesRequest,visualRequest,visualSourcesRequest,
+    roundRequest,zoteroRequest,pdfNotesRequest,visualRequest,visualSourcesRequest,visualProgressRequest,visualSignalRequest,
     z.strictObject({command:z.literal('list')}),
     z.strictObject({command:z.literal('read'),key:sha,offset:part}),
     z.strictObject({command:z.literal('reference'),domain:domainId,offset:part}),
@@ -38,6 +38,8 @@ export type Catalog={items:Material[],truncated:boolean,visualBases?:Material[],
 export type ChecklistDiagnosis={key:string,badIndices:number[],duplicateIds:string[]}
 export type Block={data:string,size:number}
 export type MaterialAnswer<A extends MaterialAction>=A['command'] extends 'zotero'?ZoteroResult:A['command'] extends 'pdf_notes'?PdfNotes:
+  A['command'] extends 'visual_signal'?{key?:string}:
+  A['command'] extends 'visual_progress'?{stamp:string}:
   A['command'] extends 'visual'?VisualState:
   A['command'] extends 'round'?RoundState:A['command'] extends 'list'|'visual_sources'?Catalog:
   A['command'] extends 'read'|'reference'?Block:A['command'] extends 'begin'?{id:string}:
