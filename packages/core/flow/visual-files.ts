@@ -4,7 +4,7 @@ import {basename,extname,join,relative,sep} from 'node:path'
 import {crc32,inflateSync} from 'node:zlib'
 import {ensure,WorkbenchError} from '../../contracts/index.ts'
 import {textLimit,type Material,type MaterialGroup} from '../../contracts/book-material.ts'
-import {textAnswer,visualAnswer,visualAnswerSchema,visualPlaceholder,type VisualCandidate,type VisualChoice,type VisualRound,type VisualRow,type VisualTask,type VisualPublication,type VisualTranslationDecision} from '../../contracts/visual-review.ts'
+import {placeholderCaption,textAnswer,visualAnswer,visualAnswerSchema,visualPlaceholder,type VisualCandidate,type VisualChoice,type VisualRound,type VisualRow,type VisualTask,type VisualPublication,type VisualTranslationDecision} from '../../contracts/visual-review.ts'
 import {unwrapJsonText} from '../../contracts/review-round.ts'
 import {code} from '../../contracts/round-instructions.ts'
 import {formulaInput} from '../../math/formula-input.ts'
@@ -353,7 +353,17 @@ export function reviewedOutput(home:Home,record:Output){
     return true
   }catch{return false}
 }
+// A previously exported handoff may predate placeholder checks. Keep its
+// files and human votes, but don't offer to run it or create another copy.
+export function placeholderDecision(choices:Record<string,VisualChoice>,translations:Record<string,VisualTranslationDecision>={}){
+  for(const [id,decision] of Object.entries(translations))
+    if(decision.vote==='approve'&&visualPlaceholder(decision.proposal))return id
+  for(const [id,choice] of Object.entries(choices))
+    if(choice.mode==='accepted'&&placeholderCaption(choice.candidate))return id
+}
 export function publishVisual(home:Home,book:Inventory,choices:Record<string,VisualChoice>,translations:Record<string,VisualTranslationDecision>={}):Output{
+  const invalid=placeholderDecision(choices,translations)
+  ensure(!invalid,'INPUT','条目 '+invalid+' 的旧决定含占位文字，请先撤销该项决定并重新核对。')
   const approved=Object.values(translations).filter(t=>t.vote==='approve').length
   const modified=approved||Object.values(choices).some(c=>c.mode!=='keep')
   ensure(modified,'INPUT','还没有需要应用的改动。')
@@ -372,7 +382,6 @@ export function publishVisual(home:Home,book:Inventory,choices:Record<string,Vis
     const {id,kind,n,page,location}=row,mark=choices[id],original=book.files.get(id)
     const translation=translations[id]?.vote==='approve'?translations[id]:undefined
     if(translation){
-      ensure(!visualPlaceholder(translation.proposal),'INPUT','旧译文建议含占位文字，请先撤销该决定。')
       ensure(translation.current===row.current_translation&&translation.previous===row.previous_translation&&
         translation.current.trim()&&translation.proposal.trim()&&translation.current.trim()!==translation.proposal.trim(),
         'STALE','译文对照发生变化，请重新核对。')

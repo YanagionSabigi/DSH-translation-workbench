@@ -9,7 +9,7 @@ import {issueScreen,readScreen,type StoredScreen} from './visual-screen.ts'
 import {digest} from '../files.ts'
 import {describe,type Home,type ProjectMaterials} from './materials.ts'
 import {evidence,visualInventory,visualSources,type Inventory} from './visual-inventory.ts'
-import {candidateFile,compileMath,graphicOnly,issueVisual,publishVisual,receiveVisual,revealOutput,reviewedOutput,storedAnswerDigest,uploadVisual,visualAnswerDigest,visualSignal,type StoredRound,type Output} from './visual-files.ts'
+import {candidateFile,compileMath,graphicOnly,issueVisual,placeholderDecision,publishVisual,receiveVisual,revealOutput,reviewedOutput,storedAnswerDigest,uploadVisual,visualAnswerDigest,visualSignal,type StoredRound,type Output} from './visual-files.ts'
 
 type RecordState={number:number,choices:Record<string,VisualChoice>,translations?:VisualState['translations'],current?:StoredRound,published?:VisualPublication,screen?:StoredScreen}
 type RecordRow={revision:number,state:string,last_action:string}
@@ -279,7 +279,7 @@ export class VisualReviews{
       const file=this.db.prepare('SELECT data FROM visual_outputs WHERE directory=?')
         .get(fingerprint([home.dir,state.published.directory]))
       const savedOutput:Output|undefined=file&&JSON.parse(String(file.data))
-      if(!savedOutput||!reviewedOutput(home,savedOutput))delete state.published
+      if(!savedOutput||placeholderDecision(state.choices,state.translations)||!reviewedOutput(home,savedOutput))delete state.published
       else{
         revealOutput(home,savedOutput)
         // A legacy prompt could search the edited copy for pre-edit prose.

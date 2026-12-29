@@ -1692,3 +1692,30 @@ test('visual mixed redraw text and formula prompts scope instructions and compos
   assert.match(retry.prompt,/文本项.*备份原图.*普通段落/)
   assert.match(retry.prompt,/公式项.*更新公式/)
 })
+
+test('an old published placeholder translation loses its handoff, not its votes or history',async t=>{
+  const {run,open,id,cwd,waiting,answer,resume}=await translationReview(t)
+  const compared=answer(waiting)
+  const approved=run({kind:'translation',token:compared.token,id,vote:'approve'})
+  const kept=run({kind:'decide',token:approved.token,id,vote:'keep'})
+  const saved=run({kind:'publish',token:kept.token})
+  const previous=join(cwd,saved.published!.directory,'图文决定.json'),bytes=readFileSync(previous)
+  const db=new DatabaseSync(join(cwd,'..','store','publication.sqlite'))
+  try{
+    const output=JSON.parse(String(db.prepare('SELECT data FROM visual_outputs').get()!.data))
+    assert.equal(output.translationReview,'readback-v1')
+    const record=JSON.parse(String(db.prepare('SELECT state FROM visual_reviews').get()!.state))
+    record.translations[id].proposal='未提供现成译文'
+    record.current.items.find((t:{id:string})=>t.id===id).candidate.translation.proposal='未提供现成译文'
+    db.prepare('UPDATE visual_reviews SET state=?').run(JSON.stringify(record))
+  }finally{db.close()}
+  await resume()
+  const reopened=open()
+  assert.equal(reopened.published,undefined)
+  assert.deepEqual(reopened.translations?.[id],{...kept.translations![id],proposal:'未提供现成译文'})
+  assert.deepEqual(reopened.choices,kept.choices)
+  assert.throws(()=>run({kind:'publish',token:reopened.token}),/占位/)
+  const undone=run({kind:'translation',token:reopened.token,id,vote:null})
+  assert.equal(undone.translations?.[id],undefined)
+  assert.deepEqual(readFileSync(previous),bytes)
+})
