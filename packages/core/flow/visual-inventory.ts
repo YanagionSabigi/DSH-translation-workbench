@@ -11,11 +11,11 @@ import {checkedText,describe,scan,visualInputs,type Local,type Home} from './mat
 import {child} from './shelf.ts'
 import {checkVector,drawingLimit} from './visual-vector.ts'
 import {readStructure,visitBook,visitMarkdown,type Occurrence,type Visit,type Translations} from './visual-document.ts'
-import {revision,type Origin} from './visual-origin.ts'
+import {revision,type Origin,type Readback} from './visual-origin.ts'
 
 export type Evidence=Local&{sha:string}
 export type Inventory=Pick<VisualState,'rows'|'coverage'|'skipped'|'badIndices'|'duplicateIds'|'source'>&{
-  sha:string,scope:string,files:Map<string,Evidence>,render?:(visit:Visit)=>{name:string,text:string,origin:Origin},
+  sha:string,scope:string,files:Map<string,Evidence>,render?:(visit:Visit,readback?:Readback)=>{name:string,text:string,origin:Origin},
 }
 export const visualSourceLimit=96*1024**2
 const auxiliary=/报告|核查|说明|日志|清单|待核实事项|audit|report|summary|readme|^notice(?:[_. -]|$)/i
@@ -185,11 +185,11 @@ export function visualInventory(home:Home,key:string,origin?:Origin):Inventory{
       coverage='markdown'
       visitMarkdown(text,collect)
       ensure(rows.length||origin,'INPUT','这份 Markdown 不含可核对的图片或公式，请另选图文底稿。')
-      render=visit=>{
+      render=(visit,readback)=>{
         const review=revision(rows,visit,origin,true)
         const draft=visitMarkdown(text,review.apply)
         ensure(draft.trim(),'INPUT','移除图片后没有可另存的正文，请保留内容或恢复为文字。')
-        return {name:'图文修订稿.md',text:draft,origin:review.verify(check=>visitMarkdown(draft,check))}
+        return {name:'图文修订稿.md',text:draft,origin:review.verify(check=>visitMarkdown(draft,check),readback)}
       }
     }else{
       let raw:unknown
@@ -197,7 +197,7 @@ export function visualInventory(home:Home,key:string,origin?:Origin):Inventory{
       const translations:Translations=new WeakMap()
       const book=readStructure(raw,translations)
       visitBook(book,collect,translations)
-      render=visit=>{
+      render=(visit,readback)=>{
         const review=revision(rows,visit,origin,false)
         visitBook(book,review.apply,translations)
         const draft=JSON.stringify(book,null,2)
@@ -205,7 +205,7 @@ export function visualInventory(home:Home,key:string,origin?:Origin):Inventory{
         let copy:ReturnType<typeof readStructure>
         try{copy=readStructure(JSON.parse(draft))}
         catch{throw new WorkbenchError('BOOK','修订稿未通过结构校验，请检查正文、表格、章名和图注的长度。原稿未变。')}
-        return {name:'book.json',text:draft,origin:review.verify(check=>visitBook(copy,check))}
+        return {name:'book.json',text:draft,origin:review.verify(check=>visitBook(copy,check),readback)}
       }
     }
     ensure(!origin||origin.numbers.length===rows.length,'STALE','图文副本的条目已变化，请重新核对底稿。')

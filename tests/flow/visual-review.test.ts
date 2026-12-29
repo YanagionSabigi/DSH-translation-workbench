@@ -312,6 +312,7 @@ test('visual translation comparisons carry only checklist evidence and reject fo
   assert.equal(task.items[1].current_translation,undefined)
   assert.match(round.prompt,/current_translation|previous_translation/)
   assert.match(round.prompt,/translation_proposal/)
+  assert.match(round.prompt,/translation_proposal.*只改文字.*公式.*顺序/)
   const answer=(forged=false)=>writeFileSync(join(dir,'图文答复.json'),JSON.stringify({request_id:round.requestId,items:[
     {id:'with-current',kind:'formula',syntax:'tex',expression:'x+1',reason:'核对变化',translation_proposal:'本轮建议',
       ...(forged?{current_translation:'伪造现成译文'}:{})},
@@ -399,11 +400,39 @@ test('translation-only approval protects rereads, survives a retry and requires 
   assert.doesNotMatch(JSON.stringify(manifest),/未经批准/)
   assert.match(saved.published!.prompt!,/translation.*current.*proposal/)
   assert.match(saved.published!.prompt!,/唯一/)
+  assert.match(saved.published!.prompt!,/改动前.*translation\.current.*原稿.*唯一.*固定.*位置/)
+  assert.match(saved.published!.prompt!,/回读.*只改.*文字.*保留.*公式/)
+  assert.doesNotMatch(saved.published!.prompt!,/translation_target/)
   const undone=run({kind:'translation',id,token:saved.token,vote:null})
   assert.equal(undone.published,undefined)
   assert.equal(undone.translations?.[id],undefined)
   assert.deepEqual(undone.choices,kept.choices)
   assert.throws(()=>run({kind:'publish',token:undone.token}),/完成|还没有/)
+})
+
+test('pre-readback translation handoffs can be republished without reusing the old prompt or losing votes',async t=>{
+  const {run,open,id,cwd,waiting,answer,resume}=await translationReview(t)
+  const compared=answer(waiting)
+  const approved=run({kind:'translation',token:compared.token,id,vote:'approve'})
+  const kept=run({kind:'decide',token:approved.token,id,vote:'keep'})
+  const saved=run({kind:'publish',token:kept.token})
+  const previous=join(cwd,saved.published!.directory,'图文决定.json'),bytes=readFileSync(previous)
+  const db=new DatabaseSync(join(cwd,'..','store','publication.sqlite'))
+  try{
+    const output=JSON.parse(String(db.prepare('SELECT data FROM visual_outputs').get()!.data))
+    delete output.translationReview
+    db.prepare('UPDATE visual_outputs SET data=?').run(JSON.stringify(output))
+  }finally{db.close()}
+  await resume()
+  const reopened=open()
+  assert.equal(reopened.published,undefined)
+  assert.deepEqual(reopened.translations,kept.translations)
+  assert.deepEqual(reopened.choices,kept.choices)
+  const fresh=run({kind:'publish',token:reopened.token}).published!
+  assert.notEqual(fresh.directory,saved.published!.directory)
+  assert.match(fresh.prompt!,/回读.*公式/)
+  assert.deepEqual(open().published,fresh)
+  assert.deepEqual(readFileSync(previous),bytes)
 })
 
 test('a bound manuscript exports a verified copy plus a separate exact-match instruction for approved prose',async t=>{
@@ -416,7 +445,7 @@ test('a bound manuscript exports a verified copy plus a separate exact-match ins
   assert.throws(()=>publishVisual(home,inventory,{},{
     [row.id]:{...decision,current:'错版译文'},
   }),/变化/)
-  const record=publishVisual(home,inventory,{[row.id]:{mode:'keep'}},{[row.id]:decision})
+  const record=publishVisual(home,inventory,{[inventory.rows[0].id]:{mode:'omit'},[row.id]:{mode:'keep'}},{[row.id]:decision})
   assert.ok(reviewedOutput(home,record))
   const {file,prompt,directory}=record.publication
   assert.ok(file&&prompt?.includes(file.path))
@@ -426,7 +455,10 @@ test('a bound manuscript exports a verified copy plus a separate exact-match ins
   assert.ok(copy.toString().includes(decision.current))
   assert.ok(!copy.toString().includes(decision.proposal))
   const manifest=json(join(p.cwd,directory,'图文决定.json'))
-  assert.equal(manifest.decisions[0].translation.proposal,decision.proposal)
+  const approved=manifest.decisions[1]
+  assert.equal(approved.translation.proposal,decision.proposal)
+  assert.deepEqual(approved.translation_target.path,['chapters',0,'blocks',2,'inline',0,'text'])
+  assert.equal(json(join(p.cwd,file.path)).chapters[0].blocks[2].inline[0].text,approved.translation_target.current)
   assert.deepEqual(json(p.file),p.data)
 })
 

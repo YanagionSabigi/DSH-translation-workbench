@@ -7,10 +7,12 @@ import {readSnapshot} from './workspace.ts'
 
 type Translation={current_translation:string,previous_translation?:string}
 export type Translations=WeakMap<object,Translation>
+type FieldPath=(string|number)[]
+export type TextPosition={start:number,end:number}|{path:FieldPath}
 export type Occurrence=Partial<Translation>&{
   kind:'image'|'formula',page:number|null,location:string,quote:string,caption:string,
   display:boolean,source?:Asset,reason?:string,suspect?:boolean,syntax?:'tex'|'typst',editIssue?:string,
-  context?:string,captionPart?:boolean,inlineCaption?:string,
+  context?:string,position?:TextPosition,captionPart?:boolean,inlineCaption?:string,
 }
 export type TextReplacement={content:string,rows?:string[][],header?:boolean,caption:string}
 export type Replacement={omit?:boolean,tex?:string,asset?:Asset,caption?:string,keep?:boolean,text?:TextReplacement}
@@ -30,22 +32,23 @@ function delimit(source:string,tex:string){
   return '$'+tex+'$'
 }
 function equations(text:string,page:number|null,location:string,visit:Visit,
-  {mono,translation,markdown}:{mono?:boolean,translation?:Translation,markdown?:boolean}={}){
+  {mono,translation,offset,path}:{mono?:boolean,translation?:Translation,offset?:number,path?:FieldPath}={}){
   let at=0,start=0,end=0
-  let context=markdown?undefined:text
+  let context=offset===undefined?text:undefined
   return notation(text).map(piece=>{
     if('text' in piece){at+=piece.text.length;return piece.text}
     // Markdown buffers may span an entire chapter. Only the actual line(s)
     // containing this expression can serve as revision evidence.
-    if(markdown&&(at>=end||at+piece.source.length>end)){
+    if(offset!==undefined&&(at>=end||at+piece.source.length>end)){
       start=text.lastIndexOf('\n',at)+1
       end=text.indexOf('\n',at+piece.source.length)
       if(end<0)end=text.length
       context=end-start<=12000?text.slice(start,end).trimEnd():undefined
     }
     at+=piece.source.length
+    const position=path?{path}:offset!==undefined&&context?{start:offset+start,end:offset+start+context.length}:undefined
     const result=visit({kind:'formula',page,location,display:piece.display,quote:piece.expression,caption:'',
-      context,...translation,reason:mono?'公式使用打字机体':''})
+      context,position,...translation,reason:mono?'公式使用打字机体':''})
     return result?.tex?delimit(piece.source,result.tex):piece.source
   }).join('')
 }
@@ -207,8 +210,8 @@ export function visitBook(book:Book,visit:Visit,translations?:Translations){
     const fields=parts.filter(p=>p.text?.trim())
     return fields.length===1?translations.get(fields[0]):undefined
   }
-  function parts(items:Inline[],page:number|null,location:string,apply=visit,assetsOnly=false){
-    return items.filter(p=>{
+  function parts(items:Inline[],page:number|null,location:string,path:FieldPath,apply=visit,assetsOnly=false){
+    return items.filter((p,i)=>{
       const a=p.asset as ScanAsset|undefined
       const math=transcribed(a)
       if(math){
@@ -232,17 +235,20 @@ export function visitBook(book:Book,visit:Visit,translations?:Translations){
         }else if(result?.asset)p.asset={...a,...result.asset,alt:result.caption||a.alt}
       }else if(p.text&&!assetsOnly){
         const mono=p.styles?.includes('code')
-        const revised=equations(p.text,page,location,apply,{mono,translation:translations?.get(p)})
+        const revised=equations(p.text,page,location,apply,{mono,translation:translations?.get(p),path:[...path,i,'text']})
         if(mono&&revised!==p.text)p.styles=p.styles!.filter(s=>s!=='code')
         p.text=revised
       }
       return true
     })
   }
-  function body(blocks:Block[],location:string){
-    return blocks.flatMap((block:Illustrated)=>{
+  function body(blocks:Block[],location:string,path:FieldPath){
+    return blocks.flatMap((block:Illustrated,j)=>{
+      const root=[...path,'blocks',j],inline=[...root,'inline']
       const a=block.asset,page=a?.page??(block.page_unknown?null:block.page??null)
       const label=inlineLabel(block.inline)
+      const labelIndex=label?block.inline.findIndex(p=>p.text===label):-1
+      const labelPosition=labelIndex<0?undefined:{path:[...inline,labelIndex,'text']}
       const reason=typeof block.reason==='string'?block.reason.slice(0,4000):''
       const suspect=block.suspect===true
       if(block.kind==='formula'){
@@ -250,7 +256,7 @@ export function visitBook(book:Book,visit:Visit,translations?:Translations){
         const editIssue=block.inline.length>1||block.inline.some(p=>p.asset||p.note||p.label)||
           a&&label&&(!math||standaloneBody(label)!==quote)?composite:undefined
         const result=visit({kind:'formula',page,location,display:true,quote,caption:'',source:a,suspect,editIssue,
-          context:label||quote,...(translations?.get(block)??single(block.inline)),
+          context:label||quote,position:labelPosition,...(translations?.get(block)??single(block.inline)),
           reason:reason||transcriptionIssue(a)||(block.inline.some(p=>p.styles?.includes('code'))?'公式使用打字机体':'')})
         if(result?.tex){
           ensure(!editIssue,'MATH',composite)
@@ -260,16 +266,17 @@ export function visitBook(book:Book,visit:Visit,translations?:Translations){
           block.inline=[{...part,text:'\\['+result.tex+'\\]',preserve:true}]
         }else if(result?.asset)block.asset={...a,...result.asset}
         if(block.inline.some(p=>p.asset))attachments.push(()=>{
-          block.inline=parts(block.inline,page,location+' · 公式附属内容',visit,true)
+          block.inline=parts(block.inline,page,location+' · 公式附属内容',inline,visit,true)
         })
         return [block]
       }
       if(['figure','image','table-image'].includes(block.kind)){
         const caption=[block.caption,block.image_caption,label].find(v=>typeof v==='string'&&v.trim())||''
+        const position=caption===label?labelPosition:{path:[...root,caption===block.caption?'caption':'image_caption']}
         const result=visit({kind:'image',page,location,display:true,source:a,caption,inlineCaption:label,quote:a?.alt??'',suspect,reason,
-          context:caption,...(caption===label?single(block.inline):undefined)})
+          context:caption,position,...(caption===label?single(block.inline):undefined)})
         let kept=false,edited=false
-        block.inline=parts(block.inline,page,location+' · 图注',item=>{
+        block.inline=parts(block.inline,page,location+' · 图注',inline,item=>{
           const change=visit({...item,captionPart:true})
           if(change?.keep)kept=true
           // Unchanged attachments also get a new media path in a copy.
@@ -310,27 +317,28 @@ export function visitBook(book:Book,visit:Visit,translations?:Translations){
         }
         return [block]
       }
-      block.inline=parts(block.inline,page,location)
+      block.inline=parts(block.inline,page,location,inline)
       block.rows?.forEach((row,r)=>row.forEach((cell,i)=>{
         const cellLocation=location+' · 表格 '+(r+1)+' 行 '+(i+1)+' 列'
-        if(typeof cell==='string')row[i]=equations(cell,page,cellLocation,visit)
-        else cell.inline=parts(cell.inline,page,cellLocation)
+        const cellPath=[...root,'rows',r,i]
+        if(typeof cell==='string')row[i]=equations(cell,page,cellLocation,visit,{path:cellPath})
+        else cell.inline=parts(cell.inline,page,cellLocation,[...cellPath,'inline'])
       }))
       return [block]
     })
   }
-  for(const chapter of book.chapters){
+  for(const [i,chapter] of book.chapters.entries()){
     const label=chapter.title||'未命名章节',page=chapter.page_unknown?null:chapter.first_page??null
     if(chapter.title_inline){
       const before=titleText(chapter.title_inline)
-      chapter.title_inline=parts(chapter.title_inline,page,label+' · 章名')
+      chapter.title_inline=parts(chapter.title_inline,page,label+' · 章名',['chapters',i,'title_inline'])
       const after=titleText(chapter.title_inline)
       if(after!==before)chapter.title=after
     }
-    else chapter.title=equations(chapter.title,page,label+' · 章名',visit,{translation:translations?.get(chapter)})
-    chapter.blocks=body(chapter.blocks,label)
+    else chapter.title=equations(chapter.title,page,label+' · 章名',visit,{translation:translations?.get(chapter),path:['chapters',i,'title']})
+    chapter.blocks=body(chapter.blocks,label,['chapters',i])
   }
-  for(const note of book.notes??[])note.blocks=body(note.blocks,'注释 '+note.label)
+  for(const [i,note] of (book.notes??[]).entries())note.blocks=body(note.blocks,'注释 '+note.label,['notes',i])
   for(const apply of attachments)apply()
 }
 
@@ -340,7 +348,7 @@ export function visitMarkdown(text:string,visit:Visit,fragment=false){
   const mark=String.fromCharCode(96)
   const fence=new RegExp('^ {0,3}('+mark+'{3,}|~{3,})')
   const figure=new RegExp(mark+'+[^'+mark+'\\n]*'+mark+'+|(?<!\\\\)!\\[([^\\]\\n]*)\\]\\((?:<([^>\\n]+)>|([^\\s()]+))(?:[ \\t]+"([^"\\n]*)")?\\)','gu')
-  let buffer='',out='',block='',section='正文'
+  let buffer='',out='',block='',section='正文',cursor=0
   const newline=text.includes('\r\n')?'\r\n':'\n'
   function standaloneFigure(start:number,end:number){
     // Check adjacent lines only. Splitting the entire remaining chapter for
@@ -358,14 +366,16 @@ export function visitMarkdown(text:string,visit:Visit,fragment=false){
   }
   function flush(){
     if(!buffer)return
+    const offset=cursor-buffer.length
     let at=0
     for(const m of buffer.matchAll(figure)){
       if(m[0].startsWith(mark))continue
-      out+=equations(buffer.slice(at,m.index),null,section,visit,{markdown:true})
+      out+=equations(buffer.slice(at,m.index),null,section,visit,{offset:offset+at})
       const [,alt,quoted,plain,title]=m
       const standalone=standaloneFigure(m.index,m.index+m[0].length)
+      const start=offset+m.index+(title?m[0].lastIndexOf('"')-title.length:2)
       const result=visit({kind:'image',page:null,location:section,display:standalone,source:{path:quoted||plain,alt},
-        caption:title||alt,quote:alt,context:title||alt})
+        caption:title||alt,quote:alt,context:title||alt,position:{start,end:start+(title||alt).length}})
       if(result?.text||result?.omit||result?.caption!==undefined)
         ensure(!/\[\^[^\]]+\]/.test(title||alt),'IMAGE',complexCaption)
       if(result?.text){
@@ -391,7 +401,7 @@ export function visitMarkdown(text:string,visit:Visit,fragment=false){
       }
       at=m.index+m[0].length
     }
-    out+=equations(buffer.slice(at),null,section,visit,{markdown:true})
+    out+=equations(buffer.slice(at),null,section,visit,{offset:offset+at})
     buffer=''
   }
   for(const line of text.split(/(?<=\n)/)){
@@ -405,6 +415,7 @@ export function visitMarkdown(text:string,visit:Visit,fragment=false){
       if(heading){flush();section=heading[1].trim().slice(0,300)}
       buffer+=line
     }
+    cursor+=line.length
   }
   flush()
   ensure(!fragment||!block,'INPUT','修订片段的代码围栏未闭合，会改变后续正文或公式边界。')

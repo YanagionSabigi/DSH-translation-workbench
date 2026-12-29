@@ -219,7 +219,13 @@ export class VisualReviews{
         .get(fingerprint([home.dir,state.published.directory]))
       const savedOutput:Output|undefined=file&&JSON.parse(String(file.data))
       if(!savedOutput||!reviewedOutput(home,savedOutput))delete state.published
-      else revealOutput(home,savedOutput)
+      else{
+        revealOutput(home,savedOutput)
+        // A legacy prompt could search the edited copy for pre-edit prose.
+        // Keep its files and votes but require a fresh, bound handoff.
+        if(savedOutput.translationReview!=='readback-v1'&&Object.values(state.translations??{}).some(t=>t.vote==='approve'))
+          delete state.published
+      }
     }
     if(op.kind!=='open'&&actionFingerprint!==saved?.last_action){
       const previousReceive=op.kind==='receive'&&state.current?.status==='compare'&&

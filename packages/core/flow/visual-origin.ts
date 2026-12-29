@@ -6,6 +6,7 @@ import {captionText,markdownText,visitMarkdown,type Occurrence,type Visit} from 
 // Private to the verified publication record. A manuscript or answer cannot
 // supply its own numbers or attach an unrelated edition as "previous".
 export type Origin={numbers:number[],highWater:number,previous:Record<number,string|null>}
+export type Readback=(n:number,item:Occurrence)=>void
 type Entry={kind:Occurrence['kind'],value?:string,row?:VisualRow,context?:string}
 const mismatch='修订后的图文位置或公式边界无法一一核对。请检查定界符、图注和图片引用，原稿未变。'
 
@@ -51,7 +52,7 @@ export function revision(rows:VisualRow[],visit:Visit,origin:Origin|undefined,ma
     }
     return change
   }
-  function verify(walk:(check:Visit)=>void):Origin{
+  function verify(walk:(check:Visit)=>void,readback?:Readback):Origin{
     // Reopen the actual result before any publication, validating changes in
     // traversal order, including repeated identical expressions and new math.
     const numbers:number[]=[],previous:Origin['previous']={}
@@ -62,6 +63,7 @@ export function revision(rows:VisualRow[],visit:Visit,origin:Origin|undefined,ma
       const {row,context}=entry
       const n=row?.n??++highWater
       numbers.push(n)
+      if(row)readback?.(n,item)
       if(row&&item.context&&context){
         const before=item.context!==context?context:row.previous_translation
         if(before||row.current_translation)previous[n]=before??null
