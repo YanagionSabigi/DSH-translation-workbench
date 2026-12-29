@@ -1,0 +1,183 @@
+import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
+import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
+import {join} from 'node:path'
+import {test,type TestContext} from 'node:test'
+import type {VisualOperation,VisualState} from '../../packages/contracts/visual-review.ts'
+import {readStructure,visitBook,visitMarkdown} from '../../packages/core/flow/visual-document.ts'
+import {project} from './review-fixture.ts'
+
+// Two synthetic 1 x 1 pixels with different colours.
+const original=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMQE0sGAADVAJA0yx9dAAAAAElFTkSuQmCC','base64')
+const replacement=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPYI5YMAALHATZKkySaAAAAAElFTkSuQmCC','base64')
+const sha256=createHash('sha256').update(replacement).digest('hex')
+const asset={path:'media/a.png',alt:'meaningful-alt'}
+const manuscript=(chapter:object)=>({metadata:{title:'海潮'},chapters:[{id:'c',title:'',blocks:[],...chapter}]})
+
+async function source(t:TestContext,data:object|string){
+  const p=await project(t),dir=join(p.chat,'底稿')
+  const name=typeof data==='string'?'底稿.md':'book.json'
+  mkdirSync(join(dir,'media'),{recursive:true})
+  writeFileSync(join(dir,'media','a.png'),original)
+  writeFileSync(join(dir,name),typeof data==='string'?data:JSON.stringify(data))
+  const key=p.send({command:'visual_sources'}).items.find(item=>item.name===name)!.key
+  const run=(operation:VisualOperation):VisualState=>p.send({command:'visual',key,operation})
+  const start=run({kind:'open'})
+  return {...p,dir,run,start,id:start.rows[0].id}
+}
+
+async function upload(t:TestContext,data:object|string){
+  const {send,run,id,start,cwd,dir}=await source(t,data)
+  const transfer=send({command:'begin',kind:'png',size:replacement.length,sha256,purpose:'visual'})
+  send({command:'append',id:transfer.id,offset:0,data:replacement.toString('base64')})
+  const file=send({command:'finish',id:transfer.id})
+  const compare=run({kind:'upload',id,token:start.token,key:file.key})
+  const accepted=run({kind:'decide',token:compare.token,id,vote:'approve'})
+  const saved=run({kind:'publish',token:accepted.token}).published!
+  assert.deepEqual(readFileSync(join(cwd,saved.directory,'media',id+'.png')),replacement)
+  assert.deepEqual(readFileSync(join(cwd,saved.directory,'原图',id+'.png')),original)
+  assert.deepEqual(readFileSync(join(dir,'media','a.png')),original)
+  return readFileSync(join(cwd,saved.file!.path),'utf8')
+}
+
+test('uploading a chapter title image leaves the title, description and other runs intact',async t=>{
+  const title_inline=[{text:'a '},{asset},{text:' b'}]
+  const doc=manuscript({title:'a meaningful-alt b',title_inline})
+  const result=JSON.parse(await upload(t,doc))
+  assert.deepEqual(result,manuscript({title:'a meaningful-alt b',title_inline:[
+    {text:'a '},{asset:{...asset,path:'media/img-0001.png',sha256}},{text:' b'},
+  ]}))
+})
+
+test('Markdown uploads change only the destination, preserving alt, title, delimiters and spacing',async t=>{
+  for(const bytes of ['![meaningful-alt](media/a.png "Figure 1")','![A  B](<media/a.png>\t "Figure 1")\r\n']){
+    assert.equal(await upload(t,bytes),bytes.replace('media/a.png','media/img-0001.png'))
+  }
+})
+
+test('redrawing an image leaves independent Markdown alt text and uncaptioned title glyphs intact',()=>{
+  const markdown='![meaningful-alt](<media/a.png> "Figure 1")'
+  const revised=visitMarkdown(markdown,()=>({asset:{path:'media/fig.svg'},caption:'图 1'}))
+  assert.equal(revised,'![meaningful-alt](<media/fig.svg> "图 1")')
+  const doc=readStructure(manuscript({title:'a meaningful-alt b',title_inline:[{text:'a '},{asset},{text:' b'}]}))
+  visitBook(doc,()=>({asset:{path:'media/fig.svg'},caption:''}))
+  assert.equal(doc.chapters[0].title,'a meaningful-alt b')
+  assert.equal(doc.chapters[0].title_inline?.[1].asset?.alt,asset.alt)
+})
+
+test('redrawing a figure cannot overwrite independent text, and preserves styled caption runs and notes',()=>{
+  const label={id:'label',text:'Original',styles:['italic']}
+  const make=(inline:object[],image_caption='Original')=>readStructure(manuscript({blocks:[
+    {kind:'figure',asset,caption:'Original',image_caption,inline},
+  ]}))
+  const redraw=()=>({asset:{path:'media/new.svg'},caption:'新图注'})
+  const independent=make([{...label,text:'Independent text'}])
+  assert.throws(()=>visitBook(independent,redraw),/图注/)
+  assert.equal(independent.chapters[0].blocks[0].inline[0].text,'Independent text')
+  assert.throws(()=>visitBook(make([label],'Independent text'),redraw),/图注/)
+  assert.throws(()=>visitBook(make([{...label,text:'Ori'},{text:'ginal'}]),redraw),/图注/)
+  const note={id:'n',note:'note',label:'1'}
+  const doc=make([label,note])
+  visitBook(doc,redraw)
+  assert.deepEqual(doc.chapters[0].blocks[0],{
+    kind:'figure',asset:{...asset,path:'media/new.svg'},caption:'新图注',image_caption:'新图注',
+    inline:[{...label,text:'新图注'},note],
+  })
+})
+
+for(const kind of ['text','image'] as const)test(kind+' answers check every new caption formula and keep untouched source math',async t=>{
+  const old='原图 $x^{$',doc=manuscript({blocks:[{kind:'figure',asset,inline:[{text:old}]}]})
+  const {run,cwd,start,id}=await source(t,doc)
+  const waiting=run({kind:'request',token:start.token,items:[{id,note:'核对内容'}]})
+  const {requestId,directory}=waiting.current!
+  if(kind==='image')writeFileSync(join(cwd,directory,'重绘',id+'.html'),
+    '<meta charset="utf-8"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M0 0 L20 20"/></svg>')
+  const answer=(caption:string,token:string)=>{
+    const body=kind==='image'?{drawing:'html'}:{content:'恢复正文'}
+    const item={id,kind,caption,reason:'核对内容',...body}
+    writeFileSync(join(cwd,directory,'图文答复.json'),JSON.stringify({request_id:requestId,items:[item]}))
+    return run({kind:'receive',token})
+  }
+  for(const caption of ['新图 $a$ 和 $x^{$','新图 $a$ 和 \\[x^{\\]','新图 \\frac{x}{y}']){
+    assert.throws(()=>answer(caption,waiting.token),/公式|定界符/)
+    assert.equal(run({kind:'open'}).current?.status,'waiting')
+  }
+  const same=answer(old,waiting.token)
+  const valid='图 $a$ 和 $x^{2}$'
+  const compare=answer(valid,same.token)
+  const accepted=run({kind:'decide',token:compare.token,id,vote:'approve'})
+  const saved=run({kind:'publish',token:accepted.token}).published!
+  const blocks=JSON.parse(readFileSync(join(cwd,saved.file!.path),'utf8')).chapters[0].blocks
+  assert.equal(blocks.at(-1).inline[0].text,valid)
+})
+
+test('recovering an inline glyph or formula cannot split a Markdown table cell',()=>{
+  const table='| Key | Symbol | Unit |\r\n| --- | --- | --- |\r\n| A | ![bar](media/a.png) | volts |\r\n'
+  const recover=(content:string)=>visitMarkdown(table,()=>({text:{content,caption:''}}))
+  assert.equal(recover('|'),'| Key | Symbol | Unit |\r\n| --- | --- | --- |\r\n| A | \\| | volts |\r\n')
+  assert.equal(recover('*x*|_y_'),table.replace('![bar](media/a.png)','\\*x\\*\\|\\_y\\_'))
+  assert.equal(recover('a|b $\\vert x\\vert$'),table.replace('![bar](media/a.png)','a\\|b $\\vert x\\vert$'))
+  assert.throws(()=>recover('$|x|$'),/\\vert/)
+  assert.throws(()=>recover('$x\\\\|y$'),/\\vert/)
+})
+
+test('an unsafe inline formula leaves the Markdown answer open for correction before approval',async t=>{
+  const table='| ID | Mark | Unit |\n| --- | --- | --- |\n| A | ![bar](media/a.png) | volts |\n'
+  const {run,start,id,cwd,dir}=await source(t,table)
+  const waiting=run({kind:'request',token:start.token,items:[{id,note:'还原字形'}]})
+  const {requestId,directory}=waiting.current!
+  const answer=(content:string)=>{
+    const item={id,kind:'text',content,caption:'',reason:'还原字形'}
+    writeFileSync(join(cwd,directory,'图文答复.json'),JSON.stringify({request_id:requestId,items:[item]}))
+    return run({kind:'receive',token:waiting.token})
+  }
+  assert.throws(()=>answer('$|x|$'),/\\vert/)
+  const compare=answer('|')
+  const approved=run({kind:'decide',id,token:compare.token,vote:'approve'})
+  const copy=run({kind:'publish',token:approved.token}).published!.file!
+  assert.equal(readFileSync(join(cwd,copy.path),'utf8'),table.replace('![bar](media/a.png)','\\|'))
+  assert.equal(readFileSync(join(dir,'底稿.md'),'utf8'),table)
+})
+
+for(const kind of ['image','text'] as const)test('keeping a bound translation protects the caption of an accepted '+kind+' answer',async t=>{
+  const doc=manuscript({blocks:[{kind:'figure',asset,inline:[{id:'label',text:'Tide',styles:['italic']}]}]})
+  const {run,send,cwd,start,id}=await source(t,doc)
+  const current='现成图注',proposal='译文建议',different='随图答复的另一图注'
+  function candidate(review:typeof run,token:string,caption:string,asText=false,translation_proposal?:string){
+    const waiting=review({kind:'request',token,items:[{id,note:'核对图片'}]})
+    const {directory,requestId}=waiting.current!
+    if(!asText)writeFileSync(join(cwd,directory,'重绘',id+'.html'),
+      '<meta charset="utf-8"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M0 0 L20 20"/></svg>')
+    const graphic=asText?{kind:'text',content:'恢复正文'}:{kind:'image',drawing:'html'}
+    const item={...graphic,id,caption,translation_proposal,reason:'核对图片'}
+    writeFileSync(join(cwd,directory,'图文答复.json'),JSON.stringify({request_id:requestId,items:[item]}))
+    const compare=review({kind:'receive',token:waiting.token})
+    return review({kind:'decide',id,vote:'approve',token:compare.token})
+  }
+  const first=candidate(run,start.token,current)
+  const key=run({kind:'publish',token:first.token}).published!.file!.key
+  const review=(operation:VisualOperation)=>send({command:'visual',key,operation})
+  const opened=review({kind:'open'})
+  assert.equal(opened.rows[0].current_translation,current)
+  const accepted=candidate(review,opened.token,different,kind==='text',proposal)
+  const kept=review({kind:'translation',token:accepted.token,id,vote:'keep'})
+  const saved=review({kind:'publish',token:kept.token}).published!
+  const blocks=JSON.parse(readFileSync(join(cwd,saved.file!.path),'utf8')).chapters[0].blocks
+  assert.deepEqual(blocks.at(-1).inline,[{id:'label',text:current,styles:['italic']}])
+  if(kind==='text')assert.deepEqual(blocks[0].inline,[{text:'恢复正文'}])
+  const manifest=readFileSync(join(cwd,saved.directory,'图文决定.json'),'utf8')
+  assert.doesNotMatch(manifest,/译文建议|随图答复的另一图注/)
+  const reopened=review({kind:'open'})
+  assert.equal(reopened.translations?.[id].vote,'keep')
+  if(kind==='image'){
+    const undone=review({kind:'translation',token:reopened.token,id,vote:null})
+    const adopted=review({kind:'translation',token:undone.token,id,vote:'approve'})
+    const later=review({kind:'publish',token:adopted.token}).published!
+    const output=JSON.parse(readFileSync(join(cwd,later.file!.path),'utf8'))
+    assert.equal(output.chapters[0].blocks[0].inline[0].text,current)
+    const decision=JSON.parse(readFileSync(join(cwd,later.directory,'图文决定.json'),'utf8')).decisions[0]
+    assert.equal(decision.translation.proposal,proposal)
+    assert.equal(decision.translation.current,current)
+    assert.equal(decision.translated_caption,undefined)
+  }
+})
