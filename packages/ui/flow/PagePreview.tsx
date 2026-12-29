@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react'
 import type {Material} from '../../contracts/book-material.ts'
 import type {Template} from '../../contracts/book-draft.ts'
 import {fontList,headers,folios,pages,quoteKinds} from '../../contracts/studio.ts'
-import {pageDefaults,studioDesign,type Typography} from '../../contracts/typography.ts'
+import {pageDefaults,primaryFamily,studioDesign,type Typography} from '../../contracts/typography.ts'
 import type {PublicationSpecs} from '../../contracts/check-options.ts'
 import {NoteSample} from './CheckOptions.tsx'
 import {LocalFont} from './LocalFont.tsx'
@@ -67,7 +67,7 @@ function Scale({title,min,max,step=.5,value,onChange,unit=' pt'}:{
 type PreviewProps=Style&{change:(v:Typography)=>void}
 export function PagePreview(props:PreviewProps){
   const {value:v,template,epub,white,article}=props
-  const name=v.localFont??fontList[v.font].label
+  const name=[primaryFamily(v),v.latinFont].filter(Boolean).join(' / ')
   return <details className="q-fold q-preview">
     <summary>模板预览与微调<small title={name}>{name} · {v.size} pt</small></summary>
     <PageOptions key={[template,epub,white,article].join('-')} {...props}/>
@@ -75,8 +75,7 @@ export function PagePreview(props:PreviewProps){
 }
 function PageOptions(props:PreviewProps){
   const {value:v,template,change}=props,print=!props.epub,design=studioDesign(template)
-  const [more,expand]=useState(false)
-  const local=more||!!v.localFont
+  const [local,expand]=useState(!!v.localFont||!!v.latinFont||!!v.fallbackFonts?.length)
   const edit=(patch:Partial<Typography>)=>change({...v,...patch})
   return <div className={'q-preview-grid'+(local?' q-using-local':'')}>
       {!local&&<div className="q-proof-box">
@@ -87,7 +86,7 @@ function PageOptions(props:PreviewProps){
         <label>正文字体<select aria-label="正文字体" value={local?'local':v.font} onChange={e=>{
           const id=e.target.value
           expand(id==='local')
-          if(id!=='local')edit({font:id as Typography['font'],localFont:undefined})
+          if(id!=='local')edit({font:id as Typography['font'],localFont:undefined,latinFont:undefined,fallbackFonts:undefined})
         }}>
           {Object.entries(fontList).map(([k,f])=><option value={k} key={k}>{f.label}</option>)}
           <option value="local">更多…</option>
@@ -95,7 +94,7 @@ function PageOptions(props:PreviewProps){
         <label>引文样式<select aria-label="引文样式" value={v.quote} onChange={e=>edit({quote:e.target.value as Typography['quote']})}>
           {Object.entries(quoteKinds).map(([k,label])=><option value={k} key={k}>{label}</option>)}
         </select></label>
-        {local&&<LocalFont value={v.localFont} fallback={fontList[v.font].label} choose={localFont=>edit({localFont})}/>}
+        {local&&<LocalFont value={v} edit={edit}/>}
         <Scale title="正文字号" min={9} max={18} value={v.size} onChange={size=>edit({size})}/>
         <Scale title="标题字号" min={14} max={36} step={design ? 0.1 : 0.5} value={v.heading} onChange={heading=>edit({heading})}/>
         <Scale title="行距" unit=" 倍" min={1.2} max={2.2} step={.05} value={v.leading} onChange={leading=>edit({leading})}/>

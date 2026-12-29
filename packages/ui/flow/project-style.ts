@@ -133,6 +133,25 @@ export const projectStyles=`
 .dwt .q-controls .q-local-font :is(input,select){width:100%;min-width:0;font-size:14px}
 .dwt .q-controls .q-font-manual{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
 .dwt .q-controls .q-font-manual button{min-height:38px}
+.dwt .q-font-targets,.dwt .q-font-picker{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+.dwt .q-controls .q-font-targets button{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;text-align:left;padding:9px 10px}
+.dwt .q-font-targets button small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dwt .q-font-presets{display:flex;flex-wrap:wrap;gap:6px}
+.dwt .q-font-order{list-style:none;padding:0;margin:0;display:grid;gap:4px}
+.dwt .q-font-order li{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:4px;align-items:center}
+.dwt .q-font-order span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dwt .q-controls .q-font-order button{padding:4px 7px;min-width:30px;min-height:30px;font-size:13px}
+.dwt .q-controls .q-font-order button:disabled{opacity:.45}
+.dwt .q-controls .q-local-font>.quiet{align-self:flex-start;justify-self:start}
+.dwt .q-controls .q-font-presets button{font-size:13px;padding:4px 10px;min-height:32px;flex:auto}
+.dwt .q-controls .q-local-font button[aria-pressed=true]{color:var(--pine);border-color:var(--pine);background:color-mix(in srgb,var(--pine) 8%,var(--paper))}
+.dwt .q-font-sample{display:flex;align-items:baseline;justify-content:center;gap:.2em .7em;flex-wrap:wrap;padding:12px;background:var(--paper);border-radius:6px;font-size:19px}
+@container composer (max-width:400px){
+  .dwt .q-font-picker{grid-auto-flow:row}
+  .dwt .q-controls .q-font-targets button{padding:7px 5px;font-size:13px}
+  .dwt .q-font-latin{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dwt .q-controls .q-font-latin button{padding-inline:4px;white-space:normal}
+}
 .dwt .q-controls .q-tick,.dwt .q-controls .quiet{align-self:end;padding:4px 0;min-height:38px}
 .dwt .q-controls .quiet{font-size:13px}
 .dwt .q-scale>span{display:flex;justify-content:space-between;flex-wrap:wrap}

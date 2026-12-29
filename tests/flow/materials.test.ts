@@ -475,6 +475,45 @@ test('cover drafts invite both approaches, keep attribution separate and accept 
   for(const suffix of ['.svg','-绘制.png','-合成.png','-来源.md'])assert.ok(text.includes('项目/工作文件/封面/封面-1'+suffix))
 })
 
+test('mixed font choices reach print and EPUB with ordered fallback and leave old styles unchanged',()=>{
+  const old={...pageDefaults('epub'),localFont:'思源宋体 CN'}
+  const legacy=describePage('epub',old)
+  const style={...old,latinFont:' Times New Roman ',fallbackFonts:[' 霞鹜文楷 ','Noto Sans Symbols 2']}
+  for(const template of ['epub','rosepine','mathtranslations'] as const){
+    const prompt=describePage(template,style)
+    assert.match(prompt,/中文.*「思源宋体 CN」.*英文.*「Times New Roman」/)
+    assert.match(prompt,/缺字.*依次.*「霞鹜文楷」.*「Noto Sans Symbols 2」/)
+    assert.match(prompt,/许可允许时才嵌入/)
+    if(template==='epub'){
+      assert.match(prompt,/font-family.*分别.*通用回退字体.*阅读器/)
+      assert.doesNotMatch(prompt,/XeLaTeX/)
+    }else{
+      assert.match(prompt,/XeLaTeX.*xeCJK.*中文.*fontspec.*西文.*缺字/)
+      assert.doesNotMatch(prompt,/font-family/)
+    }
+  }
+  const fallback=describePage('epub',{...pageDefaults('epub'),fallbackFonts:['花园明朝']})
+  assert.match(fallback,/正文用宋体.*「花园明朝」/)
+  assert.match(fallback,/英文与阿拉伯数字跟随中文/)
+  assert.doesNotMatch(fallback,/英文与阿拉伯数字用「花园明朝」/)
+  assert.match(describePage('rosepine',{...pageDefaults('rosepine'),latinFont:'Georgia'}),/中文.*宋体.*英文.*「Georgia」/)
+  assert.equal(describePage('epub',{...old,fallbackFonts:[]}),legacy)
+  assert.doesNotMatch(legacy,/英文|后备字体/)
+})
+
+test('mixed font lists validate each name and reject ambiguous or unbounded saved stacks',()=>{
+  const style=pageDefaults('epub')
+  for(const bad of ['','../font.ttf','url(font)','file://a','a\nb','X";','A'.repeat(97),{family:'B'}]){
+    assert.equal(typography.safeParse({...style,latinFont:bad}).success,false)
+    assert.equal(typography.safeParse({...style,fallbackFonts:['KaiTi',bad]}).success,false)
+  }
+  for(const bad of [['Arial',' arial '],Array.from({length:9},(_,i)=>'Family '+i),'Georgia,Arial'])
+    assert.equal(typography.safeParse({...style,fallbackFonts:bad}).success,false)
+  const result=typography.parse({...style,latinFont:' Times New Roman ',fallbackFonts:[' Lato ','宋体']})
+  assert.deepEqual(result.fallbackFonts,['Lato','宋体'])
+  assert.equal(result.latinFont,'Times New Roman')
+})
+
 test('a local family is an optional name, never a path, URL, command or embedded file',()=>{
   for(const template of ['epub','rosepine','mathtranslations'] as const){
     const base=pageDefaults(template)
