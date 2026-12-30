@@ -47,6 +47,12 @@ export const visualStyles=`
 .dwt .q-visual .v-intro{padding-block:2px}
 .dwt .q-visual .v-screen,.dwt .q-visual .v-screen-label{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}
 .dwt .q-visual .v-screen{justify-content:space-between}
+.dwt .q-visual .v-first-pass{display:grid;gap:6px}
+.dwt .q-visual .v-first-pass button[aria-pressed=true]{background:var(--paperwash);color:var(--v-strong);border-color:var(--pine)}
+.dwt .q-visual .v-first-pass .quiet{margin-inline-start:auto}
+.dwt .q-visual .v-first-pass b{font-size:16px;margin-inline-start:3px}
+.dwt .q-visual .v-notice>div{min-width:0;overflow-wrap:anywhere}
+.dwt .q-visual .v-notice .v-path{max-width:100%;word-break:break-all}
 .dwt .q-visual .v-screen-label{font-size:14px;overflow-wrap:anywhere}
 .dwt .q-visual .v-screen-label b{color:var(--v-strong)}
 .dwt .q-visual .v-screen-label span{color:var(--mute)}

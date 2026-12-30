@@ -34,6 +34,7 @@ export const displayName=(item:Material)=>{
 }
 export const shortName=(item:Material)=>{
   const v=versionLabel(item)
+  if(v?.title==='图文初筛稿')return '初筛稿 · '+item.name+' · '+v.time
   return v?displayName(item)+' · '+v.time:item.name
 }
 export const fileDate=(item:Material)=>{

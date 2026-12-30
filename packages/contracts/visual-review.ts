@@ -21,7 +21,7 @@ const token=sha
 const selection=z.strictObject({id:visualId,note,mode:z.enum(['auto','redraw'])})
 const view=z.strictObject({
   page:z.int().min(0).max(visualInventoryLimit),anchor:visualId.optional(),
-  filter:z.enum(['all','image','formula','selected','unreviewed','mathImage','restore','decoration','uncertain','realImage']),
+  filter:z.enum(['all','image','formula','selected','unreviewed','mathImage','restore','decoration','uncertain','realImage','screenPending','model']),
   query:text(2000),suspects:z.boolean(),compare:z.boolean(),
 })
 const progressChange=z.strictObject({
@@ -133,15 +133,42 @@ const screened=z.strictObject({
   id:visualId,kind:z.enum(['formula','image','table','text','decoration','uncertain']),reason:text(500).trim().min(1),
 })
 export const screenAnswer=z.strictObject({request_id:id,items:z.array(screened).min(1).max(visualInventoryLimit)})
+// Old orders only asked for labels. Actions must cover the entire new
+// order, and the model never supplies a vote, a file path or an approval.
+function firstPassItem(key:z.ZodType<string>){
+  const base={id:key,reason:screened.shape.reason}
+  const restore={...base,action:z.literal('restore'),caption:text(4000).optional()}
+  return z.union([
+    z.strictObject({...base,kind:z.literal('image'),action:z.literal('keep')}),
+    z.strictObject({...base,kind:z.enum(['decoration','image']),action:z.literal('omit')}),
+    z.strictObject({...base,kind:z.literal('image'),action:z.literal('redraw'),note:note.trim().min(1)}),
+    z.strictObject({...base,kind:screened.shape.kind,action:z.literal('review')}),
+    z.strictObject({...restore,kind:z.literal('formula'),expression:math.expression}),
+    z.strictObject({...restore,kind:z.literal('text'),content:text(12000).trim().min(1)}),
+    z.strictObject({...restore,kind:z.literal('table'),rows:textAnswer.shape.rows.unwrap(),header:z.boolean().optional()}),
+  ])
+}
+export const firstPassAnswer=z.strictObject({
+  request_id:id,items:z.array(firstPassItem(visualId)).min(1).max(visualInventoryLimit),
+})
 export function screenAnswerSchema(requestId:string,ids:string[]){
   return z.toJSONSchema(z.strictObject({
-    request_id:z.literal(requestId),items:z.array(screened.extend({id:boundIds(ids)})).length(ids.length),
-  }))
+    request_id:z.literal(requestId),items:z.array(firstPassItem(boundIds(ids))).length(ids.length)
+      .describe('每个 ID 一次。表格各行等宽。行内项只能还原为行内公式、字形或单行文字。'),
+  }),{reused:'ref'})
 }
-export type ScreenFinding=Omit<z.infer<typeof screened>,'id'>
+type WithoutId<T>=T extends unknown?Omit<T,'id'>:never
+export type ScreenFinding=(Omit<z.infer<typeof screened>,'id'>&{action?:never})|
+  WithoutId<z.infer<typeof firstPassAnswer>['items'][number]>
 export type VisualScreen={requestId:string,directory:string,prompt:string,ids:string[],answerKey?:string,
-  results?:Record<string,ScreenFinding>}
-export type VisualPublication={directory:string,file?:Material,prompt?:string}
+  workflow?:'draft-v1',results?:Record<string,ScreenFinding>,firstPass?:true,issues?:Record<string,string>,problem?:string}
+export type ScreenChoice={requestId:string,reason:string,kind:ScreenFinding['kind']}&(
+  {mode:'keep'}|{mode:'omit'}|{mode:'restore',candidate:Extract<VisualCandidate,{kind:'text'}>}
+)
+export function screenRecord(order:VisualScreen){
+  return {request_id:order.requestId,items:order.ids.map(id=>({id,...order.results![id]}))}
+}
+export type VisualPublication={directory:string,file?:Material,prompt?:string,screen?:true}
 export type VisualArchive={key:string,count:number,updated:number,number:number}
 export type VisualState={
   archives?:VisualArchive[],
@@ -149,6 +176,7 @@ export type VisualState={
   screenFrom?:string,
   token:string,source:Material,coverage:'structure'|'markdown'|'all'|'suspects'|'unknown',rows:VisualRow[],
   skipped:number,badIndices:number[],duplicateIds:string[],
+  model?:Record<string,ScreenChoice>,
   choices:Record<string,VisualChoice>,translations?:Record<string,VisualTranslationDecision>,
   number:number,current?:VisualRound,published?:VisualPublication,progress?:VisualProgress,screen?:VisualScreen,
 }

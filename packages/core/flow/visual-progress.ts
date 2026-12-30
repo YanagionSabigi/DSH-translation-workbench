@@ -9,7 +9,7 @@ const conflict='图文进度已在其他窗口更新。请先核对另一窗口�
 const empty:Omit<VisualProgress,'stamp'>={view:{page:0,filter:'all',query:'',suspects:false,compare:false},
   items:[],imageNote:'',formulaNote:''}
 type Draft=typeof empty
-type Working=Pick<VisualState,'choices'|'current'>
+type Working=Pick<VisualState,'choices'|'current'|'model'>
 
 /** Notes are mutable until submission. Their own version avoids either taking
  * a vote on a stale candidate or invalidating a vote on every keystroke. */
@@ -31,6 +31,12 @@ export class VisualProgressStore{
     this.db.prepare('INSERT OR REPLACE INTO visual_progress VALUES(?,?,?,?)').run(scope,stamp,data,last)
     return {stamp}
   }
+  prefill(scope:string,queued:VisualProgress['items'],focus:boolean){
+    const saved=this.read(scope),draft=saved??empty
+    if(!queued.length&&!focus)return
+    const view=focus&&!draft.items.length?{...empty.view,filter:'screenPending' as const}:draft.view
+    this.write(scope,{...draft,items:[...draft.items,...queued],view},'',saved?.stamp)
+  }
   save(book:Inventory,state:Working,change:VisualProgressChange){
     const {scope}=book,saved=this.read(scope),action=fingerprint(change)
     if(saved?.stamp!==change.stamp){
@@ -47,7 +53,7 @@ export class VisualProgressStore{
     const occupied=new Set(state.current?.items.map(t=>t.id))
     for(const task of change.put){
       const row=rows.get(task.id)
-      ensure(row&&!seen.has(task.id)&&!state.choices[task.id]&&!occupied.has(task.id)&&!row.editIssue&&
+      ensure(row&&!seen.has(task.id)&&!state.choices[task.id]&&!state.model?.[task.id]&&!occupied.has(task.id)&&!row.editIssue&&
         (row.original||row.kind==='formula'&&row.quote.trim())&&(row.kind==='image'||task.mode==='redraw'),
         'INPUT','请选择当前底稿中可修改且未重复的条目。')
       seen.add(task.id)

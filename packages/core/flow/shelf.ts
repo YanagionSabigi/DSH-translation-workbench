@@ -18,7 +18,7 @@ type Binding={name:string,sub:string}
 export type Originals={text?:string|Uploaded,pdf?:{name:string,path:string},files?:Map<string,Uploaded>}
 // Both the project shelf and history skip editions until review registration commits.
 export const pendingVisual='.图文待登记'
-export const pendingEdition=(dir:string,name:string)=>name.startsWith('图文修订-')&&
+export const pendingEdition=(dir:string,name:string)=>/^图文(?:修订|初筛稿)-/.test(name)&&
   !!lstatSync(join(dir,pendingVisual),{throwIfNoEntry:false})
 const reserved=/^(con|prn|aux|nul|(?:com|lpt)[\d¹²³])(?:\.|$)/i
 const clean=(title:string)=>{

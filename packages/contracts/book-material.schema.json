@@ -1052,7 +1052,9 @@
                         "restore",
                         "decoration",
                         "uncertain",
-                        "realImage"
+                        "realImage",
+                        "screenPending",
+                        "model"
                       ]
                     },
                     "query": {

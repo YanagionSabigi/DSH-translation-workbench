@@ -87,7 +87,7 @@ export function scan(home:Home,{includeProofs=true}={}){
           if(group==='work'&&entry.name==='证据'){
             if(includeProofs)walk(dir,entry.name,'proof',0)
           }
-          else if(entry.name==='源码'&&label.startsWith('图文修订-'))continue
+          else if(entry.name==='源码'&&/^图文(?:修订|初筛稿)-/.test(label))continue
           else if(!/^(?:media|assets|images|node_modules|__pycache__|fonts|ocr|原图|上一版|重绘|候选|图文(?:工单|初筛)-[a-f0-9]+)$/i.test(entry.name))
             walk(dir,entry.name,group,depth-1)
           continue
@@ -104,7 +104,7 @@ export function scan(home:Home,{includeProofs=true}={}){
         }else if(group==='terms'){
           if(!glossary.test(name))continue
         }else if(group==='work'&&name==='审校建议.json')kind='review'
-        else if(group==='work'&&/^(我的意见|AI答复|审校决定|图文决定)\.json$/.test(name))kind='record'
+        else if(group==='work'&&/^(我的意见|AI答复|审校决定|图文决定|初筛记录)\.json$/.test(name))kind='record'
         else if(group==='work'&&glossary.test(name)&&termName.test(name)&&!/报告|校验|说明|日志|audit|report|summary|readme/i.test(name))kind='terms'
         else if(!doc.test(name))continue
         else if(group==='work'&&name==='核查清单.json')kind='issues'

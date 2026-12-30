@@ -1,5 +1,6 @@
 import React,{useRef,useState} from 'react'
-import type {ScreenFinding,VisualRow,VisualScreen} from '../../contracts/visual-review.ts'
+import {screenRecord,type ScreenChoice,type ScreenFinding,type VisualRow,type VisualScreen,type VisualState} from '../../contracts/visual-review.ts'
+import {saveAs} from '../studio/transfer.ts'
 import {evidenceText} from './VisualContent.tsx'
 import type {Selection} from './visual-progress.ts'
 
@@ -23,7 +24,30 @@ export function screenGroup(finding?:ScreenFinding){
 
 export function ScreenLabel({finding}:{finding:ScreenFinding}){
   const reason=evidenceText(finding.reason)
-  return <div className="v-screen-label"><b>{names[finding.kind]}</b>{reason&&<span>{reason}</span>}</div>
+  return <div className="v-screen-label"><b>{finding.action==='redraw'?'建议重绘':finding.action==='review'?'请复核':names[finding.kind]}</b>{reason&&<span>{reason}</span>}</div>
+}
+
+type PassFilter='screenPending'|'model'|'all'
+export function FirstPass({order,model,pending,disabled,filter,pick}:{
+  order:VisualScreen,model:VisualState['model'],pending:number,disabled:boolean,filter:string,pick:(filter:PassFilter)=>void,
+}){
+  const applied=Object.values(model??{})
+  const total=(mode:ScreenChoice['mode'])=>applied.filter(item=>item.mode===mode).length
+  function download(){
+    const json=JSON.stringify(screenRecord(order),null,2)+'\n'
+    saveAs(new Blob([json],{type:'application/json'}),'初筛记录-'+order.requestId.slice(0,8)+'.json')
+  }
+  return <div className="v-first-pass">
+    <div className="v-actions" role="group" aria-label="初筛结果">
+      <button type="button" disabled={disabled} aria-pressed={filter==='screenPending'}
+        onClick={()=>pick('screenPending')}>待我处理 <b>{pending}</b></button>
+      <button type="button" disabled={disabled} aria-pressed={filter==='model'}
+        onClick={()=>pick('model')}>模型已处理 <b>{applied.length}</b></button>
+      <button type="button" disabled={disabled} aria-pressed={filter==='all'} onClick={()=>pick('all')}>查看全部</button>
+      <button type="button" className="quiet" onClick={download}>下载初筛 JSON</button>
+    </div>
+    {applied.length>0&&<small>模型保留 {total('keep')}　还原 {total('restore')}　排除 {total('omit')}</small>}
+  </div>
 }
 
 type Props={
@@ -72,6 +96,7 @@ export function ScreenPanel({order,busy,eligible,selected,fill,read,cancel,selec
   const findings=Object.values(results)
   const count=(kind:ScreenFinding['kind'])=>findings.filter(f=>f.kind===kind).length
   return <div className="v-screen">
+    <small>这份答复只有分类。要生成正文副本，请重新初筛。</small>
     <small>初筛 {order.ids.length} 项　{(Object.keys(names) as ScreenFinding['kind'][]).filter(k=>count(k))
       .map(k=>names[k]+' '+count(k)).join(' · ')}</small>
     <div className="v-actions">

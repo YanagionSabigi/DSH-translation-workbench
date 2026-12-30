@@ -3,7 +3,7 @@ import type {Workbench} from '../contracts/model.ts'
 import {Guide} from './home/Guide.tsx'
 import {LoadedTools} from './LoadedTools.tsx'
 import {ModePicker,type Entry} from './flow/Start.tsx'
-import {workbenchSource} from '../contracts/portable.ts'
+import {workbenchRepository} from '../contracts/portable.ts'
 import {Desk} from './flow/Desk.tsx'
 
 export function Emblem() {
@@ -47,7 +47,7 @@ export function Home({client,full,widen}:{client:Workbench,full:boolean,widen:()
         <summary>设置与接口</summary>
         <LoadedTools home send={tools} session={session}/>
         <small>© 2026 YanagionSabigi · AGPL-3.0-only · 不提供担保 ·{' '}
-          <a href={workbenchSource} target="_blank" rel="noopener noreferrer">源码与许可</a>
+          <a title="公开仓库。本地 0.3.5 源码见同目录的源码包。" href={workbenchRepository} target="_blank" rel="noopener noreferrer">源码与许可</a>
         </small>
       </details>}
     </div>

@@ -6,23 +6,27 @@ import {fingerprint} from '../state.ts'
 import {archivedVisuals} from './visual-archive.ts'
 import {VisualProgressStore} from './visual-progress.ts'
 import {archivedScreens,issueScreen,readScreen,type StoredScreen} from './visual-screen.ts'
+import {prepareFirstPass} from './visual-first-pass.ts'
 import {digest} from '../files.ts'
 import {describe,type Home,type ProjectMaterials} from './materials.ts'
 import {evidence,visualInventory,visualSources,type Inventory} from './visual-inventory.ts'
 import {candidateFile,compileMath,graphicOnly,issueVisual,placeholderDecision,publishVisual,receiveVisual,revealOutput,reviewedOutput,storedAnswerDigest,uploadVisual,visualAnswerDigest,visualSignal,type StoredRound,type Output} from './visual-files.ts'
 
-type RecordState={number:number,choices:Record<string,VisualChoice>,translations?:VisualState['translations'],current?:StoredRound,published?:VisualPublication,screen?:StoredScreen}
+type RecordState={number:number,choices:Record<string,VisualChoice>,model?:VisualState['model'],translations?:VisualState['translations'],current?:StoredRound,published?:VisualPublication,screen?:StoredScreen}
 type RecordRow={revision:number,state:string,last_action:string}
 type Action=Exclude<VisualOperation,{kind:'open'|'submit'}>
 const expired='图文底稿、证据或审核记录已变化。请刷新后再操作。'
 const pending='请先完成本轮复核，或撤回尚未返回的请求。'
 const canRecover=(state:RecordState)=>!state.number&&!state.current&&!state.published&&
-  !Object.keys(state.choices).length&&!Object.keys(state.translations??{}).length
+  !Object.keys(state.choices).length&&!Object.keys(state.model??{}).length&&!Object.keys(state.translations??{}).length
+const effective=(state:RecordState)=>({...state.model,...state.choices})
+const busyRound=({current,translations}:RecordState)=>
+  current?.items.some(t=>!t.vote||t.vote==='redo'||needsTranslation(current,t,translations))
 const recheck=new Set<Action['kind']>(['recover','screen','readScreen','recoverScreen','omitDecorations','publish','request','retry','receive','upload'])
 
 function edit(home:Home,book:Inventory,state:RecordState,op:Action,library:ProjectMaterials,answerSha?:string){
   const {current,choices,translations}=state
-  const busy=current?.items.some(t=>!t.vote||t.vote==='redo'||needsTranslation(current,t,translations))
+  const busy=busyRound(state)
   const row=(id:string)=>{
     const item=book.rows.find(r=>r.id===id)
     ensure(item,'STALE',expired)
@@ -68,6 +72,7 @@ function edit(home:Home,book:Inventory,state:RecordState,op:Action,library:Proje
       return
     }
     ensure(!busy,'PENDING',pending)
+    if(state.model)delete state.model[r.id]
     if(!choice)delete choices[r.id]
     else if(choice.mode==='edit'){
       ensure(r.kind==='formula','INPUT','请选择一条公式进行编辑。')
@@ -90,16 +95,17 @@ function edit(home:Home,book:Inventory,state:RecordState,op:Action,library:Proje
   }
   if(op.kind==='recoverScreen'){
     ensure(!busy,'PENDING',pending)
-    const match=archivedScreens(home,book,choices,state.screen,{key:op.key,requestId:op.requestId}).matches[0]
+    const match=archivedScreens(home,book,effective(state),state.screen,{key:op.key,requestId:op.requestId}).matches[0]
     ensure(match,'STALE','初筛工单、答复或未审范围已变化，请刷新后核对。')
     state.screen=match.order
     return
   }
   if(op.kind==='omitDecorations'){
     ensure(!busy,'PENDING',pending)
+    ensure(!state.screen?.firstPass,'INPUT','已生成初筛结果，请在原清单中逐项改判。')
     const results=state.screen?.results
     const eligible=new Set(book.rows.filter(r=>r.kind==='image'&&!r.editIssue&&book.files.has(r.id)&&
-      !choices[r.id]&&results?.[r.id]?.kind==='decoration').map(r=>r.id))
+      !choices[r.id]&&!state.model?.[r.id]&&results?.[r.id]?.kind==='decoration').map(r=>r.id))
     ensure(op.ids.every(id=>eligible.delete(id)),'STALE','所选项目须为初筛标出的未审页饰或污渍。')
     for(const id of op.ids)choices[id]={mode:'omit'}
     delete state.published
@@ -108,7 +114,7 @@ function edit(home:Home,book:Inventory,state:RecordState,op:Action,library:Proje
   if(op.kind==='screen'){
     ensure(!busy,'PENDING',pending)
     ensure(!state.screen||state.screen.results,'PENDING','请先完成或取消当前初筛。')
-    state.screen=issueScreen(home,book,choices)
+    state.screen=issueScreen(home,book,effective(state))
     return
   }
   if(op.kind==='readScreen'||op.kind==='cancelScreen'){
@@ -122,20 +128,20 @@ function edit(home:Home,book:Inventory,state:RecordState,op:Action,library:Proje
   }
   if(op.kind==='request'){
     ensure(!busy,'PENDING',pending)
-    ensure(!op.items.some(t=>choices[t.id]),'INPUT','所选条目已有决定，请先撤销再要求改写。')
+    ensure(!op.items.some(t=>choices[t.id]||state.model?.[t.id]),'INPUT','所选条目已有决定，请先撤销再要求改写。')
     state.current=issueVisual(home,book,++state.number,op.items,undefined,op,translations)
     return
   }
   if(op.kind==='publish'){
     ensure(!busy||op.confirmedOnly&&book.render,'PENDING',pending)
-    if(!state.published)return publishVisual(home,book,choices,translations)
+    if(!state.published)return publishVisual(home,book,effective(state),translations,state.screen)
     return
   }
   if(op.kind==='upload'){
     const r=row(op.id)
     ensure(r.kind==='image'&&r.original&&!r.editIssue,'INPUT','上传替代图只适用于有原图的图片。')
     ensure(!busy,'PENDING',pending)
-    ensure(!choices[r.id],'INPUT','该条目已有决定，请先撤销再上传。')
+    ensure(!choices[r.id]&&!state.model?.[r.id],'INPUT','该条目已有决定，请先撤销再上传。')
     state.current=uploadVisual(home,r,++state.number,library.proof(home,op.key))
     return
   }
@@ -297,7 +303,7 @@ export class VisualReviews{
       const file=this.db.prepare('SELECT data FROM visual_outputs WHERE directory=?')
         .get(fingerprint([home.dir,state.published.directory]))
       const savedOutput:Output|undefined=file&&JSON.parse(String(file.data))
-      if(!savedOutput||placeholderDecision(state.choices,state.translations)||!reviewedOutput(home,savedOutput))delete state.published
+      if(!savedOutput||placeholderDecision(effective(state),state.translations)||!reviewedOutput(home,savedOutput))delete state.published
       else{
         revealOutput(home,savedOutput)
         // A legacy prompt could search the edited copy for pre-edit prose.
@@ -333,12 +339,34 @@ export class VisualReviews{
           const previous=state.current
           const mutation:Action=op.kind==='submit'?{kind:'request',token:op.token,...this.progress.forSubmission(scope,op.stamp)}:op
           output=edit(home,book,state,mutation,library,answerSha)
+          if(op.kind==='cancelScreen'){
+            // Restore access to the last frozen reply, but never replay its
+            // actions over subsequent human edits or pending annotations.
+            const last=this.db.prepare("SELECT result FROM visual_history WHERE scope=? AND "+
+              "json_extract(action,'$.kind') IN ('readScreen','recoverScreen') ORDER BY revision DESC LIMIT 1").get(scope)
+            const completed:StoredScreen|undefined=last&&JSON.parse(String(last.result))
+            if(completed?.firstPass)state.screen=completed
+          }
+          if((op.kind==='readScreen'||op.kind==='recoverScreen')&&state.screen?.firstPass){
+            const {model,queued}=prepareFirstPass(book,state.screen,state,this.progress.read(scope))
+            state.model={...state.model,...model}
+            this.progress.prefill(scope,queued,!busyRound(state))
+            delete state.published
+            try{output=publishVisual(home,book,effective(state),state.translations,state.screen,true)}
+            catch(error){
+              // Keep the recoverable decisions even when a missing asset or
+              // a complex caption blocks the copy. Never suppress a stale source.
+              if(!(error instanceof WorkbenchError)||!['MATH','IMAGE','INPUT','BOOK','SIZE'].includes(error.code))throw error
+              state.screen.problem=error.message
+            }
+          }
           if(op.kind==='submit'||reuse)this.progress.transfer(book,state.current!)
           if(mutation.kind==='cancel')this.progress.transfer(book,previous!,token(revision+1))
           if(recheck.has(mutation.kind))ensure(load().scope===scope,'STALE',expired)
           if(output){
             ensure(reviewedOutput(home,output),'STALE','保存时图文发生变化，请核对后重试。')
             state.published=output.publication
+            if(state.screen)delete state.screen.problem
             this.db.prepare('INSERT INTO visual_outputs VALUES(?,?,?)')
               .run(fingerprint([home.dir,state.published.directory]),state.published.file?.key??null,JSON.stringify(output))
           }
@@ -377,7 +405,7 @@ export class VisualReviews{
     const progress=this.progress.read(scope)
     const archives=canRecover(state)&&!progress?.items.length?archivedVisuals(home,book).map(item=>item.file):[]
     const archivePage=op.kind==='open'||op.kind==='screen'||op.kind==='cancelScreen'?
-      archivedScreens(home,book,state.choices,state.screen,{from:op.kind==='open'?op.screenFrom:undefined}):undefined
+      archivedScreens(home,book,effective(state),state.screen,{from:op.kind==='open'?op.screenFrom:undefined}):undefined
     const screenArchives=archivePage?.matches.map(m=>m.file)
     return {source,coverage,rows,skipped,badIndices,duplicateIds,token:token(revision),...state,
       ...(archivePage?.screenFrom?{screenFrom:archivePage.screenFrom}:{}),...(screenArchives?.length?{screenArchives}:{}),
