@@ -506,7 +506,7 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
             mark={choice=>void act({kind:'mark',id:row.id,choice})}
             upload={key=>void act({kind:'upload',id:row.id,key})}
             select={value=>{const next={...selected};if(value===undefined)delete next[row.id];else next[row.id]=value;chooseItems(next,row.id)}}/>)}
-        </div>:<div className="v-empty"><b>{kind==='screenPending'&&!pendingImages?'图片已全部处理':rows.length?'当前条件下没有匹配项':'此稿没有识别出图片或公式'}</b>
+        </div>:<div className="v-empty"><b>{kind==='screenPending'&&!pendingImages?screen?.problem?'请核对未能写入副本的图文':'图片已全部处理':rows.length?'当前条件下没有匹配项':'此稿没有识别出图片或公式'}</b>
           {rows.length?<button type="button" onClick={reset}>清除筛选</button>:
             <p>试试其他版本。若书中仍有图或公式，可用「生成全书清单」逐页核对。</p>}</div>}
       </>}

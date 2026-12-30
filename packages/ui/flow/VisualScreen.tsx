@@ -34,7 +34,7 @@ export function FirstPass({order,model,pending,disabled,filter,pick}:{
   const applied=Object.values(model??{})
   const total=(mode:ScreenChoice['mode'])=>applied.filter(item=>item.mode===mode).length
   function download(){
-    const json=JSON.stringify(screenRecord(order),null,2)+'\n'
+    const json=JSON.stringify(screenRecord(order))
     saveAs(new Blob([json],{type:'application/json'}),'初筛记录-'+order.requestId.slice(0,8)+'.json')
   }
   return <div className="v-first-pass">

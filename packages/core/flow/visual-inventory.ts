@@ -161,6 +161,7 @@ export function visualInventory(home:Home,key:string,origin?:Origin):Inventory{
       const missing=!media&&(item.kind==='image'||!!path),reason=flags(item,missing)
       const row:VisualRow={id,n,kind:item.kind,caption:item.caption,quote:item.quote,
         page:item.page,location:item.location,display:item.display,original:media?.item,missing,editIssue:item.editIssue,
+        replacementIssue:item.replacementIssue,
         syntax:item.kind==='formula'?'tex':undefined,reason,suggestion:'',suspect:!!item.suspect||!!reason}
       if(item.current_translation)row.current_translation=item.current_translation
       if(item.previous_translation)row.previous_translation=item.previous_translation

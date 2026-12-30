@@ -9,7 +9,7 @@ import {fileLimit,textLimit,type Material,type MaterialAction,type MaterialGroup
 import {digest,readPart,regular} from '../files.ts'
 import {fingerprint} from '../state.ts'
 import {isTemplateLogo,referenceBytes} from './bundled.ts'
-import {child,pendingEdition,type ProjectShelf} from './shelf.ts'
+import {child,pendingEdition,visualEdition,type ProjectShelf} from './shelf.ts'
 import {zoteroSnapshot} from '../../contracts/reader-sources.ts'
 
 export type Home=NonNullable<ReturnType<ProjectShelf['project']>>
@@ -87,7 +87,7 @@ export function scan(home:Home,{includeProofs=true}={}){
           if(group==='work'&&entry.name==='证据'){
             if(includeProofs)walk(dir,entry.name,'proof',0)
           }
-          else if(entry.name==='源码'&&/^图文(?:修订|初筛稿)-/.test(label))continue
+          else if(entry.name==='源码'&&visualEdition(label))continue
           else if(!/^(?:media|assets|images|node_modules|__pycache__|fonts|ocr|原图|上一版|重绘|候选|图文(?:工单|初筛)-[a-f0-9]+)$/i.test(entry.name))
             walk(dir,entry.name,group,depth-1)
           continue

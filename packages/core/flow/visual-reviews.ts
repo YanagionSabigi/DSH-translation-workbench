@@ -24,7 +24,7 @@ const busyRound=({current,translations}:RecordState)=>
   current?.items.some(t=>!t.vote||t.vote==='redo'||needsTranslation(current,t,translations))
 const recheck=new Set<Action['kind']>(['recover','screen','readScreen','recoverScreen','omitDecorations','publish','request','retry','receive','upload'])
 
-function edit(home:Home,book:Inventory,state:RecordState,op:Action,library:ProjectMaterials,answerSha?:string){
+function edit(home:Home,book:Inventory,state:RecordState,op:Action,library:ProjectMaterials,expectedSha:(requestId:string)=>string|undefined,answerSha?:string){
   const {current,choices,translations}=state
   const busy=busyRound(state)
   const row=(id:string)=>{
@@ -95,7 +95,7 @@ function edit(home:Home,book:Inventory,state:RecordState,op:Action,library:Proje
   }
   if(op.kind==='recoverScreen'){
     ensure(!busy,'PENDING',pending)
-    const match=archivedScreens(home,book,effective(state),state.screen,{key:op.key,requestId:op.requestId}).matches[0]
+    const match=archivedScreens(home,book,effective(state),state.screen,expectedSha,{key:op.key,requestId:op.requestId}).matches[0]
     ensure(match,'STALE','初筛工单、答复或未审范围已变化，请刷新后核对。')
     state.screen=match.order
     return
@@ -290,6 +290,12 @@ export class VisualReviews{
     const {scope,rows,coverage,source,skipped,badIndices,duplicateIds}=book
     const token=(revision:number)=>fingerprint([scope,revision])
     const get=()=>this.db.prepare('SELECT revision,state,last_action FROM visual_reviews WHERE scope=?').get(scope) as RecordRow|undefined
+    const expectedSha=(requestId:string)=>{
+      const prior=this.db.prepare("SELECT json_extract(result,'$.taskSha') AS sha FROM visual_history WHERE scope=? "+
+        "AND json_extract(action,'$.kind') IN ('screen','recoverScreen') AND json_extract(result,'$.requestId')=? ORDER BY revision LIMIT 1")
+        .get(scope,requestId)
+      if(prior?.sha)return String(prior.sha)
+    }
     const saved=get()
     let revision=saved?.revision??0
     const state:RecordState=saved?JSON.parse(saved.state):{number:0,choices:{}}
@@ -338,7 +344,8 @@ export class VisualReviews{
           }
           const previous=state.current
           const mutation:Action=op.kind==='submit'?{kind:'request',token:op.token,...this.progress.forSubmission(scope,op.stamp)}:op
-          output=edit(home,book,state,mutation,library,answerSha)
+          output=edit(home,book,state,mutation,library,expectedSha,answerSha)
+          if(op.kind==='screen'&&state.screen)state.screen.progressStamp=this.progress.read(scope)?.stamp
           if(op.kind==='cancelScreen'){
             // Restore access to the last frozen reply, but never replay its
             // actions over subsequent human edits or pending annotations.
@@ -348,9 +355,11 @@ export class VisualReviews{
             if(completed?.firstPass)state.screen=completed
           }
           if((op.kind==='readScreen'||op.kind==='recoverScreen')&&state.screen?.firstPass){
-            const {model,queued}=prepareFirstPass(book,state.screen,state,this.progress.read(scope))
+            const draft=this.progress.forScreen(scope,state.screen.ids)
+            const {model,queued}=prepareFirstPass(book,state.screen,state,draft)
             state.model={...state.model,...model}
-            this.progress.prefill(scope,queued,!busyRound(state))
+            const focus=!busyRound(state)&&draft?.stamp===state.screen.progressStamp
+            this.progress.prefill(scope,draft,queued,focus)
             delete state.published
             try{output=publishVisual(home,book,effective(state),state.translations,state.screen,true)}
             catch(error){
@@ -405,7 +414,7 @@ export class VisualReviews{
     const progress=this.progress.read(scope)
     const archives=canRecover(state)&&!progress?.items.length?archivedVisuals(home,book).map(item=>item.file):[]
     const archivePage=op.kind==='open'||op.kind==='screen'||op.kind==='cancelScreen'?
-      archivedScreens(home,book,effective(state),state.screen,{from:op.kind==='open'?op.screenFrom:undefined}):undefined
+      archivedScreens(home,book,effective(state),state.screen,expectedSha,{from:op.kind==='open'?op.screenFrom:undefined}):undefined
     const screenArchives=archivePage?.matches.map(m=>m.file)
     return {source,coverage,rows,skipped,badIndices,duplicateIds,token:token(revision),...state,
       ...(archivePage?.screenFrom?{screenFrom:archivePage.screenFrom}:{}),...(screenArchives?.length?{screenArchives}:{}),

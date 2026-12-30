@@ -41,6 +41,8 @@ export function prepareFirstPass(book:Inventory,order:VisualScreen,state:Decisio
     if(state.choices[id]||state.model?.[id]||state.translations?.[id]||occupied.has(id)||finding.action==='review')continue
     const source={requestId,kind:finding.kind,reason:finding.reason}
     try{
+      if((finding.action==='restore'||finding.action==='omit')&&row.replacementIssue)
+        throw new WorkbenchError('IMAGE',row.replacementIssue)
       if(finding.action==='redraw')queued.push({id,note:finding.note,mode:'redraw'})
       else if(finding.action==='restore')
         model[id]={...source,mode:'restore',candidate:restored(row,finding,book.coverage==='markdown')}

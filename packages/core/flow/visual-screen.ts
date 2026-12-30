@@ -13,7 +13,7 @@ import {visualChat,freshVisual,saveVisualJson,projectPath} from './visual-files.
 import type {Inventory} from './visual-inventory.ts'
 import {orderFiles} from './visual-archive.ts'
 
-export type StoredScreen=VisualScreen&{taskSha:string}
+export type StoredScreen=VisualScreen&{taskSha:string,progressStamp?:string}
 
 function screenItems(book:Inventory,choices:Readonly<Record<string,unknown>>){
   return book.rows.flatMap(row=>{
@@ -87,7 +87,7 @@ export function readScreen(home:Home,order:StoredScreen,manual?:string){
 
 // Recover only original work orders for the exact unreviewed occurrences.
 // Never follow a path supplied in a task or import a previous human decision.
-export function archivedScreens(home:Home,book:Inventory,choices:Readonly<Record<string,unknown>>,active?:StoredScreen,
+export function archivedScreens(home:Home,book:Inventory,choices:Readonly<Record<string,unknown>>,active:StoredScreen|undefined,expectedSha:(requestId:string)=>string|undefined,
   {from,key,requestId:target}:{from?:string,key?:string,requestId?:string}={}){
   const matches:{file:NonNullable<VisualState['screenArchives']>[number],order:StoredScreen}[]=[]
   let screenFrom:string|undefined
@@ -116,6 +116,10 @@ export function archivedScreens(home:Home,book:Inventory,choices:Readonly<Record
       const requestId=id.parse(taskData.request_id)
       const workflow=taskData.workflow==='draft-v1'?'draft-v1':undefined
       if(target&&requestId!==target||name!=='图文初筛-'+requestId.replaceAll('-','').slice(0,16))continue
+      // A local issuance or earlier import fixes the protocol for this ID.
+      // A project copied without its database still needs the full file check.
+      const recorded=expectedSha(requestId)
+      if(recorded&&recorded!==file.sha)continue
       const original=initialTask(book,requestId,items,workflow)
       if(file.sha!==hash(JSON.stringify(original,null,2)+'\n'))continue
       // Verify the original task again at read time. Unrelated replies cost no read budget.

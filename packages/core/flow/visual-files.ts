@@ -29,8 +29,8 @@ function fresh(root:string,name:string){
   mkdirSync(join(root,name))
   return child(root,name)
 }
-function save(path:string,data:unknown){
-  const value=JSON.stringify(data,null,2)+'\n'
+function save(path:string,data:unknown,compact=false){
+  const value=compact?JSON.stringify(data):JSON.stringify(data,null,2)+'\n'
   ensure(Buffer.byteLength(value)<=textLimit,'SIZE','图文文件过大，请缩小本轮范围。')
   writeFileSync(path,value,{flag:'wx'})
   return hash(value)
@@ -461,11 +461,11 @@ export function publishVisual(home:Home,book:Inventory,choices:PublicationChoice
     ensure(at===book.rows.length&&Buffer.byteLength(output.text)<=visualSourceLimit,'SIZE','请核对稿件范围和大小后再另存。')
   }else for(const row of book.rows)if(choices[row.id]||translations[row.id]?.vote==='approve')apply(row)
   ensure(matched===approved,'STALE','无法定位已批准的译文，请重新核对。')
-  const manifest=save(join(base,'图文决定.json'),{source:book.source.path,sha256:book.sha,coverage:book.coverage,decisions})
+  const manifest=save(join(base,'图文决定.json'),{source:book.source.path,sha256:book.sha,coverage:book.coverage,decisions},screen?.firstPass)
   checks.push({path:'图文决定.json',group:'record',sha:manifest})
   if(screen?.firstPass){
     const path='初筛记录.json'
-    checks.push({path,group:'record',sha:save(join(base,path),screenRecord(screen))})
+    checks.push({path,group:'record',sha:save(join(base,path),screenRecord(screen),true)})
   }
   const publication:VisualPublication={directory,...(automatic?{screen:true}:{})}
   if(output){

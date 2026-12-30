@@ -199,7 +199,7 @@ test('recovered orders distinguish a legacy labels-only response from an executa
   writeFileSync(file,JSON.stringify({request_id:order.requestId,items}))
   assert.equal(p.open().screenArchives,undefined)
   writeFileSync(file,JSON.stringify({request_id:order.requestId,items:items.map(({id,kind,reason})=>({id,kind,reason}))}))
-  assert.equal(p.open().screenArchives!.length,1)
+  assert.equal(p.open().screenArchives,undefined)
   writeFileSync(taskPath,original)
   writeFileSync(file,JSON.stringify({request_id:order.requestId,items}))
   const match=p.open().screenArchives![0]
@@ -317,4 +317,82 @@ test('legitimate inequalities survive the markup check but markup in a transcrip
   const draft=readFileSync(join(p.cwd,result.published!.file!.path),'utf8')
   assert.ok(draft.includes('a<b, c>d')&&draft.includes('0 < x < 1, y > 0'))
   assert.doesNotMatch(draft,/span style/)
+})
+
+test('a recovered legacy task stays label-only if the files later claim first-pass support',async t=>{
+  const p=await setup(t),first=p.start(),order=first.screen!
+  const stopped=p.run({kind:'cancelScreen',token:first.token})
+  const old='11111111-1111-4111-8111-111111111111',dir=join(p.chat,'图文初筛-'+old.replaceAll('-','').slice(0,16))
+  mkdirSync(dir)
+  const {workflow,...legacy}=json(join(p.cwd,order.directory,'初筛任务.json'))
+  const items=examples(order.ids)
+  legacy.request_id=old
+  const task=join(dir,'初筛任务.json'),reply=join(dir,'初筛答复.json')
+  writeFileSync(task,JSON.stringify(legacy,null,2)+'\n')
+  writeFileSync(reply,JSON.stringify({request_id:old,items:items.map(({id,kind,reason})=>({id,kind,reason}))}))
+  const key=p.open().screenArchives![0].key
+  const labels=p.run({kind:'recoverScreen',token:stopped.token,key,requestId:old})
+  assert.equal(labels.published,undefined)
+  assert.equal(labels.screen!.firstPass,undefined)
+  const again=p.start(labels)
+  const {items:tasks,...base}=legacy
+  writeFileSync(task,JSON.stringify({...base,workflow,items:tasks},null,2)+'\n')
+  writeFileSync(reply,JSON.stringify({request_id:old,items}))
+  assert.equal(p.open().screenArchives,undefined)
+  assert.throws(()=>p.run({kind:'recoverScreen',token:again.token,requestId:old,key}),/已变化/)
+  assert.deepEqual(p.open().choices,{})
+  assert.equal(p.open().published,undefined)
+})
+
+test('a newly saved reading position without selections survives a reply received in another window',async t=>{
+  const p=await setup(t),sent=p.start(),other=p.open(),ids=sent.screen!.ids
+  const view={page:0,anchor:ids[6],query:'海港',filter:'image' as const,suspects:true,compare:false}
+  p.save(other,{put:[],remove:[],view,imageNote:'',formulaNote:''})
+  const received=p.send(sent,examples(ids))
+  assert.deepEqual(received.progress!.view,view)
+  assert.equal(received.progress!.items.length,1)
+  assert.deepEqual(p.open().progress,received.progress)
+})
+
+test('rerunning the model replaces untouched redraw notes but keeps an edited selection',async t=>{
+  const p=await setup(t),start=p.start(),ids=start.screen!.ids
+  const redraw=examples(ids)
+  redraw[6]={...redraw[5],id:ids[6]}
+  const first=p.send(start,redraw),progress=first.progress!
+  p.save(first,{stamp:progress.stamp,view:progress.view,imageNote:'',formulaNote:'',remove:[],
+    put:[{id:ids[6],note:'请按原图重绘',mode:'redraw'}]})
+  await p.resume()
+  const second=p.start()
+  const result=p.send(second,second.screen!.ids.map(id=>({id,kind:'image',action:'keep',reason:'清晰无字的示意图'})))
+  assert.equal(result.model![ids[5]]?.mode,'keep')
+  assert.equal(result.model![ids[6]],undefined)
+  assert.deepEqual(result.progress!.items,[{id:ids[6],note:'请按原图重绘',mode:'redraw'}])
+  assert.ok(result.published?.file)
+})
+
+test('a complex caption holds just its own item for review, with the rest of the draft ready',async t=>{
+  const p=await setup(t,[main,{...image(1),caption:'潮位',image_caption:'上游观测点'},image(2)])
+  const start=p.start(),[a,b]=start.screen!.ids
+  const state=p.send(start,[{id:a,kind:'decoration',action:'omit',reason:'页眉'},
+    {id:b,kind:'formula',action:'restore',reason:'等式',expression:'x=1'}])
+  assert.equal(state.model![a],undefined)
+  assert.match(state.screen!.issues![a],/图注/)
+  assert.equal(state.model![b].mode,'restore')
+  assert.equal(state.screen!.problem,undefined)
+  const draft=readFileSync(join(p.cwd,state.published!.file!.path),'utf8')
+  assert.ok(draft.includes('上游观测点')&&draft.includes('潮位')&&draft.includes('x=1'))
+})
+
+test('a tightly encoded snapshot remains reusable after the model result is overridden',async t=>{
+  const p=await setup(t,[main,image(1)]),start=p.start(),id=start.screen!.ids[0]
+  const items=[{id,kind:'table',action:'restore',reason:'时刻表',header:false,rows:[['一','二'],['三','四']]}]
+  const result=p.send(start,items)
+  const edited=p.run({kind:'mark',id,token:result.token,choice:{mode:'keep'}})
+  const updated=p.run({kind:'publish',token:edited.token})
+  const expected=JSON.stringify({request_id:start.screen!.requestId,items})
+  for(const state of [result,updated]){
+    const snapshot=readFileSync(join(p.cwd,state.published!.directory,'初筛记录.json'),'utf8')
+    assert.ok(Buffer.byteLength(snapshot)<=Buffer.byteLength(expected))
+    assert.deepEqual(JSON.parse(snapshot),JSON.parse(expected))
+  }
 })

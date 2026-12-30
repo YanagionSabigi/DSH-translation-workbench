@@ -110,7 +110,7 @@ export type VisualOperation=z.infer<typeof operation>
 export type VisualRow={
   id:string,n:number,kind:'image'|'formula',page:number|null,location:string,quote:string,
   caption:string,reason:string,suggestion:string,suspect:boolean,display:boolean,
-  original?:Material,syntax?:'tex'|'typst',missing?:boolean,editIssue?:string,
+  original?:Material,syntax?:'tex'|'typst',missing?:boolean,editIssue?:string,replacementIssue?:string,
   current_translation?:string,previous_translation?:string,
 }
 export type Drawing={kind:z.infer<typeof drawing>,source:Material,sha:string}

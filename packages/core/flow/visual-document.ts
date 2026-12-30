@@ -14,7 +14,7 @@ export type Occurrence=Partial<Translation>&{
   kind:'image'|'formula',page:number|null,location:string,quote:string,caption:string,
   display:boolean,source?:Asset,reason?:string,suspect?:boolean,syntax?:'tex'|'typst',editIssue?:string,
   context?:string,position?:TextPosition,mirrors?:TextPosition[],attribute?:'title'|'alt'|'both',
-  captionPart?:boolean,inlineCaption?:string,
+  captionPart?:boolean,inlineCaption?:string,replacementIssue?:string,
 }
 export type TextReplacement={content:string,rows?:string[][],header?:boolean,caption:string}
 export type Replacement={
@@ -254,9 +254,10 @@ export function visitBook(book:Book,visit:Visit,translations?:Translations){
         }
         else if(result?.asset)p.asset={...a,...result.asset}
       }else if(a){
-        const result=apply({kind:'image',page:a.page??page,location,display:false,quote:a.alt??'',caption:'',source:a})
-        if(result?.text||result?.omit)
-          ensure(!p.note&&!p.label&&!p.text?.trim()&&!assetsOnly,'IMAGE','这处图片还包含正文、注释或公式附属内容，请先拆分后再处理。')
+        const replacementIssue=p.note||p.label||p.text?.trim()||assetsOnly?
+          '这处图片还包含正文、注释或公式附属内容，请先拆分后再处理。':undefined
+        const result=apply({kind:'image',page:a.page??page,location,display:false,quote:a.alt??'',caption:'',source:a,replacementIssue})
+        if((result?.text||result?.omit)&&replacementIssue)throw new WorkbenchError('IMAGE',replacementIssue)
         if(result?.omit)return false
         if(result?.text){
           inlineText(result.text)
@@ -311,7 +312,12 @@ export function visitBook(book:Book,visit:Visit,translations?:Translations){
         if(caption&&caption===block.image_caption)fields.push({path:[...root,'image_caption']})
         if(caption&&caption===a?.alt)fields.push({path:[...root,'asset','alt']})
         const [position,...mirrors]=fields
-        const result=visit({kind:'image',page,location,display:true,source:a,caption,inlineCaption:label,quote:a?.alt??'',suspect,reason,
+        const labels=[block.caption,block.image_caption,label].flatMap(value=>typeof value==='string'&&value.trim()?[captionText(value)]:[])
+        const distinct=new Set(labels).size>1||block.inline.some(p=>p.asset)
+        const hasNotes=block.inline.some(p=>p.note||p.label)
+        const tableIssue=block.rows?.length||block.column_labels?.length?'这张图片已有表格内容，请先单独保留原表格。':undefined
+        const replacementIssue=tableIssue??(distinct||hasNotes?complexCaption:undefined)
+        const result=visit({kind:'image',page,location,display:true,source:a,caption,inlineCaption:label,quote:a?.alt??'',suspect,reason,replacementIssue,
           context:caption,position,mirrors,...(caption===label?single(block.inline):undefined)})
         let kept=false,edited=false
         block.inline=parts(block.inline,page,location+' · 图注',inline,item=>{
@@ -326,14 +332,10 @@ export function visitBook(book:Book,visit:Visit,translations?:Translations){
         if(result?.omit||result?.text||result?.caption!==undefined)
           ensure(!edited&&!(kept&&(result.omit||result.text||newCaption)),
             'IMAGE','图注中的内容也有独立决定，请先撤销其中一项，避免覆盖。')
-        if(result?.omit||result?.text)
-          ensure(!block.rows?.length&&!block.column_labels?.length,'IMAGE','这张图片已有表格内容，请先单独保留原表格。')
-        if(result?.omit||result?.text||newCaption){
-          const labels=[block.caption,block.image_caption,label].flatMap(value=>typeof value==='string'&&value.trim()?[captionText(value)]:[])
-          ensure(new Set(labels).size<=1&&!block.inline.some(p=>p.asset),'IMAGE',complexCaption)
-        }
+        if((result?.omit||result?.text)&&tableIssue)throw new WorkbenchError('IMAGE',tableIssue)
+        if(result?.omit||result?.text||newCaption)ensure(!distinct,'IMAGE',complexCaption)
         if(result?.omit){
-          ensure(!block.inline.some(p=>p.note||p.label),'IMAGE',complexCaption)
+          ensure(!hasNotes,'IMAGE',complexCaption)
           shift--
           return []
         }
@@ -423,11 +425,12 @@ export function visitMarkdown(text:string,visit:Visit,fragment=false){
       const standalone=standaloneFigure(m.index,m.index+m[0].length)
       const start=offset+m.index+(title?m[0].lastIndexOf('"')-title.length:2)
       const shared=!!title&&title===alt,altStart=offset+m.index+2
-      const result=visit({kind:'image',page:null,location:section,display:standalone,source:{path:quoted||plain,alt},
+      const replacementIssue=/\[\^[^\]]+\]/.test(title||alt)?complexCaption:undefined
+      const result=visit({kind:'image',page:null,location:section,display:standalone,source:{path:quoted||plain,alt},replacementIssue,
         caption:title||alt,quote:alt,context:title||alt,attribute:shared?'both':title?'title':'alt',
         position:{start,end:start+(title||alt).length},mirrors:shared?[{start:altStart,end:altStart+alt.length}]:undefined})
-      if(result?.text||result?.omit||result?.caption!==undefined)
-        ensure(!/\[\^[^\]]+\]/.test(title||alt),'IMAGE',complexCaption)
+      if((result?.text||result?.omit||result?.caption!==undefined)&&replacementIssue)
+        throw new WorkbenchError('IMAGE',replacementIssue)
       if(result?.text){
         if(!standalone)inlineText(result.text)
         out+=standalone?markdownText(result.text).replace(/\r\n?|\n/g,newline):markdownCell(result.text.content,true)
