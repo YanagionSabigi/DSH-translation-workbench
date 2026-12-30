@@ -515,6 +515,10 @@
                     "kind": {
                       "type": "string",
                       "const": "open"
+                    },
+                    "screenFrom": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{16}$"
                     }
                   },
                   "required": [
@@ -749,6 +753,9 @@
                     },
                     "key": {
                       "$ref": "#/$defs/__schema1"
+                    },
+                    "requestId": {
+                      "$ref": "#/$defs/__schema0"
                     }
                   },
                   "required": [

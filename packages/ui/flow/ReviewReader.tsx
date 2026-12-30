@@ -114,6 +114,11 @@ function Rows({library:l,file,sheet,open,state,useBasis}:{
   const at=rows.findIndex(r=>r.id===picked),row=rows[at]
   const nextId=at>=0?rows[at+1]?.id:undefined
   function reset(){go(0);choose('')}
+  function closeDetail(){
+    // Saving before a jump can remove earlier rows from the current filter.
+    if(at>=0)go(Math.floor(at/12))
+    choose('')
+  }
   function move(n:number){if(n>=0&&n<rows.length){go(Math.floor(n/12));choose(rows[n].id)}}
   const advance=at>=0?(informEnd?:boolean)=>{
     if(nextId){
@@ -131,17 +136,17 @@ function Rows({library:l,file,sheet,open,state,useBasis}:{
       onChange={e=>{search(e.target.value);reset()}}/>
     {row?<section className="q-review-detail q-focus" key={row.id}>
       <div className="q-detail-head">
-        <button type="button" className="quiet q-back-list" disabled={ctx.busy} onClick={()=>ctx.guard(()=>choose(''))}>
+        <button type="button" className="quiet q-back-list" disabled={ctx.busy} onClick={()=>ctx.guard(closeDetail)}>
           <Mini name="back"/>返回列表
         </button>
         <span className="q-detail-source" title={file.path}>{versionLabel(file)?.title??editionName(file)}</span>
-        <button type="button" className="quiet" disabled={ctx.busy} onClick={()=>ctx.guard(()=>choose(''))}>收起</button>
+        <button type="button" className="quiet" disabled={ctx.busy} onClick={()=>ctx.guard(closeDetail)}>收起</button>
       </div>
       <b>{row.location}</b>
       <Comparison before={row.before} after={row.proposal}/>
       <Dialogue row={row} includeContext/>
       <ChoiceFields ctx={ctx} row={row} onNext={nextId||ctx.autoNext?advance:undefined}/>
-      <Move jumpLabel="跳至审校条目" busy={ctx.busy} guard={ctx.guard} at={at} total={rows.length} go={move} close={()=>choose('')}/>
+      <Move jumpLabel="跳至审校条目" busy={ctx.busy} guard={ctx.guard} at={at} total={rows.length} go={move} close={closeDetail}/>
     </section>:<>
       <small>{rows.length} / {sheet.rows.length} 项{sheet.basis?' · '+sheet.basis:''}{!sheet.basis||!sheet.basis_sha256?' · 应用前需确认底稿':''}</small>
       <div className="q-editions q-notes">

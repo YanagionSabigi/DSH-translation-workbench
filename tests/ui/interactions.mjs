@@ -62,6 +62,20 @@ test('review page and item pickers navigate the filtered rows and guard unsaved 
   await page.locator('.q-note').first().click()
   assert.equal(await jump.locator('option').count(),11)
   assert.ok(await page.locator('.q-move').evaluate(e=>e.scrollWidth<=e.clientWidth+1))
+  // Persisting a vote removes it from the pending filter, shifting row 13 onto page 1.
+  await click('返回列表')
+  await label('搜索审校建议').fill('')
+  await label('按审阅状态筛选').selectOption('pending')
+  await page.locator('.q-note').first().click()
+  await click('手动改译文')
+  await label('我的译文').fill('新校润稿')
+  await jump.selectOption('13')
+  await click('保存并继续')
+  await page.getByText('位置 13',{exact:true}).waitFor()
+  assert.equal(await jump.inputValue(),'12')
+  await click('返回列表')
+  assert.equal(await picker.inputValue(),'1')
+  await page.locator('.q-note').filter({hasText:'位置 13'}).waitFor()
 })
 
 for(const terms of [true,false]){

@@ -16,6 +16,7 @@ import {tools} from '../../core/tool-environment.ts'
 import {fingerprint} from '../../core/state.ts'
 import {PublicationService} from '../../core/publication.ts'
 import {ExecutionService} from './service.ts'
+import {VisualTransfers} from './visual-transfer.ts'
 
 export default class WorkbenchHost extends TypertRemoteService {
   static inject = ['llm','agents','sessions','workspaceRegistry','agentDefaultModel']
@@ -37,10 +38,12 @@ export default class WorkbenchHost extends TypertRemoteService {
     this.mode = mode
     this.route=new AsyncLocalStorage()
     this.publishers=new Map()
+    this.transfers=new VisualTransfers()
     const live=mode!=='fixture'
     this.engine={live,target:()=>this.route.getStore()?.target,timeoutMs:600000,
       model:mode==='dsh-agent'?bookAgent(ctx,()=>this.route.getStore()):undefined}
     ctx.on('dispose',async()=>{
+      this.transfers.close()
       try {await Promise.all([this.textProjects?.service.idle(),...[...this.publishers.values()].map(p=>p.publisher.close())])}
       finally {for(const p of this.publishers.values())p.unlock();this.textProjects?.release()}
     })
@@ -113,6 +116,11 @@ export default class WorkbenchHost extends TypertRemoteService {
       throw new WorkbenchError('SESSION','会话或工作区已变化，请核对主目录并重新打开工作台。')
     // A draft check needs no book scan and must not create a publication store.
     if(req.type==='workspace-check.v1')return true
+    if(req.type==='visual-part.v1'){
+      const result=this.transfers.accept(binding,req)
+      if(!result.request)return result
+      req=result.request
+    }
     const {path}=workspace
     const local=this.mode!=='session'&&relative(join(process.cwd(),'deepseek-harness','default-workspace'),path)===''
     const key=workspacePathKey(path)
@@ -146,7 +154,7 @@ export default class WorkbenchHost extends TypertRemoteService {
       const raw=JSON.parse(body)
       const envelope=raw?.type==='session.v1'?raw:undefined
       const req=envelope?envelope.body:raw
-      const book=['workspace.v1','workspace-check.v1','book-draft.v1','book-material.v1','publication.v1','studio.v1','flow.v1'].includes(req?.type)
+      const book=['workspace.v1','workspace-check.v1','book-draft.v1','book-material.v1','visual-part.v1','publication.v1','studio.v1','flow.v1'].includes(req?.type)
       const data=req?.type==='tools.v1'?tools.dispatch(req):book
         ?await this.dispatchBook(req,envelope?.session,envelope?.binding):this.dispatchText(req)
       return JSON.stringify({ok:true, data})

@@ -90,7 +90,7 @@ function edit(home:Home,book:Inventory,state:RecordState,op:Action,library:Proje
   }
   if(op.kind==='recoverScreen'){
     ensure(!busy,'PENDING',pending)
-    const match=archivedScreens(home,book,choices,state.screen,op.key)[0]
+    const match=archivedScreens(home,book,choices,state.screen,{key:op.key,requestId:op.requestId}).matches[0]
     ensure(match,'STALE','初筛工单、答复或未审范围已变化，请刷新后核对。')
     state.screen=match.order
     return
@@ -376,9 +376,11 @@ export class VisualReviews{
     }
     const progress=this.progress.read(scope)
     const archives=canRecover(state)&&!progress?.items.length?archivedVisuals(home,book).map(item=>item.file):[]
-    const screenArchives=op.kind==='open'||op.kind==='screen'||op.kind==='cancelScreen'?
-      archivedScreens(home,book,state.choices,state.screen).map(m=>m.file):[]
+    const archivePage=op.kind==='open'||op.kind==='screen'||op.kind==='cancelScreen'?
+      archivedScreens(home,book,state.choices,state.screen,{from:op.kind==='open'?op.screenFrom:undefined}):undefined
+    const screenArchives=archivePage?.matches.map(m=>m.file)
     return {source,coverage,rows,skipped,badIndices,duplicateIds,token:token(revision),...state,
-      ...(screenArchives.length?{screenArchives}:{}),...(progress?{progress}:{}),...(archives.length?{archives}:{})}
+      ...(archivePage?.screenFrom?{screenFrom:archivePage.screenFrom}:{}),...(screenArchives?.length?{screenArchives}:{}),
+      ...(progress?{progress}:{}),...(archives.length?{archives}:{})}
   }
 }

@@ -131,6 +131,7 @@ await withWeb({port:17379,testId},async page=>{
     await label('工作区文件夹').setInputFiles(folder)
     await ready('输出为 EPUB')
     await click('历史版本')
+    await app.locator('.q-archive > summary').click()
     await ready('下载双语缓存')
     assert.deepEqual(problem,[])
     console.log('PASS | folder unchanged, no retranslation, review preview, manual alignment, reopen.')

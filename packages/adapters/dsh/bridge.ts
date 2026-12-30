@@ -1,6 +1,9 @@
 import {sha256} from '@noble/hashes/sha2.js'
 import {bytesToHex} from '@noble/hashes/utils.js'
 import {workspacePathKey} from './workspace.ts'
+import type {VisualPart} from './visual-transfer.ts'
+import {blockBytes,textLimit} from '../../contracts/publication.ts'
+import {encode} from '../../ui/edition-file.ts'
 import type {MaterialRequest} from '../../contracts/book-material.ts'
 import type {DraftRequest} from '../../contracts/book-draft.ts'
 import type {SessionAccess,SessionRequest,SessionInfo,WorkspaceBinding} from '../../contracts/session.ts'
@@ -37,6 +40,27 @@ export function createClient(run: Remote,scope?:Scope): Workbench {
     return false
   }
   async function request(payload: BookRequest | ToolRequest | ApiRequest) {
+    if(scope&&payload.type==='book-material.v1'&&payload.action.command==='visual'){
+      const {key,operation}=payload.action
+      if((operation.kind==='readScreen'&&operation.reply!==undefined||operation.kind==='omitDecorations')&&
+        JSON.stringify(operation).length>220000){
+        const text=operation.kind==='readScreen'?operation.reply!:JSON.stringify(operation.ids)
+        const bytes=new TextEncoder().encode(text),size=bytes.length
+        if(size>textLimit)throw Error('图文数据过大，请检查文件和初筛范围。')
+        const digest=bytesToHex(sha256(bytes))
+        for(let offset=0;offset<size;offset+=blockBytes){
+          check()
+          const part=bytes.subarray(offset,offset+blockBytes)
+          const result=await dispatch({type:'visual-part.v1',source:payload.source,key,token:operation.token,
+            kind:operation.kind,sha256:digest,size,offset,data:encode(part)})
+          if(offset+part.length===size)return result
+          if(result?.received!==offset+part.length)throw Error('图文传输中断，请重新选择。')
+        }
+      }
+    }
+    return dispatch(payload)
+  }
+  async function dispatch(payload:BookRequest|ToolRequest|ApiRequest|VisualPart){
     const envelope:SessionRequest|typeof payload=scope?{type:'session.v1',session:scope.id,binding:workspace?.binding,body:payload}:payload
     const reply = await run(JSON.stringify(envelope))
     if (!reply.ok || !reply.value) throw Error('连接已中断，请刷新并核对任务记录。')

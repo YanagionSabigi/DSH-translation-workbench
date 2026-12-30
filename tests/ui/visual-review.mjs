@@ -767,7 +767,7 @@ test('a valid file delivered while the review was closed appears on return witho
 })
 
 test('after a missing reply, an exact checked screen file can be chosen and decorations excluded only on confirmation',async t=>{
-  const {click,label,button,page,card,v}=await setup(t,590)
+  const {click,label,button,page,card,v,b}=await setup(t,590)
   const progress=page.getByRole('status',{name:'全书进度'})
   assert.deepEqual(await progress.locator('b').allTextContents(),['0','4'])
   await click('模型初筛')
@@ -783,6 +783,10 @@ test('after a missing reply, an exact checked screen file can be chosen and deco
   await upload(screen.requestId)
   await button('从副本删除页饰与污渍 2 项').waitFor()
   assert.equal(await page.getByRole('alert').count(),0)
+  // A different reply arriving on disk must not replace an explicit file choice.
+  writeFileSync(join(b.cwd,screen.directory,'初筛答复.json'),JSON.stringify({request_id:screen.requestId,
+    items:screen.ids.map(id=>({id,kind:'formula',reason:'迟到的其他分类'}))}))
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')))
   await label('图文类型').selectOption('decoration')
   assert.equal(await page.locator('[data-visual-id]').count(),2)
   await label('选择 img-0001').check()
@@ -795,6 +799,7 @@ test('after a missing reply, an exact checked screen file can be chosen and deco
   assert.deepEqual(await progress.locator('b').allTextContents(),['1','4'])
   assert.equal(await label('选择 img-0001').isChecked(),true)
   assert.deepEqual(v.open().choices,{'img-0003':{mode:'omit'}})
+  assert.equal(v.open().screen.results['img-0001'].kind,'decoration')
 })
 
 test('a late duplicate screen is shown by request number for explicit recovery',async t=>{
@@ -807,9 +812,13 @@ test('a late duplicate screen is shown by request number for explicit recovery',
   await click('模型初筛')
   await page.getByText(/等待初筛/).waitFor()
   const active=v.open().screen
+  // Each probe is bounded. Earlier incomplete jobs cannot permanently hide a later reply.
+  for(let n=0;n<66;n++)mkdirSync(join(dirname(join(b.cwd,old.directory)),'图文初筛-'+n.toString(16).padStart(16,'0')))
   writeFileSync(join(b.cwd,old.directory,'初筛答复.json'),JSON.stringify({request_id:old.requestId,
     items:old.ids.map(id=>({id,kind:'table',reason:'列出两类数字'}))}))
   await click('读取初筛结果')
+  await button('继续查找同版初筛答复').waitFor({timeout:3500})
+  await click('继续查找同版初筛答复')
   await button('载入这份初筛答复').waitFor()
   assert.equal(v.open().screen.requestId,active.requestId)
   assert.ok((await page.locator('.v-sheet').innerText()).includes(old.requestId.slice(0,8)))

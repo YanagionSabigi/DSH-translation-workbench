@@ -9,23 +9,33 @@ import {evidence,type Inventory} from './visual-inventory.ts'
 
 type Match={file:VisualArchive,round:StoredRound}
 
-/** Never search sibling projects or reuse an archived prompt. A task can
- * describe a pending request, never human decisions or a published copy. */
-export function archivedVisuals(home:Home,book:Inventory,key?:string):Match[]{
+export function orderFiles(home:Home,prefix:'图文工单-'|'图文初筛-'){
   let root:string,names:string[]
   try{
     root=visualChat(home)
-    names=readdirSync(root).filter(name=>/^图文工单-[0-9a-f]{16}$/.test(name))
-  }catch{return []}
+    names=readdirSync(root).filter(n=>n.startsWith(prefix)&&/^[0-9a-f]{16}$/.test(n.slice(prefix.length))).sort()
+  }catch{return}
+  let remaining=4*textLimit
+  return {root,names,take(bytes:number){
+    if(bytes>remaining)return false
+    remaining-=bytes
+    return true
+  }}
+}
+
+/** Never search sibling projects or reuse an archived prompt. A task can
+ * describe a pending request, never human decisions or a published copy. */
+export function archivedVisuals(home:Home,book:Inventory,key?:string):Match[]{
+  const files=orderFiles(home,'图文工单-')
+  if(!files)return []
+  const {root,names}=files
   const rows=new Map(book.rows.map(r=>[r.id,r]))
   const matches:Match[]=[]
-  let remaining=4*textLimit
   for(const name of names){
     try{
       const dir=child(root,name),source=describe(home,join(dir,'本轮任务.json'),'record')
       if(key&&source.item.key!==key)continue
-      if(source.item.size>textLimit||source.item.size>remaining)continue
-      remaining-=source.item.size
+      if(source.item.size>textLimit||!files.take(source.item.size))continue
       const file=checkedText(home,source),result=archivedRequest.safeParse(JSON.parse(file.text))
       if(!result.success)continue
       const {source:path,sha256,request_id:requestId,items,round:number,drawing,imageNote,formulaNote}=result.data

@@ -32,7 +32,7 @@ export const visualProgressRequest=z.strictObject({command:z.literal('visual_pro
 export type VisualProgressChange=z.infer<typeof progressChange>
 export type VisualProgress=Pick<VisualProgressChange,'imageNote'|'formulaNote'|'view'>&{stamp:string,items:z.infer<typeof selection>[]}
 const operation=z.discriminatedUnion('kind',[
-  z.strictObject({kind:z.literal('open')}),
+  z.strictObject({kind:z.literal('open'),screenFrom:z.string().regex(/^[0-9a-f]{16}$/).optional()}),
   z.strictObject({kind:z.literal('mark'),token,id:visualId,choice:choice.nullable()}),
   z.strictObject({kind:z.literal('request'),token,items:z.array(task).min(1).max(visualInventoryLimit),
     imageNote:note.optional(),formulaNote:note.optional()}),
@@ -41,7 +41,7 @@ const operation=z.discriminatedUnion('kind',[
   z.strictObject({kind:z.literal('screen'),token}),
   z.strictObject({kind:z.literal('readScreen'),token,reply:text(textLimit).optional()}),
   z.strictObject({kind:z.literal('cancelScreen'),token}),
-  z.strictObject({kind:z.literal('recoverScreen'),token,key:sha}),
+  z.strictObject({kind:z.literal('recoverScreen'),token,key:sha,requestId:id.optional()}),
   z.strictObject({kind:z.literal('omitDecorations'),token,ids:z.array(visualId).min(1).max(visualInventoryLimit)}),
   z.strictObject({kind:z.literal('receive'),token}),
   z.strictObject({kind:z.literal('upload'),token,id:visualId,key:sha}),
@@ -146,6 +146,7 @@ export type VisualArchive={key:string,count:number,updated:number,number:number}
 export type VisualState={
   archives?:VisualArchive[],
   screenArchives?:{key:string,count:number,updated:number,requestId:string}[],
+  screenFrom?:string,
   token:string,source:Material,coverage:'structure'|'markdown'|'all'|'suspects'|'unknown',rows:VisualRow[],
   skipped:number,badIndices:number[],duplicateIds:string[],
   choices:Record<string,VisualChoice>,translations?:Record<string,VisualTranslationDecision>,

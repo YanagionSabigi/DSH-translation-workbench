@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto'
-import {lstatSync,readdirSync} from 'node:fs'
+import {lstatSync} from 'node:fs'
 import {basename,join} from 'node:path'
 import {ensure,id,WorkbenchError} from '../../contracts/index.ts'
 import {textLimit} from '../../contracts/book-material.ts'
@@ -11,6 +11,7 @@ import {checkedText,describe,type Home} from './materials.ts'
 import {child} from './shelf.ts'
 import {visualChat,freshVisual,saveVisualJson,projectPath} from './visual-files.ts'
 import type {Inventory} from './visual-inventory.ts'
+import {orderFiles} from './visual-archive.ts'
 
 export type StoredScreen=VisualScreen&{taskSha:string}
 
@@ -76,31 +77,37 @@ export function readScreen(home:Home,order:StoredScreen,manual?:string){
 
 // Recover only original work orders for the exact unreviewed occurrences.
 // Never follow a path supplied in a task or import a previous human decision.
-export function archivedScreens(home:Home,book:Inventory,choices:VisualState['choices'],active?:StoredScreen,key?:string){
+export function archivedScreens(home:Home,book:Inventory,choices:VisualState['choices'],active?:StoredScreen,
+  {from,key,requestId:target}:{from?:string,key?:string,requestId?:string}={}){
   const matches:{file:NonNullable<VisualState['screenArchives']>[number],order:StoredScreen}[]=[]
-  if(active?.results)return matches
-  let root:string,names:string[]
-  try{
-    root=visualChat(home)
-    names=readdirSync(root).filter(name=>/^图文初筛-[0-9a-f]{16}$/.test(name)&&name!==basename(active?.directory??''))
-  }catch{return matches}
-  if(!names.length)return matches
+  let screenFrom:string|undefined
+  const result=()=>({matches:matches.sort((a,b)=>b.file.updated-a.file.updated),screenFrom})
+  if(active?.results)return result()
+  const files=orderFiles(home,'图文初筛-')
+  if(!files?.names.length)return result()
+  const {root,names}=files
   const items=screenItems(book,choices)
-  if(!items.length)return matches
-  let remaining=4*textLimit
+  if(!items.length)return result()
+  const current=basename(active?.directory??'')
+  const suffix=target?.replaceAll('-','').slice(0,16)
+  let checked=0
   for(const name of names){
+    const cursor=name.slice(-16)
+    if(name===current||from&&cursor<from||suffix&&cursor!==suffix)continue
+    if(++checked>64){screenFrom=cursor;break}
     try{
       const dir=child(root,name),path=join(dir,'初筛答复.json')
       if(!lstatSync(path,{throwIfNoEntry:false}))continue
       const answer=describe(home,path,'record'),task=describe(home,join(dir,'初筛任务.json'),'record')
-      const size=answer.item.size+task.item.size
-      if(size>remaining||answer.item.size>textLimit||task.item.size>textLimit)continue
-      remaining-=size
+      if(answer.item.size>textLimit||task.item.size>textLimit)continue
+      if(!files.take(task.item.size)){screenFrom=cursor;break}
       const file=checkedText(home,task)
       const requestId=id.parse(JSON.parse(file.text).request_id)
-      if(name!=='图文初筛-'+requestId.replaceAll('-','').slice(0,16))continue
+      if(target&&requestId!==target||name!=='图文初筛-'+requestId.replaceAll('-','').slice(0,16))continue
       const original={request_id:requestId,source:book.source.path,sha256:book.sha,items}
       if(file.sha!==hash(JSON.stringify(original,null,2)+'\n'))continue
+      // Verify the original task again at read time. Unrelated replies cost no read budget.
+      if(!files.take(task.item.size+answer.item.size)){screenFrom=cursor;break}
       const order:StoredScreen={requestId,directory:projectPath(home,dir),prompt:'',ids:items.map(r=>r.id),taskSha:file.sha}
       const receipt=fingerprint([file.sha,readScreen(home,order)])
       if(key&&key!==receipt)continue
@@ -108,5 +115,5 @@ export function archivedScreens(home:Home,book:Inventory,choices:VisualState['ch
       if(key)break
     }catch{/* Incomplete, foreign or modified orders are not recovery candidates. */}
   }
-  return matches.sort((a,b)=>b.file.updated-a.file.updated)
+  return result()
 }

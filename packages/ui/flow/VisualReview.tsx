@@ -219,6 +219,20 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
   // by the reader takes precedence over a later write at the default path.
   const watchScreen=screen?.results&&!screen.answerKey?undefined:screen
   useVisualReply(l,data,watchScreen,leaving,()=>act({kind:'readScreen'},true),warn)
+  async function findScreens(from?:string){
+    const next=await l.visual(data.source,{kind:'open',screenFrom:from})
+    if(!top.current)return
+    if(next.token!==data.token)throw Error('图文进度已变化，请刷新后查找初筛答复。')
+    set(old=>({...old,screenFrom:next.screenFrom,screenArchives:from?
+      [...(old.screenArchives??[]),...(next.screenArchives??[])]:next.screenArchives}))
+  }
+  async function moreScreens(){
+    if(flight.current||!data.screenFrom)return
+    flight.current=true;wait('recoverScreen')
+    try{await findScreens(data.screenFrom)}
+    catch(e){warn(message(e))}
+    finally{flight.current=false;wait(undefined)}
+  }
   async function loadFile(file:File){
     try{
       if(!file.size||file.size>textLimit)throw Error('请选择完整的初筛答复 JSON，最大 12 MiB。')
@@ -266,8 +280,7 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
         failed(screen?.requestId)
         // A previous job may have finished after this panel was opened.
         if(!automatic&&op.reply===undefined)try{
-          const next=await l.visual(data.source,{kind:'open'})
-          if(top.current&&next.token===data.token)set(old=>({...old,screenArchives:next.screenArchives}))
+          await findScreens()
         }catch{/* Keep the original error and manual import available. */}
       }
       if(!automatic)backToTop()
@@ -423,8 +436,10 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
         </div>
         {!blocked&&data.screenArchives?.map(file=><div className="v-notice" key={file.key}>
           <small>同版初筛 · {file.count} 项 · {new Date(file.updated).toLocaleString('zh-CN')} · 请求 {file.requestId.slice(0,8)}</small>
-          <button type="button" disabled={locked} onClick={()=>void act({kind:'recoverScreen',key:file.key})}>载入这份初筛答复</button>
+          <button type="button" disabled={locked} onClick={()=>void act({kind:'recoverScreen',key:file.key,requestId:file.requestId})}>载入这份初筛答复</button>
         </div>)}
+        {!blocked&&data.screenFrom&&<button type="button" disabled={locked}
+          onClick={()=>void moreScreens()}>继续查找同版初筛答复</button>}
         {screen&&!blocked&&<ScreenPanel order={screen} busy={locked} eligible={filtered.filter(r=>rowEditable(r,choices[r.id]))}
           allowFile={failedScreen===screen.requestId} loadFile={loadFile} omit={ids=>void act({kind:'omitDecorations',ids})}
           selected={selected} select={chooseItems} fill={()=>fill(screen.prompt)}
