@@ -38,8 +38,7 @@ await withWeb({port:Number(process.env.WORKBENCH_TEST_PORT||17367),testId},async
   const title=app.getByLabel('书名',{exact:true})
   await title.waitFor({state:'attached'})
   const advanced=app.locator('.q-local-tools')
-  assert.equal(await advanced.evaluate(e=>e.open),false)
-  await advanced.locator('summary').first().click()
+  assert.equal(await advanced.evaluate(e=>e.open),true)
   if(!await title.isVisible())await app.getByText('书名、范围与识别设置',{exact:true}).click()
   await title.waitFor()
   if(!external) {

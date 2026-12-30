@@ -2,7 +2,7 @@
 
 在 DSH 中切换到书稿目录，点击 **初始化**。确认并发送后，Agent 会把业务约定合并到该目录的 `AGENTS.md`。若有旧项目，先检查正在运行的作业和已确认的规则。下方片段可用于手工补齐，勿覆盖整份文件。
 
-在 DSH 0.4.0-rc.1 中，工作台只在当前工作区的**主目录**读写书稿。把鼠标停在工作台首页的目录名上可查看完整路径。同一宿主内，多个工作区共用主目录时也共享书稿和出版历史。需要隔离时，请分别指定主目录。
+在 DSH 0.4.0-rc.1 和 0.4.0-rc.2 中，工作台只在当前工作区的**主目录**读写书稿。把鼠标停在工作台首页的目录名上可查看完整路径。同一宿主内，多个工作区共用主目录时也共享书稿和出版历史。需要隔离时，请分别指定主目录。
 
 更换主目录后，原会话可能仍从旧目录启动。请保留已有草稿，核对主目录后关闭并重新打开「翻译工作台」页签。发送前确认会话使用同一目录，必要时在主目录新建会话。主目录不可用时，先恢复目录或在 DSH 中重选工作区。切回原主目录可查看原有历史。
 
@@ -13,7 +13,7 @@
 ```markdown
 ### 使用翻译工作台任务
 
-WORKBENCH_SKILL_GITHUB=https://github.com/YanagionSabigi/DSH-translation-workbench/tree/v0.3.2/skills/dsh-translation-workbench
+WORKBENCH_SKILL_GITHUB=https://github.com/YanagionSabigi/DSH-translation-workbench/tree/v0.3.3/skills/dsh-translation-workbench
 
 - 收到工作台提示词时，在本书稿工作区加载 dsh-translation-workbench。已加载即可开始，无需启动 DSH。
 - 缺少技能时，在已有权限内优先使用用户提供的可信本地包 skills/dsh-translation-workbench/。也可从上方已确认的 GitHub 来源下载对应版本的整个技能目录。核对 SKILL.md、agents/openai.yaml 和 LICENSE，用当前 Agent 的技能机制安装并确认能加载。无需构建插件。需要重开会话时说明。

@@ -65,7 +65,10 @@ test('material lists are read-only, version paths are unique and changed guides 
   assert.equal(existsSync(join(work,'会话稿')),false)
   assert.equal(readdirSync(join(project,'成品')).length,0)
   const text=composeBookPrompt(options,first)
-  assert.ok(text.startsWith('# 整书翻译\n')&&text.includes('## 材料')&&text.length<850)
+  const placement=text.split('\n').find(line=>line.includes('图片位置采用'))!
+  assert.match(placement,/图注.*自然段末尾.*注释位置采用「章节尾注」/)
+  assert.ok(text.startsWith('# 整书翻译\n')&&text.includes('## 材料')&&text.replace(placement+'\n','').length<850)
+  assert.ok(text.length<960,'keep the new placement guidance concise')
   assert.doesNotMatch(text,/A quiet garden\./)
   assert.match(text,/分派子智能体（subagent）.*术语组.*等我确认后.*初翻组.*复核组.*排版组.*禁止共写/)
   assert.doesNotMatch(composeBookPrompt({...options,delegate:false},first),/subagent|初翻组/)

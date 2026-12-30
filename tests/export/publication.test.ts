@@ -56,6 +56,7 @@ test('Owner import, repeated chunks, selection, raw download blocked and hashes'
   run('inspect')
   const job=await waitFor('ready')
   assert.equal(job.inspection?.pages,2)
+  assert.ok(!job.previouslyExtracted)
   assert.deepEqual(job.inspection?.routes,['native','native'])
   assert.equal(run('start',{options}).state,'running')
   assert.equal(run('start',{options}).state,'running')
@@ -76,6 +77,12 @@ test('Owner import, repeated chunks, selection, raw download blocked and hashes'
   assert.throws(()=>run('download',{offset:0}),/提取稿/)
   const jobs = f.service().dispatch({type:'publication.v1',command:'list'}) as Edition[]
   assert.equal(jobs[0].id,f.id)
+  const newId=randomUUID()
+  run('reopen',{newId})
+  for(let i=0;i<200&&run('get',{id:newId}).state==='inspecting';i++)await new Promise(resolve=>setTimeout(resolve,100))
+  const reopened=run('get',{id:newId})
+  assert.equal(reopened.state,'ready')
+  assert.equal(reopened.previouslyExtracted,true)
 })
 
 test('Refuse arbitrary paths, invalid spans and file substitution',async t=>{
@@ -155,6 +162,7 @@ test('selecting pages in another entry preserves the new intent across restarts 
   assert.throws(()=>run('reopen',{...next,intent:'quick'}),{code:'REUSED'})
   for(let i=0;i<200&&run('get',{id:copy.id}).state==='inspecting';i++)await delay(50)
   assert.equal(run('get',{id:copy.id}).state,'ready')
+  assert.ok(!run('get',{id:copy.id}).previouslyExtracted,'preflight only is not extraction')
   await f.restart()
   assert.equal(run('get',{id:copy.id}).intent,'reflow')
   assert.deepEqual(run('get'),first)

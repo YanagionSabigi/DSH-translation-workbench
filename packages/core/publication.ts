@@ -46,9 +46,9 @@ export class PublicationService {
     this.worker=worker
     this.store=new EditionStore(root)
     try {
-      this.rounds=new Rounds(this.store.db)
-      this.visuals=new VisualReviews(this.store.db)
       this.library=new ProjectMaterials(root)
+      this.rounds=new Rounds(this.store.db,this.library)
+      this.visuals=new VisualReviews(this.store.db)
       this.shelf=workspace?new ProjectShelf(this.store.db,workspace):undefined
       this.transfers=new EditionTransfers(root,this.store,this.shelf)
       this.settings=new StudioService(this.store.db,root,join(dirname(worker),'studio.py'),id=>this.store.read(id),this.shelf,engine)
@@ -141,12 +141,16 @@ export class PublicationService {
     return this.store.save({...job,state:'failed',error:message})
   }
 
+  private present(job:Edition):Edition{
+    return job.state==='ready'&&this.store.previouslyExtracted(job.sha256)?{...job,previouslyExtracted:true}:job
+  }
+
   private launch(job:Edition,options?:EditionOptions,next?:Edition['next']) {
     if (options && job.options) {
       ensure(next===job.next&&JSON.stringify(job.options)===JSON.stringify(options),'CHANGED','该任务已锁定转换选项，请新建任务。')
       return job
     }
-    if (!options && job.state!=='uploading') return job
+    if (!options && job.state!=='uploading') return this.present(job)
     ensure(options ? job.state==='ready' : job.received===job.size,'STATE','请先完成文件导入和检查。')
     ensure(!this.live,'BUSY','本机正在处理另一份 PDF，请稍后重试。')
     if (options) {
@@ -244,7 +248,7 @@ export class PublicationService {
     const job=this.store.read(req.id)
     ensure(job,'NOT_FOUND','找不到该转换记录。')
     switch(req.command) {
-      case 'get':return job
+      case 'get':return this.present(job)
       case 'append':return this.transfers.append(job,req)
       case 'inspect':return this.launch(job)
       case 'refresh':{

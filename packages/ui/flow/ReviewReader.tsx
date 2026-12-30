@@ -132,7 +132,7 @@ function Rows({library:l,file,sheet,open,state,useBasis}:{
     {row?<section className="q-review-detail q-focus" key={row.id}>
       <div className="q-detail-head">
         <button type="button" className="quiet q-back-list" disabled={ctx.busy} onClick={()=>ctx.guard(()=>choose(''))}>
-          <Mini name="back"/>回列表（{at+1} / {rows.length}）
+          <Mini name="back"/>返回列表
         </button>
         <span className="q-detail-source" title={file.path}>{versionLabel(file)?.title??editionName(file)}</span>
         <button type="button" className="quiet" disabled={ctx.busy} onClick={()=>ctx.guard(()=>choose(''))}>收起</button>
@@ -141,7 +141,7 @@ function Rows({library:l,file,sheet,open,state,useBasis}:{
       <Comparison before={row.before} after={row.proposal}/>
       <Dialogue row={row} includeContext/>
       <ChoiceFields ctx={ctx} row={row} onNext={nextId||ctx.autoNext?advance:undefined}/>
-      <Move busy={ctx.busy} guard={ctx.guard} at={at} total={rows.length} go={move} close={()=>choose('')}/>
+      <Move jumpLabel="跳至审校条目" busy={ctx.busy} guard={ctx.guard} at={at} total={rows.length} go={move} close={()=>choose('')}/>
     </section>:<>
       <small>{rows.length} / {sheet.rows.length} 项{sheet.basis?' · '+sheet.basis:''}{!sheet.basis||!sheet.basis_sha256?' · 应用前需确认底稿':''}</small>
       <div className="q-editions q-notes">
@@ -155,7 +155,9 @@ function Rows({library:l,file,sheet,open,state,useBasis}:{
         })}
       </div>
       {!rows.length&&<small>没有匹配的建议。</small>}
-      <Pager total={rows.length} index={current} pageSize={12} go={go}/>
+      <Pager label="审校页码" total={rows.length} index={current} pageSize={12} disabled={ctx.busy} go={n=>{
+        go(n);ctx.region.current?.closest('.q-reviews')?.querySelector('.q-notes')?.scrollIntoView({block:'start'})
+      }}/>
     </>}
   </>
 }

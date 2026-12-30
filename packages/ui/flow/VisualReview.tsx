@@ -1,5 +1,6 @@
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import type {ChecklistDiagnosis,Material} from '../../contracts/book-material.ts'
+import {textLimit} from '../../contracts/book-material.ts'
 import {repairFindingsPrompt} from '../../contracts/round-instructions.ts'
 import {needsTranslation,type ScreenFinding,type VisualOperation,type VisualState,type VisualRow,type VisualChoice,type VisualTask} from '../../contracts/visual-review.ts'
 import {DraftResult,useFillDraft,type Receipt} from './Draft.tsx'
@@ -22,6 +23,7 @@ type Change<T>=T extends Mutation?Omit<T,'token'>:never
 const activity:Record<Mutation['kind'],string>={
   submit:'生成提示词',request:'生成提示词',retry:'生成返工提示词',receive:'核对答复',
   screen:'准备初筛',readScreen:'核对初筛结果',cancelScreen:'取消初筛',
+  recoverScreen:'载入初筛答复',omitDecorations:'保存页饰决定',
   mark:'保存决定',decide:'保存决定',translation:'保存决定',upload:'核对替代图',
   cancel:'恢复选择',recover:'恢复旧工单',publish:'另存副本',
 }
@@ -169,6 +171,7 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
   const [receiptNote,notify]=useState('')
   const progress=useVisualProgress(l,initial)
   const [discard,askDiscard]=useState(false)
+  const [failedScreen,failed]=useState<string>()
   function downloadNotes(){
     const file=JSON.stringify({sourceKey:initial.source.key,...progress.draft},null,2)
     saveAs(new Blob([file],{type:'application/json'}),'图文未存意见.json')
@@ -184,7 +187,8 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
   const catalog=useMemo(()=>new Map(rows.map(r=>[r.id,r])),[rows])
   const needsOriginal=(t:VisualTask)=>!!catalog.get(t.id)?.editIssue&&t.vote!=='keep'
   const pendingTranslation=(task:VisualTask)=>needsTranslation(current,task,data.translations)
-  const count=Object.keys(selected).length,unresolved=current?.items.filter(t=>!t.vote||needsOriginal(t)||pendingTranslation(t)).length??0
+  const pendingItems=current?.items.filter(t=>!t.vote||needsOriginal(t)||pendingTranslation(t))??[]
+  const count=Object.keys(selected).length,unresolved=pendingItems.length
   const returned=current?.items.filter(t=>t.vote==='redo'&&!needsOriginal(t)).length??0
   const blocked=!!(unresolved||returned),waiting=current?.status==='waiting',diff=current?.status==='compare'&&compare
   const locked=!!(editor||reject||busy||l.progress)
@@ -211,7 +215,17 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
   }
   function fill(text:string){void fillDraft(text,show)}
   useVisualReply(l,data,current,leaving,()=>act({kind:'receive'},true),warn)
-  useVisualReply(l,data,screen,leaving,()=>act({kind:'readScreen'},true),warn)
+  // Keep watching corrected replies on disk. A file explicitly chosen
+  // by the reader takes precedence over a later write at the default path.
+  const watchScreen=screen?.results&&!screen.answerKey?undefined:screen
+  useVisualReply(l,data,watchScreen,leaving,()=>act({kind:'readScreen'},true),warn)
+  async function loadFile(file:File){
+    try{
+      if(!file.size||file.size>textLimit)throw Error('请选择完整的初筛答复 JSON，最大 12 MiB。')
+      const reply=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())
+      if(top.current)await act({kind:'readScreen',reply})
+    }catch(e){warn(message(e))}
+  }
   async function act(op:Change<Mutation>|{kind:'submit'},automatic=false){
     if(flight.current)return
     flight.current=true;wait(op.kind)
@@ -224,10 +238,10 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
       if(automatic)show(undefined)
       if(op.kind==='screen'){
         fill(result.screen!.prompt)
-        if(['mathImage','restore','realImage','uncertain'].includes(kind))reset()
+        if(['mathImage','restore','decoration','realImage','uncertain'].includes(kind))reset()
         return
       }
-      if(op.kind==='cancelScreen'||op.kind==='readScreen')return true
+      if(op.kind==='cancelScreen'||op.kind==='readScreen'||op.kind==='recoverScreen'||op.kind==='omitDecorations')return true
       if(op.kind==='receive'&&current?.status==='compare')
         notify(result.token===data.token?'已重新读取，本轮结果没有变化。':'已重新读取，请复核更新后的候选。')
       if(op.kind==='mark'||op.kind==='decide'||op.kind==='translation'){
@@ -246,7 +260,19 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
       if(op.kind==='receive'&&current?.status==='compare')return true
       backToTop()
       return true
-    }catch(e){warn(message(e));if(!automatic)backToTop();return false}
+    }catch(e){
+      warn(message(e))
+      if(op.kind==='readScreen'){
+        failed(screen?.requestId)
+        // A previous job may have finished after this panel was opened.
+        if(!automatic&&op.reply===undefined)try{
+          const next=await l.visual(data.source,{kind:'open'})
+          if(top.current&&next.token===data.token)set(old=>({...old,screenArchives:next.screenArchives}))
+        }catch{/* Keep the original error and manual import available. */}
+      }
+      if(!automatic)backToTop()
+      return false
+    }
     finally{flight.current=false;wait(undefined)}
   }
   const searchText=query.trim().toLocaleLowerCase()
@@ -254,7 +280,8 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
     (!suspects||r.suspect)&&(kind==='all'||kind===r.kind||kind==='selected'&&r.id in selected||kind==='unreviewed'&&!choices[r.id]||kind===screenGroup(screen?.results?.[r.id]))&&
     (!searchText||[r.id,r.caption,r.quote,r.location,r.reason,r.page,r.current_translation,r.previous_translation].join(' ').toLocaleLowerCase().includes(searchText))),
     [rows,suspects,kind,selected,searchText,choices,screen])
-  const total=diff?current.items.length:filtered.length
+  const comparisons=kind==='unreviewed'?pendingItems:current?.items??[]
+  const total=diff?comparisons.length:filtered.length
   const at=Math.max(0,Math.min(index,Math.ceil(total/pageSize)-1))
   function go(page:number){
     if(locked)return
@@ -276,11 +303,11 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
   const status=pending?'正在'+(pending==='publish'&&!copy?'导出替换材料':activity[pending])+'…':
     progress.dirty?'正在保存…':progress.confirmed?'进度已保存':progress.saved?'已自动保存':''
   const header=<div className="v-intro">
-    {!diff&&<div className="v-title">
-      <div><h3>{titles[data.coverage]}</h3>
-        <small>图片 {images}　公式 {rows.length-images}　可疑 {issueCount}　已审 {Object.keys(choices).length} / {rows.length}</small>
-      </div>
-    </div>}
+    {diff&&<label className="v-pending-only">
+      <input type="checkbox" disabled={locked} checked={kind==='unreviewed'} onChange={e=>{
+        toggle(true,e.target.checked?'unreviewed':'all');backToTop()
+      }}/>仅看未审
+    </label>}
     <PagePicker pages={Math.ceil(total/pageSize)} index={at} go={go} disabled={locked} label="跳至图文页"/>
     <div className="v-actions">
       {current?.status==='compare'&&<button type="button" disabled={busy||!!reject||!!l.progress} onClick={()=>toggle(!diff)}>{diff?'查看原清单':'前后对比'}</button>}
@@ -311,11 +338,18 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
     {warning&&<p role="alert" className="v-warn">{warning}</p>}
     {editor?<FormulaEditor library={l} row={editor} choice={choices[editor.id]} busy={busy}
       close={()=>edit(undefined)} save={input=>void act({kind:'mark',id:editor.id,choice:{mode:'edit',...input}})}/>:<>
-      {diff&&<div className="v-review-head">
+      {diff?<div className="v-review-head">
         <div className="v-title"><h3>前后对比</h3><small>第 {current.number} 轮</small></div>
         <div className="v-progress" role="status" aria-label="本轮进度" aria-atomic="true">
           <span>待复核 <b>{unresolved}</b></span>
           <span>已打回 <b>{returned}</b></span>
+        </div>
+      </div>:<div className="v-review-head">
+        <div className="v-title"><h3>{titles[data.coverage]}</h3>
+          <small>图片 {images}　公式 {rows.length-images}　可疑 {issueCount}</small>
+        </div>
+        <div className="v-progress" role="status" aria-label="全书进度" aria-atomic="true">
+          <span>已审 <strong><b>{Object.keys(choices).length}</b> / <b>{rows.length}</b></strong></span>
         </div>
       </div>}
       {header}
@@ -355,7 +389,10 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
         <button type="button" className="primary" disabled={busy||!!editor||!!reject||!!l.progress} onClick={()=>void act({kind:'retry'})}>生成返工提示词</button>
       </div>}
       {diff?<div className="v-comparisons">
-        {slice(current.items).map(task=><Comparison key={task.id} row={catalog.get(task.id)!} library={l} task={task}
+        {!total&&<div className="v-empty"><b>本轮已全部复核</b>
+          <button type="button" disabled={locked} onClick={()=>toggle(true)}>查看全部</button>
+        </div>}
+        {slice(comparisons).map(task=><Comparison key={task.id} row={catalog.get(task.id)!} library={l} task={task}
           decision={data.translations?.[task.id]} needsVote={pendingTranslation(task)}
           translate={vote=>void act({kind:'translation',id:task.id,vote})}
           keep={()=>void act({kind:'mark',id:task.id,choice:{mode:'keep'}})}
@@ -376,14 +413,20 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
             <option value="unreviewed">仅看未审</option>
             {screen?.results&&<>
               <option value="mathImage">疑似公式</option><option value="restore">表格与文字</option>
-              <option value="realImage">初筛为图片</option><option value="uncertain">页饰与待判断</option>
+              <option value="realImage">初筛为图片</option><option value="decoration">页饰与污渍</option>
+              <option value="uncertain">待判断</option>
             </>}
             {(count>0||kind==='selected')&&<option value="selected">仅看已选</option>}
           </select>
           <input type="search" aria-label="查找图片与公式" placeholder="搜索图注、公式、章节或页码" value={query}
             maxLength={2000} disabled={busy} onChange={e=>progress.view({query:e.target.value,page:0,anchor:undefined})}/>
         </div>
+        {!blocked&&data.screenArchives?.map(file=><div className="v-notice" key={file.key}>
+          <small>同版初筛 · {file.count} 项 · {new Date(file.updated).toLocaleString('zh-CN')} · 请求 {file.requestId.slice(0,8)}</small>
+          <button type="button" disabled={locked} onClick={()=>void act({kind:'recoverScreen',key:file.key})}>载入这份初筛答复</button>
+        </div>)}
         {screen&&!blocked&&<ScreenPanel order={screen} busy={locked} eligible={filtered.filter(r=>rowEditable(r,choices[r.id]))}
+          allowFile={failedScreen===screen.requestId} loadFile={loadFile} omit={ids=>void act({kind:'omitDecorations',ids})}
           selected={selected} select={chooseItems} fill={()=>fill(screen.prompt)}
           read={()=>void act({kind:'readScreen'})} cancel={()=>void act({kind:'cancelScreen'})}/>}
         {rows.length>0&&!blocked&&<div className="v-batch">

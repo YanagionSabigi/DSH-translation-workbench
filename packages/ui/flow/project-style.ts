@@ -131,8 +131,8 @@ export const projectStyles=`
 .dwt .q-controls .q-local-font .quiet{align-self:center;color:var(--pine);min-height:32px;padding:3px 6px}
 .dwt .q-controls .q-local-font small{line-height:1.55}
 .dwt .q-controls .q-local-font :is(input,select){width:100%;min-width:0;font-size:14px}
-.dwt .q-controls .q-font-manual{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
-.dwt .q-controls .q-font-manual button{min-height:38px}
+.dwt .q-controls .q-font-picker{align-items:center}
+.dwt .q-controls .q-font-picker :is(input,select){margin:0}
 .dwt .q-font-targets,.dwt .q-font-picker{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
 .dwt .q-controls .q-font-targets button{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;text-align:left;padding:9px 10px}
 .dwt .q-font-targets button small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -201,6 +201,9 @@ export const projectStyles=`
 .dwt .q-difference .q-pair{grid-template-columns:1fr 1fr;align-items:start}
 .dwt .q-difference .q-pair div{background:var(--paper);border-radius:8px;padding:10px;gap:2px}
 .dwt .q-difference .q-pair b{color:var(--pine)}
+.dwt .q-compose .q-page-picker{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex-shrink:0;font-variant-numeric:tabular-nums}
+.dwt .q-compose .q-page-picker select{font-size:14px;min-height:36px;width:auto;margin:0;padding:4px 25px 4px 9px;background-position:right 6px center}
+.dwt .q-compose .q-pager{gap:4px;flex-wrap:wrap}
 .dwt .q-pager small{font-variant-numeric:tabular-nums}
 .dwt .q-compose .q-pager button{padding-inline:4px;font-size:13px}
 .dwt .q-compose .q-open-review{width:100%;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:9px;background:var(--soft);border:1px solid transparent;text-align:left;color:var(--pine);padding:12px}

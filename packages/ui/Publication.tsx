@@ -62,6 +62,7 @@ function EditionForm({job,start,returnToChecks,onRescan,reset,busy,refresh,prese
     ocr && !engine ? '请选择本次使用的本地识别器。' : ''
   const [expanded,expand]=useState(!!invalid||!!preserved)
   useEffect(()=>{if(invalid)expand(true)},[invalid])
+  const [localOpen,showLocal]=useState(!!preserved||!job.previouslyExtracted)
   const [ocrExpanded,expandOcr]=useState(!!invalid||!!preserved||!!job.rescan)
   useEffect(()=>{if(invalid||preserved||job.rescan)expandOcr(true)},[invalid,preserved,job.rescan])
   const submit=()=>start({title:title.trim(),author:author.trim(),pages:range.trim()||'all',mode,
@@ -153,11 +154,12 @@ function EditionForm({job,start,returnToChecks,onRescan,reset,busy,refresh,prese
     return <div className="stack">
       {file}
       {chat?<>{showLocalTools&&<section className="ed-scan">
-          {mode!=='text'&&pickerDisclosure}
-          <small>{mode==='text'?'仅使用文字层。':ocr>0?ocr+' 页需 OCR。'+(engine?'直接读原 PDF 的提示词也采用所选工具。':'请选择本次工具。'):'当前选页可读取文字层。要强制 OCR，请在下方展开提取设置。'}</small>
-          <details className="q-local-tools" open={preserved?true:undefined}><summary>先在本机提取文字或 OCR</summary>
-            <div className="stack"><small>下方页码只控制本机提取。直接生成提示词时，以会话任务的处理范围为准。</small>{local}</div>
+          <details className="q-local-tools" open={localOpen} onToggle={e=>showLocal(e.currentTarget.open)}>
+            <summary>先在本机提取文字或 OCR</summary>
+            <div className="stack">{local}</div>
           </details>
+          {mode!=='text'&&pickerDisclosure}
+          {!localOpen&&<small>{mode==='text'?'仅使用文字层。':ocr>0?ocr+' 页需 OCR。'+(engine?'直接读原 PDF 的提示词也采用所选工具。':'请选择本次工具。'):'当前选页可读取文字层。'}</small>}
         </section>}
         <BookComposer key={job.id} initial={returnToChecks?'checks':undefined} session={chat} mode={compact} source={{kind:'pdf',id:job.id}}
           range={{first:1,last:info.pages}} disabled={busy} onContextChange={onContextChange}

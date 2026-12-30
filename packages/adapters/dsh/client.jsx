@@ -4,6 +4,7 @@ import {mountTab,tabSession} from './mount.ts'
 import {descriptor} from './descriptor.mjs'
 import {createClient} from './bridge.ts'
 import {WorkbenchPanel} from '../../ui/Panel.tsx'
+import {FileDragReader} from '../../ui/file-drop.ts'
 import {Bookplate} from '../../ui/BookArt.tsx'
 
 export const inject = ['remote', 'betterSidebar']
@@ -28,7 +29,13 @@ export async function apply(ctx) {
           skills:scope.get(remote+'skills'),
         })))
       },[tab.sessionId,tabState])
-      return <WorkbenchPanel client={client} sessionId={tab.sessionId} active={visible} key={tab.sessionId}/>
+      const read=transfer=>{
+        if(tabState.visible&&scope.betterSidebar.getSnapshot().sessionId===tab.sessionId)
+          return scope.get('fileDrag')?.read?.(transfer)
+      }
+      return <FileDragReader.Provider value={read}>
+        <WorkbenchPanel client={client} sessionId={tab.sessionId} active={visible} key={tab.sessionId}/>
+      </FileDragReader.Provider>
     }
     scope.effect(() => mountTab(scope.betterSidebar, Panel, size =>
       <span style={{display:'inline-flex',width:size,height:size,'--paper':'#fff','--gold':'#f59e0b'}}><Bookplate/></span>))

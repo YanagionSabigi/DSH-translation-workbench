@@ -20,7 +20,7 @@ const operation=z.discriminatedUnion('kind',[
   z.strictObject({kind:z.literal('rest'),token:sha}),
   z.strictObject({kind:z.literal('request'),token:sha,renew:sha.optional()}),
   z.strictObject({kind:z.literal('receive'),token:sha,answer:sha}),
-  z.strictObject({kind:z.literal('publish'),token:sha}),
+  z.strictObject({kind:z.literal('publish'),token:sha,renew:sha.optional()}),
   z.strictObject({kind:z.literal('audit'),token:sha,candidate:sha}),
   z.strictObject({kind:z.literal('apply_local'),token:sha}),
 ])
@@ -71,6 +71,7 @@ export type RoundState={
   waiting?:{output:string,ticket:string,answer?:string,problem?:string,repairPrompt?:string}
   next?:Material
   published?:Material
+  expiredDecision?:string
   applied?:Material
   audit?:AuditSummary
   auditExpired?:boolean

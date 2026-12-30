@@ -8,13 +8,14 @@ import {applyPrompt,repairReplyPrompt,requestPrompt} from '../../contracts/round
 import {readSheet,type Sheet} from '../../contracts/round-sheet.ts'
 import {fingerprint,hash} from '../state.ts'
 import {child} from './shelf.ts'
-import {describe,checkedText,reviewSource,reviewManuscripts,stamp,type Home,type Local} from './materials.ts'
+import {describe,checkedText,reviewSource,reviewManuscripts,stamp,type ProjectMaterials,type Home,type Local} from './materials.ts'
 import {issue,nextEdition,publish,reply,type Artifact,type Ticket} from './round-files.ts'
 import {applyDecisionsLocally,auditAppliedRevision,type PublishedDecisionFile} from './apply-audit.ts'
 
 type AuditProof={basisSha:string,candidateSha:string,decisionKey:string,decisionSha:string}
 type Outputs={request?:Ticket,next?:Artifact,published?:Artifact,applied?:Artifact,audit?:AuditSummary,proof?:AuditProof,answer?:string}
 const changed='文件或选择已变化。请刷新后核对，原有版本已保留。'
+const expiredDecision='审校决定文件已变化或无法读取。请刷新后重新另存决定，旧文件和人工选择会保留。'
 const keyOf=(home:Home,item:Pick<Material,'key'>)=>fingerprint([home.dir,home.scope??'',item.key])
 
 type ReplyDiagnosis={
@@ -144,7 +145,9 @@ export function diagnoseReply(rawText:string,expectedRequestId:string,choices:De
 // The book store owns these tables. A JSON file may propose text, never a vote.
 export class Rounds{
   private readonly db:DatabaseSync
-  constructor(db:DatabaseSync){
+  private readonly library?:ProjectMaterials
+  constructor(db:DatabaseSync,library?:ProjectMaterials){
+    this.library=library
     this.db=db
     db.exec('CREATE TABLE IF NOT EXISTS round_drafts (file TEXT PRIMARY KEY,sha TEXT,rev INTEGER,choices TEXT);'+
       'CREATE TABLE IF NOT EXISTS round_outputs (token TEXT PRIMARY KEY,file TEXT,data TEXT,published TEXT,sha TEXT);'+
@@ -170,7 +173,7 @@ export class Rounds{
     const identity=keyOf(home,{key})
     const output=this.db.prepare('SELECT sha FROM round_outputs WHERE published=?').get(identity)
     if(!output)return
-    const {sha}=checkedText(home,typeof file==='string'?reviewSource(home,key):file)
+    const {sha}=checkedText(home,typeof file==='string'?reviewSource(home,key,this.library):file)
     ensure(sha===output.sha,'STALE',changed)
     return sha
   }
@@ -199,7 +202,7 @@ export class Rounds{
   }
 
   run(home:Home,key:string,op:RoundOperation):RoundState{
-    const source=reviewSource(home,key)
+    const source=reviewSource(home,key,this.library)
     const {text,sha}=checkedText(home,source)
     const file=source.item
     const identity=keyOf(home,file)
@@ -226,7 +229,7 @@ export class Rounds{
       if(!audit)return {}
       // Legacy, unbound reports (including failures with text excerpts) are never replayed.
       if(proof&&audit.basisKey&&audit.candidateKey&&published&&published.item.key===proof.decisionKey&&
-          published.sha===proof.decisionSha&&safeCurrent(published)){
+          published.sha===proof.decisionSha){
         try{
           const manuscripts=reviewManuscripts(home)
           const basis=manuscripts.basis(audit.basisPath)
@@ -236,6 +239,12 @@ export class Rounds{
         }catch{/* The version is unavailable. Do not use its stored result. */}
       }
       return {auditExpired:true}
+    }
+    const publication=():Partial<RoundState>=>{
+      if(!out.published)return out.audit?{auditExpired:true}:{}
+      if(out.published.item.group==='record'&&!safeCurrent(out.published))
+        return {expiredDecision:out.published.item.key,auditExpired:!!out.audit}
+      return {published:out.published.item,applied:safeCurrent(out.applied),...restoreAudit()}
     }
     const store=(record=out,version=token)=>{
       this.db.prepare('INSERT OR REPLACE INTO round_outputs(token,file,data,published,sha) VALUES(?,?,?,?,?)')
@@ -264,9 +273,7 @@ export class Rounds{
       if(!out.request)state.previousRequest=!!this.db.prepare('SELECT 1 FROM round_outputs WHERE file=? AND data LIKE ? LIMIT 1')
         .get(identity,'%"request":%')
       if(out.next)state.next=out.next.item
-      if(out.published)state.published=out.published.item
-      if(out.applied)state.applied=safeCurrent(out.applied)
-      return {...state,...restoreAudit()}
+      return {...state,...publication()}
     }
 
     ensure(sheet.rows.length>0&&sheet.rows.length<=reviewRowLimit,'SIZE','本轮需有 1 至 20000 个条目。')
@@ -322,7 +329,7 @@ export class Rounds{
       // Throw if 我的意见.json was tampered with on disk instead of re-emitting a stale request prompt
       reply(home,request)
       const waiting=this.buildWaiting(home,sheet.profile,sheet.round,request,choices)
-      return {...state,waiting,published:out.published?.item,applied:safeCurrent(out.applied),...restoreAudit(),
+      return {...state,waiting,...publication(),
         prompt:requestPrompt(sheet.profile,sheet.round+1,request.input.item.path,request.output,request.input.sha)}
     }
 
@@ -361,10 +368,14 @@ export class Rounds{
       }
       ensure(out.published,'STATE','请先保存审校决定后再核验修订稿。')
       const published=out.published
-      const decisionLocal=describe(home,join(home.root,published.item.path),'record')
-      const decisionChecked=checkedText(home,decisionLocal)
-      ensure(decisionLocal.item.key===published.item.key&&decisionChecked.sha===published.sha,'STALE',changed)
-      const decision=JSON.parse(decisionChecked.text) as PublishedDecisionFile
+      const decision=(()=>{
+        try{
+          const local=describe(home,join(home.root,published.item.path),'record')
+          const checked=checkedText(home,local)
+          ensure(local.item.key===published.item.key&&checked.sha===published.sha,'STALE',expiredDecision)
+          return JSON.parse(checked.text) as PublishedDecisionFile
+        }catch{throw new WorkbenchError('STALE',expiredDecision)}
+      })()
       ensure(decision.basis,'INPUT','这份审校决定未记录底稿路径，请先确认底稿后再核验。')
       const manuscripts=reviewManuscripts(home)
       const basis=manuscripts.basis(decision.basis)
@@ -393,7 +404,7 @@ export class Rounds{
       if(out.applied){
         // Never reuse the last report (it could belong to another candidate).
         const existing=manuscripts.candidate(out.applied.item.key,basis.item.path)
-        ensure(existing.sha===out.applied.sha,'STALE',changed)
+        ensure(existing.sha===out.applied.sha,'STALE','本机修订稿已变化。请刷新后选中现稿重新核验。')
         const audit=verify(existing.bytes,existing.item.path,existing.item.name)
         ensure(audit.ok,'STATE','已保存的本机修订稿未能通过回读核验，请刷新后核对。')
         return finish(existing,audit)
@@ -423,6 +434,15 @@ export class Rounds{
       return finish(out.applied,{...preAudit,candidatePath:saved.item.path,candidateName:saved.item.name})
     }
 
+    if(op.renew){
+      // Only the exact stale export may be reissued. Rebuild from the
+      // current, token-bound votes and keep all previous files on disk.
+      ensure(sheet.profile==='review'&&out.published?.item.key===op.renew&&!safeCurrent(out.published),'STALE',changed)
+      delete out.published
+      delete out.applied
+      delete out.audit
+      delete out.proof
+    }else if(sheet.profile==='review'&&out.published)ensure(safeCurrent(out.published),'STALE',expiredDecision)
     if(!out.published){
       out.published=publish(home,file,sha,sheet,choices)
       const carry:Decisions={}

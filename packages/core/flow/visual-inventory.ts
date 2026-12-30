@@ -20,7 +20,7 @@ export type Inventory=Pick<VisualState,'rows'|'coverage'|'skipped'|'badIndices'|
 export const visualSourceLimit=96*1024**2
 const auxiliary=/报告|核查|说明|日志|清单|待核实事项|audit|report|summary|readme|^notice(?:[_. -]|$)/i
 function candidates(home:Home){
-  const {entries,truncated}=scan(home)
+  const {entries,truncated}=scan(home,{includeProofs:false})
   const files=entries.filter(({item})=>item.group==='issues'||['work','product'].includes(item.group)&&
     (/^(book|cache|书稿|结构稿)(?:-修订-.+)?\.json$/i.test(item.name)||/\.md$/i.test(item.name)&&!auxiliary.test(item.name)))
   const inputs=visualInputs(home)
@@ -88,9 +88,8 @@ function resolvePicture(home:Home,base:string,path:string,sha?:string){
   const parts=path.replaceAll('\\','/').replace(/^\.\//,'').split('/')
   if(parts.length<2||parts.length>10||!/^(media|assets|images)$/i.test(parts[0])||
     !/\.(png|jpe?g|svg)$/i.test(parts.at(-1)!)||parts.some(p=>!p||p.startsWith('.')||/[. ]$|[<>:"|?*\x00-\x1f]/.test(p)))return
-  let dir=base
-  for(const part of parts.slice(0,-1))dir=child(dir,part)
-  return evidence(home,join(dir,parts.at(-1)!),sha)
+  // evidence() verifies every parent, the canonical path and the file.
+  return evidence(home,join(base,...parts),sha)
 }
 function flags(row:Occurrence,missing:boolean){
   const messages=new Set<string>()

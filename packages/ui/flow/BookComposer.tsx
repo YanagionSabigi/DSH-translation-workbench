@@ -7,7 +7,7 @@ import {active,checkIds,defaultOptions,publicationSpecs,restoreSpecs,selectedSpe
   withTranslation,type TranslationSpecs,type Options} from '../../contracts/check-options.ts'
 import {pageDefaults,typography,type Typography} from '../../contracts/typography.ts'
 import {PagePreview,CoverGallery} from './PagePreview.tsx'
-import {CheckOptions,TranslationSettings} from './CheckOptions.tsx'
+import {CheckOptions,LayoutSettings,TranslationSettings} from './CheckOptions.tsx'
 import {mathTranslationsLogo} from './mathtranslations-logo.ts'
 import {Mini,FileState,Refresh} from './Materials.tsx'
 import {fileDate,shortName,useLibrary} from './library.ts'
@@ -50,8 +50,11 @@ function settings(key:string):Preferences{
   }catch{/* Private browsing can disable storage. */}
   return defaults
 }
-function savedChecks(key:string,layoutOnly:boolean){
-  try{return restoreSpecs(JSON.parse(localStorage.getItem(key)??'null'),layoutOnly)}
+function savedChecks(key:string,layoutOnly:boolean,source:string,legacy:string){
+  try{
+    const raw=localStorage.getItem(key)??localStorage.getItem(source)??localStorage.getItem(legacy)
+    return restoreSpecs(JSON.parse(raw??'null'),layoutOnly)
+  }
   catch{return defaultOptions(layoutOnly)}
 }
 function savedTranslation(key?:string,fallback?:string){
@@ -132,10 +135,13 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
   const [page,view]=useState<'tasks'|'versions'|'lexicon'|'readReview'|'visuals'>('tasks')
   const [visualFile,inspectVisual]=useState<Material>()
   const [visualVersion,rescan]=useState(0)
+  const legacySpecs=key+':specs'
+  const sourceSpecs=root?legacySpecs+':'+root:legacySpecs
+  const bookSpecs=root?project+':specs:'+root:sourceSpecs
   const preset=useMemo(()=>{
-    const previous=savedChecks(key+':specs',layoutOnly)
+    const previous=savedChecks(bookSpecs,layoutOnly,sourceSpecs,legacySpecs)
     return layoutOnly?previous:withTranslation(previous,translation)
-  },[key,layoutOnly,translation])
+  },[bookSpecs,sourceSpecs,legacySpecs,layoutOnly,translation])
   const [overrides,pick]=useState<Options>()
   const checksForBook=overrides??preset
   const [inventoryOnly,inspectInventory]=useState<Options>()
@@ -285,9 +291,9 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
   }
   function changeChecks(next:Options){
     status()
-    if(inventoryOnly){inspectInventory(next);return}
+    if(stage==='checks'&&inventoryOnly){inspectInventory(next);return}
     pick(next)
-    try{localStorage.setItem(key+':specs',JSON.stringify(selectedSpecs(next)))}catch{/* Session only. */}
+    try{localStorage.setItem(bookSpecs,JSON.stringify(selectedSpecs(next)))}catch{/* Session only. */}
   }
   useEffect(()=>{
     if(!library.loaded||page!=='tasks'||group==='review')void library.refresh()
@@ -538,11 +544,12 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
         {template==='mathtranslations'&&<div className="q-math-brand">
           <img src={mathTranslationsLogo} alt="数译 MathTranslations"/>
         </div>}
-        {(epub||specs.length>0)&&<small className="q-spec-line">
-          {specs.length?specs.map(s=>s.title+' · '+s.label).join('　'):'公式、目录和注释可在「规格检查」中设置。'}
+        {specs.length>0&&<small className="q-spec-line">
+          {specs.map(s=>s.title+' · '+s.label).join('　')}
         </small>}
       </>}
       {group==='layout'&&<>
+        <LayoutSettings value={checksForBook} change={changeChecks}/>
         <TitlePage value={prefs.titlePage} change={titlePage=>update({titlePage})}/>
         <PagePreview {...{template,epub}} article={prefs.article} white={prefs.white}
           notes={selectedSpecs(checksForBook,epub)} value={style} change={adjust}/>

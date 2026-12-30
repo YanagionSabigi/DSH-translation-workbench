@@ -248,7 +248,7 @@ export function Start({entry,send,publish,back,open,tools,demo,chat}:{entry:Entr
     compact={mode==='pro'?undefined:mode} tools={tools} demo={demo}
     openProject={async id=>open(await send({command:'open',id}))}
     styleBook={async id=>open(await create({kind:'edition',id}))}/>
-  return <div className="library scroll"><div className="wrap flow">
+  return <div className="library scroll"><div className="wrap flow flow-entry">
     <header className="row spread"><HomeButton onClick={back}/></header>
     <div className="flow-title"><Icon mode={mode}/><h1>{modes[mode]}</h1></div>
     {error&&!loose&&<p role="alert">{error}</p>}

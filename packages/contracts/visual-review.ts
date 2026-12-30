@@ -1,6 +1,7 @@
 import {z} from 'zod'
 import {id,sha} from './index.ts'
 import type {Material} from './book-material.ts'
+import {textLimit} from './publication.ts'
 
 const placeholder=/^(?:(?:未提供|未找到|没有|缺少|无)(?:图注|现成译文|本轮建议|此版本)|之前版本(?:[：:]\s*|\s+)无此版本)。?$/
 export const visualPlaceholder=(value?:string)=>!!value&&value.split('·').every(part=>placeholder.test(part.trim()))
@@ -20,7 +21,7 @@ const token=sha
 const selection=z.strictObject({id:visualId,note,mode:z.enum(['auto','redraw'])})
 const view=z.strictObject({
   page:z.int().min(0).max(visualInventoryLimit),anchor:visualId.optional(),
-  filter:z.enum(['all','image','formula','selected','unreviewed','mathImage','restore','uncertain','realImage']),
+  filter:z.enum(['all','image','formula','selected','unreviewed','mathImage','restore','decoration','uncertain','realImage']),
   query:text(2000),suspects:z.boolean(),compare:z.boolean(),
 })
 const progressChange=z.strictObject({
@@ -38,8 +39,10 @@ const operation=z.discriminatedUnion('kind',[
   z.strictObject({kind:z.literal('submit'),token,stamp:sha}),
   z.strictObject({kind:z.literal('recover'),token,key:sha}),
   z.strictObject({kind:z.literal('screen'),token}),
-  z.strictObject({kind:z.literal('readScreen'),token}),
+  z.strictObject({kind:z.literal('readScreen'),token,reply:text(textLimit).optional()}),
   z.strictObject({kind:z.literal('cancelScreen'),token}),
+  z.strictObject({kind:z.literal('recoverScreen'),token,key:sha}),
+  z.strictObject({kind:z.literal('omitDecorations'),token,ids:z.array(visualId).min(1).max(visualInventoryLimit)}),
   z.strictObject({kind:z.literal('receive'),token}),
   z.strictObject({kind:z.literal('upload'),token,id:visualId,key:sha}),
   z.strictObject({kind:z.literal('decide'),token,id:visualId,vote:z.enum(['approve','redo','keep']).nullable(),note:note.optional()}),
@@ -142,6 +145,7 @@ export type VisualPublication={directory:string,file?:Material,prompt?:string}
 export type VisualArchive={key:string,count:number,updated:number,number:number}
 export type VisualState={
   archives?:VisualArchive[],
+  screenArchives?:{key:string,count:number,updated:number,requestId:string}[],
   token:string,source:Material,coverage:'structure'|'markdown'|'all'|'suspects'|'unknown',rows:VisualRow[],
   skipped:number,badIndices:number[],duplicateIds:string[],
   choices:Record<string,VisualChoice>,translations?:Record<string,VisualTranslationDecision>,

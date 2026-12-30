@@ -1,6 +1,6 @@
 /** Pin the skill to the same release as the installed plugin. */
 export const workbenchSkill='dsh-translation-workbench'
-export const workbenchSource='https://github.com/YanagionSabigi/DSH-translation-workbench/tree/v0.3.2'
+export const workbenchSource='https://github.com/YanagionSabigi/DSH-translation-workbench/tree/v0.3.3'
 export const skillGithub=workbenchSource+'/skills/'+workbenchSkill
 export const workspaceAgentBlock=[
   '### 使用翻译工作台任务',

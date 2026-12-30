@@ -313,6 +313,9 @@
                     },
                     "token": {
                       "$ref": "#/$defs/__schema1"
+                    },
+                    "renew": {
+                      "$ref": "#/$defs/__schema1"
                     }
                   },
                   "required": [
@@ -705,6 +708,10 @@
                     },
                     "token": {
                       "$ref": "#/$defs/__schema1"
+                    },
+                    "reply": {
+                      "type": "string",
+                      "maxLength": 12582912
                     }
                   },
                   "required": [
@@ -727,6 +734,53 @@
                   "required": [
                     "kind",
                     "token"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "recoverScreen"
+                    },
+                    "token": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "key": {
+                      "$ref": "#/$defs/__schema1"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "token",
+                    "key"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "omitDecorations"
+                    },
+                    "token": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "ids": {
+                      "minItems": 1,
+                      "maxItems": 100000,
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/__schema6"
+                      }
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "token",
+                    "ids"
                   ],
                   "additionalProperties": false
                 },
@@ -989,6 +1043,7 @@
                         "unreviewed",
                         "mathImage",
                         "restore",
+                        "decoration",
                         "uncertain",
                         "realImage"
                       ]

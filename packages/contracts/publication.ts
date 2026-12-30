@@ -3,6 +3,7 @@ import {id,sha,version} from './index.ts'
 
 export const maxPdfBytes = 1024 * 1024 * 1024
 export const blockBytes = 144 * 1024
+export const textLimit = 12 * 1024 ** 2
 export const maxPages = 10000
 const line = (length:number) => z.string().max(length).regex(/^[^\u0000-\u001f]*$/u).refine(s=>s.isWellFormed())
 const apiPort=z.int().min(1024).max(65535).optional()
@@ -52,6 +53,7 @@ export type PublicationEvent=z.infer<typeof publicationEvent>
 export type PublicationRequest=z.infer<typeof publicationRequest>
 export type EditionOptions=z.infer<typeof options>
 export type Edition = {
+  previouslyExtracted?:true,
   indexKey?:string,intent?:'quick'|'reflow'|'pro',next?:'quick'|'reflow',project?:string,handoffError?:string,parent?:string,rescan?:true, priorOptions?:EditionOptions,
   bookHash?:string, id:string, name:string, size:number, sha256:string, received:number, updated:number,
   state:'uploading'|'inspecting'|'ready'|'running'|'cancelled'|'done'|'failed'|'interrupted',

@@ -5,7 +5,7 @@ import type {Sheet} from '../../contracts/round-sheet.ts'
 import {compare} from '../reading.ts'
 import {DraftResult,useFillDraft,type Receipt} from './Draft.tsx'
 import {message,type Library} from './library.ts'
-import {Mini} from './Materials.tsx'
+import {Mini,PagePicker} from './Materials.tsx'
 
 export const filters={all:'全部',reply:'本轮答复',changed:'有改动',pending:'待选择',ask:'我的提问',done:'已选择'}
 export type Filter=keyof typeof filters
@@ -136,8 +136,16 @@ export function useRound(l:Library,file:Material|undefined,sheet:Sheet,open:(ite
       return true
     }catch(e){
       if(live.current){
-        if(op.kind==='audit'||op.kind==='apply_local'||op.kind==='publish')
+        if(op.kind==='audit'||op.kind==='apply_local'||op.kind==='publish'){
           set(prev=>prev?.audit?{...prev,audit:undefined,auditExpired:true}:prev)
+          const fresh=await l.round(file,{kind:'open'}).catch(()=>undefined)
+          if(!live.current)return false
+          if(fresh?.token===op.token&&fresh.expiredDecision){
+            set(fresh)
+            return false
+          }
+          if(op.kind==='audit')await l.refresh({silent:true,afterSave:true})
+        }
         if(op.kind==='receive'&&ticket){
           // The file may have changed after the button became available. Re-read
           // its status but leave loading (and any later decisions) to the reader.
@@ -282,13 +290,14 @@ export function RoundBar({ctx:c,reset,useFile}:{ctx:Round,reset:()=>void,useFile
       </div>}
       {state.previousRequest&&!wait&&!state.next&&<small>意见已更新，上一份请求不会覆盖当前选择。</small>}
       {c.receipt&&<DraftResult value={c.receipt} session={c.session}/>}
+      {state.expiredDecision&&<small role="alert">审校决定文件已变化。可用当前选择另存一份，原文件保留。</small>}
       <div className="q-round-bottom">
         {!!remaining&&!confirm&&<button type="button" className="q-pill-secondary" onClick={()=>ask(true)}>
           {terms?'采取余下全部条目（'+remaining+' 项）':'采用其余 '+remaining+' 项'}</button>}
         {!!decided&&(!terms||!state.published)&&<button type="button" className={asked?'':'primary'}
-          onClick={()=>void c.send({kind:'publish',token})}>
-          {terms?'另存修订词表':state.published?'再填入应用提示词':'保存决定并生成应用提示词'}</button>}
-        {!terms&&!!decided&&!!sheet.basis&&!!sheet.basis_sha256&&/\.(?:md|txt|tex|json)$/i.test(sheet.basis)&&
+          onClick={()=>void c.send({kind:'publish',token,...(state.expiredDecision?{renew:state.expiredDecision}:{})})}>
+          {terms?'另存修订词表':state.expiredDecision?'重新另存决定':state.published?'再填入应用提示词':'保存决定并生成应用提示词'}</button>}
+        {!terms&&!state.expiredDecision&&!!decided&&!!sheet.basis&&!!sheet.basis_sha256&&/\.(?:md|txt|tex|json)$/i.test(sheet.basis)&&
           <button type="button" onClick={()=>void c.send({kind:'apply_local',token})}>
             {state.applied?'查看本机精确修订稿':'本机精确生成修订稿'}</button>}
         {state.published&&terms&&useFile&&<button type="button" className="primary" onClick={()=>useFile(state.published!)}>用修订词表继续翻译<Mini name="arrow"/></button>}
@@ -406,8 +415,8 @@ export function ChoiceFields({ctx:c,row:r,onNext}:{ctx:Round,row:ReviewRow,onNex
   </fieldset>
 }
 
-export function Move({at,total,go,close,busy,guard}:{
-  at:number,total:number,go:(i:number)=>void,close:()=>void,busy?:boolean,guard?:(fn:()=>void)=>void
+export function Move({at,total,go,close,busy,guard,jumpLabel}:{
+  at:number,total:number,go:(i:number)=>void,close:()=>void,jumpLabel?:string,busy?:boolean,guard?:(fn:()=>void)=>void
 }){
   const prevRef=useRef<HTMLButtonElement>(null)
   const backRef=useRef<HTMLButtonElement>(null)
@@ -419,7 +428,9 @@ export function Move({at,total,go,close,busy,guard}:{
       go(target)
       queueMicrotask(()=>(target>0?prevRef.current:nextRef.current??backRef.current)?.focus({preventScroll:true}))
     })}><Mini name="back"/>上一条</button>
-    <button ref={backRef} type="button" className="quiet" disabled={!!busy} onClick={()=>run(close)}>回列表 · {at+1} / {total}</button>
+    {jumpLabel?(total===1?<small>1 / 1</small>:
+      <PagePicker pages={total} index={at} go={n=>run(()=>go(n))} label={jumpLabel} disabled={busy}/>):
+      <button ref={backRef} type="button" className="quiet" disabled={!!busy} onClick={()=>run(close)}>回列表 · {at+1} / {total}</button>}
     <button ref={nextRef} type="button" className="quiet" disabled={!!busy||at+1>=total} onClick={()=>run(()=>{
       const target=at+1
       go(target)

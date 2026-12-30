@@ -216,6 +216,97 @@ test('model screening is bounded to unresolved image evidence and never approves
   assert.throws(()=>p.run({kind:'publish',token:received.token}),/还没有/)
 })
 
+test('manually selected screen JSON is bound to the active task, full ID set and original task bytes',async t=>{
+  const p=await manuscript(t,5),send=p.run({kind:'screen',token:p.open().token}),order=send.screen!
+  const task=join(p.cwd,order.directory,'初筛任务.json'),original=readFileSync(task)
+  const read=(reply:string)=>p.run({kind:'readScreen',token:send.token,reply})
+  const data={request_id:order.requestId,items:order.ids.map(id=>({id,kind:'image',reason:'正文插图'}))}
+  assert.throws(()=>read('{}'),/格式/)
+  assert.throws(()=>read(JSON.stringify({...data,items:data.items.slice(1)})),/全部 ID/)
+  const reply=JSON.stringify(data)
+  writeFileSync(task,'{}')
+  assert.throws(()=>read(reply),/初筛任务已变化/)
+  writeFileSync(task,original)
+  const result=read(reply)
+  assert.equal(result.screen!.results![order.ids[2]].kind,'image')
+  assert.deepEqual(result.choices,{})
+  assert.equal(read(reply).token,result.token)
+  assert.throws(()=>p.run({kind:'readScreen',token:result.token,reply}),/已经完成/)
+})
+
+test('a matching initial screen can be recovered after reissuing, without changing any human votes',async t=>{
+  const p=await manuscript(t,7),start=p.open(),id=start.rows[0].id
+  const saved=p.run({kind:'mark',token:start.token,id,choice:{mode:'keep'}})
+  const first=p.run({kind:'screen',token:saved.token}),order=first.screen!
+  const cancelled=p.run({kind:'cancelScreen',token:first.token})
+  const pending=p.run({kind:'screen',token:cancelled.token})
+  assert.notEqual(pending.screen!.requestId,order.requestId)
+  assert.equal(pending.screenArchives,undefined)
+  const dir=join(p.cwd,order.directory),answer=join(dir,'初筛答复.json'),task=join(dir,'初筛任务.json')
+  const data=json(task),original=readFileSync(task)
+  const items=order.ids.map(id=>({id,kind:'decoration',reason:'重复的页眉'}))
+  const write=(v:unknown)=>writeFileSync(answer,JSON.stringify(v))
+  for(const bad of [{request_id:pending.screen!.requestId,items},{request_id:order.requestId,items:items.slice(1)},
+    {request_id:order.requestId,items:items.map(v=>({...v,approve:true}))}]){
+    write(bad)
+    assert.equal(p.open().screenArchives,undefined)
+  }
+  write({request_id:order.requestId,items})
+  for(const bad of [{...data,source:'其他/book.json'},{...data,sha256:'a'.repeat(64)},
+    {...data,items:data.items.map((r:any)=>({...r,original_sha256:'b'.repeat(64)}))}]){
+    writeFileSync(task,JSON.stringify(bad))
+    assert.equal(p.open().screenArchives,undefined)
+  }
+  writeFileSync(task,original)
+  await p.resume()
+  const opened=p.open(),match=opened.screenArchives![0]
+  assert.equal(match.count,6)
+  assert.equal(opened.screen!.results,undefined)
+  assert.equal(opened.screen!.requestId,pending.screen!.requestId)
+  assert.throws(()=>p.run({kind:'readScreen',token:opened.token}),/初筛答复/)
+  const recover=()=>p.run({kind:'recoverScreen',token:opened.token,key:match.key})
+  write({request_id:order.requestId,items:items.map(v=>({...v,reason:'新建议'}))})
+  assert.throws(recover,/发生变化|已变化/)
+  write({request_id:order.requestId,items})
+  const restored=recover()
+  assert.equal(restored.screen!.requestId,order.requestId)
+  assert.equal(restored.screen!.results![order.ids[1]].kind,'decoration')
+  assert.deepEqual(restored.choices,saved.choices)
+  assert.equal(p.open().screenArchives,undefined)
+  assert.equal(recover().token,restored.token)
+  assert.ok(readFileSync(join(p.cwd,pending.screen!.directory,'初筛任务.json')))
+})
+
+test('decoration removal is explicit, limited to classified and unclaimed images, atomic and reversible',async t=>{
+  const p=await manuscript(t,6),before=readFileSync(p.source)
+  const sent=p.run({kind:'screen',token:p.open().token}),order=sent.screen!
+  const [a,b,c,d,e,f]=order.ids,path=join(p.cwd,order.directory,'初筛答复.json')
+  const items=order.ids.map((id,i)=>({id,kind:i<4?'decoration':i===4?'uncertain':'image',reason:'逐页检查'}))
+  assert.match(order.prompt,/污渍/)
+  assert.match(order.prompt,/页眉/)
+  assert.match(order.prompt,/副本/)
+  assert.throws(()=>p.run({kind:'omitDecorations',token:sent.token,ids:[a]}),/初筛/)
+  writeFileSync(path,'\uFEFF'+JSON.stringify({request_id:order.requestId,items}))
+  const result=p.run({kind:'readScreen',token:sent.token})
+  assert.deepEqual(result.choices,{})
+  const kept=p.run({kind:'mark',token:result.token,id:d,choice:{mode:'keep'}})
+  const view={page:0,filter:'decoration' as const,query:'',suspects:false,compare:false}
+  p.save(kept.token,{view,put:[{id:c,mode:'auto',note:'我的意见'}],remove:[],imageNote:'',formulaNote:''})
+  const omit=(ids:string[])=>p.run({kind:'omitDecorations',token:kept.token,ids})
+  for(const wrong of [c,d,e,f,a,'bad-id']){
+    assert.throws(()=>omit([a,wrong]),/页饰|意见|初筛/)
+    assert.deepEqual(p.open().choices,kept.choices)
+  }
+  const removed=omit([a,b])
+  assert.deepEqual(removed.choices,{[a]:{mode:'omit'},[b]:{mode:'omit'},[d]:{mode:'keep'}})
+  assert.equal(removed.progress!.items[0].note,'我的意见')
+  assert.equal(omit([a,b]).token,removed.token)
+  const undone=p.run({kind:'mark',token:removed.token,id:a,choice:null})
+  assert.equal(undone.choices[a],undefined)
+  assert.equal(undone.choices[b].mode,'omit')
+  assert.deepEqual(readFileSync(p.source),before)
+})
+
 test('a fresh host offers an original matching work order but only reattaches it on explicit request',async t=>{
   const prior=await manuscript(t),state=prior.open()
   const items=state.rows.slice(0,2).map(({id},i)=>({id,mode:i?'redraw' as const:'auto' as const,note:'意见 '+i}))

@@ -52,13 +52,34 @@ test('standalone layout excludes translation settings even with legacy or stale 
   assert.match(composeBookPrompt({...selection,layoutOnly:false},paths),/人名翻译模式.*不推断人物身份/s)
 })
 
+test('direct output keeps captions with their images and puts notes at chapter end unless explicitly changed',()=>{
+  for(const stage of ['quick','resume','trial','layout','repair'] as const)for(const format of ['epub','pdf','tex'] as const){
+    const task:Choice={...defaults,stage,format,template:format==='epub'?'epub':'rosepine',pages:{first:1,last:2}}
+    const text=composeBookPrompt(task,paths)
+    assert.match(text,/图片位置采用「顺延至自然段之间」.*图注.*自然段末尾/)
+    assert.match(text,/注释位置采用「章节尾注」/)
+    const options=restoreSpecs({imagePosition:'source',notePosition:'book'})
+    options.fields.notes=[]
+    options.fields.images=[]
+    const custom=composeBookPrompt({...task,options},paths)
+    assert.match(custom,/图片位置采用「原位置」/)
+    assert.match(custom,/注释位置采用「全书尾注」.*全书正文/)
+    assert.doesNotMatch(custom,/章节尾注|顺延至自然段之间/)
+  }
+  const legacy=restoreSpecs({notePosition:'source'})
+  assert.equal(selectedSpecs(legacy).notePosition,'source')
+  assert.equal(selectedSpecs(legacy).imagePosition,'afterParagraph')
+  assert.deepEqual(selectedSpecs(restoreSpecs({notePosition:'bad',imagePosition:'constructor'})),
+    {imagePosition:'afterParagraph',notePosition:'chapter'})
+})
+
 test('publication settings are explicit, validate on restore and separate EPUB from print',()=>{
   const prefs={epubFormula:'png',epubContents:'ncx',notePosition:'foot',noteMarker:'bracket'}
   const options=restoreSpecs(prefs)
-  assert.deepEqual(selectedSpecs(options),prefs)
-  assert.deepEqual(selectedSpecs(defaultOptions()),{})
+  assert.deepEqual(selectedSpecs(options),{...prefs,imagePosition:'afterParagraph'})
+  assert.deepEqual(selectedSpecs(defaultOptions()),{imagePosition:'afterParagraph',notePosition:'chapter'})
   assert.deepEqual(selectedSpecs(restoreSpecs({...prefs,epubFormula:'constructor',noteMarker:'invalid',unrelated:'x'})),
-    {epubContents:'ncx',notePosition:'foot'})
+    {imagePosition:'afterParagraph',epubContents:'ncx',notePosition:'foot'})
   for(const stage of ['quick','resume','trial','layout','repair'] as const){
     const common={...defaults,stage,pages:{first:1,last:2},options}
     const epub=composeBookPrompt({...common,compatible:true},paths)

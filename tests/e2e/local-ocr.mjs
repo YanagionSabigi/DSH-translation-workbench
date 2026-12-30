@@ -71,7 +71,7 @@ await withWeb({port:17421,testId},async page=>{
       const summary=app.locator('.q-local-tools>summary')
       await summary.waitFor({timeout:60000})
       assert.ok(await field('本地识别器').isVisible())
-      await summary.click()
+      if(!await app.locator('.q-local-tools').evaluate(el=>el.open))await summary.click()
       const choose=field('本地识别器')
       await choose.waitFor()
       const choices=await choose.locator('option').allTextContents()

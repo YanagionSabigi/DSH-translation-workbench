@@ -28,6 +28,12 @@ const expired='这份文件已变化或不属于本书，请刷新后重新选�
 const normalize=(s:string)=>s.split(sep).join('/')
 
 export function describe(home:Home,path:string,group:MaterialGroup):Local{
+  return inspect(home,path,group)
+}
+
+// Only the directory walker may supply a parent it just verified. Always
+// resolve the *whole file* to catch a redirected or replaced directory.
+function inspect(home:Home,path:string,group:MaterialGroup,walked?:string):Local{
   const rel=relative(home.dir,path),parts=rel.split(sep),name=parts.pop()!
   const boundInput=group==='work'&&path===home.input
   const linked=group==='proof'&&home.input?relative(dirname(home.input),path).split(sep):[]
@@ -40,10 +46,15 @@ export function describe(home:Home,path:string,group:MaterialGroup):Local{
   // A key cached from a private save cannot authorize reads in a sibling.
   const shared=parts[0]!=='工作文件'||['会话稿','封面','审校反馈'].includes(parts[1])
   ensure(boundInput||boundPicture||ownWork||shared||!!home.scope&&parts[1]===home.scope,'STALE',expired)
-  let dir=home.dir
-  for(const part of parts)dir=child(dir,part)
+  if(!walked){
+    let dir=home.dir
+    for(const part of parts){
+      dir=join(dir,part)
+      ensure(lstatSync(dir,{throwIfNoEntry:false})?.isDirectory(),'PATH',expired)
+    }
+  }else ensure(dirname(path)===walked,'PATH',expired)
   const file=lstatSync(path,{throwIfNoEntry:false})
-  ensure(file&&file.isFile()&&file.nlink===1&&file.size>0&&relative(dir,realpathSync.native(path))===name,'CHANGED',expired)
+  ensure(file&&file.isFile()&&file.nlink===1&&file.size>0&&relative(home.dir,realpathSync.native(path))===rel,'CHANGED',expired)
   const key=fingerprint([home.dir,rel,group,file.dev,file.ino,file.size,file.mtimeMs,file.ctimeMs])
   return {path,item:{key,path:normalize(relative(home.root,path)),name,group,size:file.size,updated:Math.round(file.mtimeMs)}}
 }
@@ -61,7 +72,7 @@ export function visualInputs(home:Home){
   return files
 }
 
-export function scan(home:Home){
+export function scan(home:Home,{includeProofs=true}={}){
   const entries:Local[]=[]
   let truncated=false,visited=0
   function walk(start:string|undefined,label:string,group:MaterialGroup,depth:number){
@@ -73,7 +84,9 @@ export function scan(home:Home){
         if(++visited>20000||entries.length>=5000){truncated=true;break}
         if(!segment(entry.name))continue
         if(entry.isDirectory()&&depth>0){
-          if(group==='work'&&entry.name==='证据')walk(dir,entry.name,'proof',0)
+          if(group==='work'&&entry.name==='证据'){
+            if(includeProofs)walk(dir,entry.name,'proof',0)
+          }
           else if(entry.name==='源码'&&label.startsWith('图文修订-'))continue
           else if(!/^(?:media|assets|images|node_modules|__pycache__|fonts|ocr|原图|上一版|重绘|候选|图文(?:工单|初筛)-[a-f0-9]+)$/i.test(entry.name))
             walk(dir,entry.name,group,depth-1)
@@ -96,7 +109,7 @@ export function scan(home:Home){
         else if(!doc.test(name))continue
         else if(group==='work'&&name==='核查清单.json')kind='issues'
         try{
-          const local=describe(home,join(dir,name),kind)
+          const local=inspect(home,join(dir,name),kind,dir)
           if(kind==='product'&&isTemplateLogo(local.path,name,local.item.size))continue
           entries.push(local)
         }catch{/* Skip links and files in transit. */}
@@ -117,6 +130,10 @@ export function scan(home:Home){
 }
 
 function block(file:Local,offset:number){
+  const bytes=readBytes(file,offset,blockBytes)
+  return {data:bytes.toString('base64'),size:file.item.size}
+}
+function readBytes(file:Local,offset:number,limit:number){
   const {size}=file.item
   ensure(offset<size,'SIZE','已超出文件范围。')
   const fd=openSync(file.path,constants.O_RDONLY|(constants.O_NOFOLLOW??0))
@@ -128,16 +145,16 @@ function block(file:Local,offset:number){
         stat.mtimeMs===now.mtimeMs&&stat.ctimeMs===now.ctimeMs,'CHANGED',expired)
     }
     unchanged()
-    const bytes=Buffer.alloc(Math.min(blockBytes,size-offset))
+    const bytes=Buffer.alloc(Math.min(limit,size-offset))
     ensure(readSync(fd,bytes,0,bytes.length,offset)===bytes.length,'CHANGED',expired)
     unchanged()
-    return {data:bytes.toString('base64'),size}
+    return bytes
   }finally{closeSync(fd)}
 }
 
 // Read the exact catalogued file, including on resume. Never trust a client path.
-export function reviewSource(home:Home,key:string){
-  const file=scan(home).entries.find(r=>r.item.key===key)
+export function reviewSource(home:Home,key:string,library?:ProjectMaterials){
+  const file=library?.catalogued(home,key)??scan(home,{includeProofs:false}).entries.find(r=>r.item.key===key)
   ensure(file&&(file.item.group==='terms'||file.item.group==='review'),'STALE',expired)
   return file
 }
@@ -145,11 +162,8 @@ export function checkedText(home:Home,row:Local,limit=textLimit){
   const {item,path}=row
   ensure(item.size<=limit,'SIZE','对照文件太大，请按章拆分。')
   ensure(describe(home,path,item.group).item.key===item.key,'STALE',expired)
-  const chunks:Buffer[]=[]
-  for(let offset=0;offset<item.size;offset+=blockBytes)
-    chunks.push(Buffer.from(block(row,offset).data,'base64'))
+  const bytes=readBytes(row,0,limit)
   ensure(describe(home,path,item.group).item.key===item.key,'STALE',expired)
-  const bytes=Buffer.concat(chunks)
   try{
     return {bytes,text:new TextDecoder('utf-8',{fatal:true}).decode(bytes),sha:createHash('sha256').update(bytes).digest('hex')}
   }catch{throw new WorkbenchError('INPUT','请将对照文件另存为 UTF-8。')}
@@ -158,7 +172,7 @@ export function checkedText(home:Home,row:Local,limit=textLimit){
 // A review may refer to a catalogued manuscript, or to the original input of
 // this exact save. Compare untrusted names, never recurse from a supplied path.
 export function reviewManuscripts(home:Home){
-  const entries=scan(home).entries.filter(({item})=>
+  const entries=scan(home,{includeProofs:false}).entries.filter(({item})=>
     (item.group==='work'||item.group==='product')&&/\.(?:md|txt|tex|json)$/i.test(item.name))
   const project=normalize(relative(home.root,home.dir))+'/'
   function read(file:Local){
@@ -199,6 +213,10 @@ function validate(file:Incoming){
   }
 }
 
+function catalogOwner(home:Home){
+  return fingerprint([home.root,home.dir,home.scope,home.work,home.common,home.input])
+}
+
 export class ProjectMaterials{
   private readonly base:string
   private readonly pending=new Map<string,Incoming>()
@@ -206,23 +224,40 @@ export class ProjectMaterials{
   private readonly recent=new Map<string,Local>()
   private readonly proofs=new Map<string,Local>()
   private readonly uploadProofs=new Map<string,Local>()
+  private listing?:{owner:string,keys:Set<string>}
   constructor(base:string){this.base=base}
+
+  // Retain only addresses from a successful listing for the exact active
+  // save. Never reuse stat data, bytes, authorization or an audit result.
+  catalogued(home:Home,key:string){
+    if(!this.listing?.keys.has(key)||this.listing.owner!==catalogOwner(home))return
+    const row=this.recent.get(key)
+    if(!row)return
+    const fresh=describe(home,row.path,row.item.group)
+    ensure(fresh.item.key===key,'STALE',expired)
+    let dir=home.dir
+    for(const name of relative(home.dir,dirname(row.path)).split(sep)){
+      dir=join(dir,name)
+      ensure(!pendingEdition(dir,name),'STALE',expired)
+    }
+    return fresh
+  }
 
   selected(home:Home,q:DraftSelection):Partial<DraftFiles>{
     if(!q.basis&&!q.lexicon&&!q.attachment&&!q.cover)return {}
-    const {entries}=scan(home)
+    let entries:Local[]|undefined
     const get=(key:string|undefined,...groups:MaterialGroup[])=>{
       if(!key)return
-      const row=entries.find(r=>r.item.key===key)??(groups.includes('work')?visualInputs(home).find(r=>r.item.key===key):undefined)
+      const row=this.catalogued(home,key)??(entries??=scan(home,{includeProofs:false}).entries).find(r=>r.item.key===key)??
+        (groups.includes('work')?visualInputs(home).find(r=>r.item.key===key):undefined)
       ensure(row&&groups.includes(row.item.group),'STALE',expired)
-      return row.item
+      return row
     }
     const recent=q.attachment?this.recent.get(q.attachment):undefined
     ensure(!recent||recent.item.group!=='feedback'||feedback.test(recent.item.name),'INPUT',attachmentError)
-    const attachment=get(q.attachment,'feedback','issues')
-    if(attachment?.group==='feedback'&&zoteroSnapshot(attachment.name)){
-      const row=entries.find(r=>r.item.key===attachment.key)!
-      ensure(attachment.name==='Zotero批注-'+checkedText(home,row).sha+'.json','STALE','Zotero 批注已变化，请重新读取。')
+    const file=get(q.attachment,'feedback','issues'),attachment=file?.item
+    if(file&&attachment?.group==='feedback'&&zoteroSnapshot(attachment.name)){
+      ensure(attachment.name==='Zotero批注-'+checkedText(home,file).sha+'.json','STALE','Zotero 批注已变化，请重新读取。')
     }
     let attachmentKind:DraftFiles['attachmentKind']
     if(attachment){
@@ -234,8 +269,8 @@ export class ProjectMaterials{
         attachmentKind='weread'
       }
     }
-    return {basis:get(q.basis,'work','product')?.path,lexicon:get(q.lexicon,'terms')?.path,
-      cover:get(q.cover,'cover')?.path,attachment:attachment?.path,attachmentKind}
+    return {basis:get(q.basis,'work','product')?.item.path,lexicon:get(q.lexicon,'terms')?.item.path,
+      cover:get(q.cover,'cover')?.item.path,attachment:attachment?.path,attachmentKind}
   }
 
   // The caller is the trusted inventory walker. Every actual read rechecks
@@ -275,6 +310,7 @@ export class ProjectMaterials{
       const {entries,truncated}=scan(home)
       if(this.recent.size+entries.length>15000)this.recent.clear()
       for(const row of entries)this.recent.set(row.item.key,row)
+      this.listing={owner:catalogOwner(home),keys:new Set(entries.map(r=>r.item.key))}
       const items=entries.map(row=>{
         if(row.item.group==='terms'&&isReviewed?.(home,row))return {...row.item,reviewedGlossary:true as const}
         return row.item

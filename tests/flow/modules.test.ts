@@ -321,8 +321,9 @@ test('same-sense scope survives translation, temporary trials, feedback and indi
 
 test('rule checks stay structural even with all options and delegation, including the saved guide',()=>{
   const options=defaultOptions()
-  assert.equal(Object.values(options.fields).flat().length,20)
-  assert.equal(Object.values(allFields()).flat().length,29)
+  assert.equal(Object.values(options.fields).flat().length,22)
+  assert.equal(Object.values(allFields()).flat().length,30)
+  assert.ok(options.fields.images.includes('imagePosition')&&options.fields.notes.includes('notePosition'))
   assert.ok(!options.fields.punctuation.includes('pauses'))
   const semantic=/观点归属|转述范围|论敌|反讽|情态与|证据强度|可能与许可|原书疑误|版本异文|施受关系|语义与逻辑|学科概念|因果|拆合句|语气强度|翻译腔|核实代词所指|论证力度|剩余价值|百分点|量词次序/
   const all={...options,fields:allFields()}

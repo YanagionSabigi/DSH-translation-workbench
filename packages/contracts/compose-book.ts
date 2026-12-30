@@ -152,13 +152,12 @@ function titlePageGuide(o:Choice,files:DraftFiles){
   return guide
 }
 function specificationGuide(o:Choice){
-  if(!o.options)return ''
-  const chosen=publicationSpecs(o.options,o.format==='epub')
+  const chosen=publicationSpecs(o.options??defaultOptions(o.layoutOnly),o.format==='epub')
   if(!chosen.length)return ''
   const instructions=chosen.map(({title,label,rule})=>title+'采用「'+label+'」。'+rule)
   if(chosen.some(s=>s.key==='noteMarker'&&s.mode!=='source'))
     instructions.push('上标示例只表示排版效果。保留注号与原注的对应关系，用实际的上标标记，不输出字面量 ^ 或花括号。')
-  return '所选规格优先于模板示例和默认排版建议。'+instructions.join('')
+  return '规格优先于模板。'+instructions.join('')
 }
 function layout(o:Choice,files:DraftFiles){
   const delivery=o.format==='epub'?'':o.format==='pdf'?'实际编译并检查 PDF，附源码。':'交付完整可编译工程。'

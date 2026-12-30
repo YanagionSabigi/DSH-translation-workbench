@@ -3,11 +3,11 @@ import {visualRequest,visualSourcesRequest,visualProgressRequest,visualSignalReq
 import {roundRequest,type RoundState} from './review-round.ts'
 import {pdfNotesRequest,zoteroRequest,type PdfNotes,type ZoteroResult} from './reader-sources.ts'
 import {id,sha} from './index.ts'
-import {blockBytes,maxPdfBytes} from './publication.ts'
+import {blockBytes,maxPdfBytes,textLimit} from './publication.ts'
 import {bookSource,domainId,type BookSource} from './book-draft.ts'
 
 export const imageLimit=16*1024**2
-export const textLimit=12*1024**2
+export {textLimit}
 const kinds=z.enum(['pdf','json','txt','md','png','jpg','webp'])
 export type UploadKind=z.infer<typeof kinds>
 export const fileLimit=(kind:UploadKind)=>kind==='pdf'?maxPdfBytes:['json','txt','md'].includes(kind)?textLimit:imageLimit

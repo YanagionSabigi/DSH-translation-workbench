@@ -31,17 +31,18 @@ await withWeb({testId,port:17481},async page=>{
       document.addEventListener(type,e=>window.events.push([type,e.dataTransfer.types.includes('Files')]))
   })
   const collect=()=>page.evaluate(()=>window.events.splice(0))
-  const drop=(target,items,leave=false)=>target.evaluate((el,{items,leave})=>{
+  const drop=(target,items,leave=false,itemsOnly=false)=>target.evaluate((el,{items,leave,itemsOnly})=>{
     const dataTransfer=new DataTransfer()
     if(!items)dataTransfer.setData('text/plain','仅文字')
     else for(const item of items){
       const content=item.data?Uint8Array.from(atob(item.data),c=>c.charCodeAt(0)):item.text
       dataTransfer.items.add(new File([content],item.name,{type:item.media||'text/plain'}))
     }
+    if(itemsOnly)Object.defineProperty(dataTransfer,'files',{value:[]})
     for(const type of ['dragenter','dragover',leave?'dragleave':'drop']){
       el.dispatchEvent(new DragEvent(type,{bubbles:true,cancelable:true,composed:true,dataTransfer}))
     }
-  },{items,leave})
+  },{items,leave,itemsOnly})
   const txt={name:'码头笔记.txt',text:'港口读书会。\n\n第一节  海水与潮汐。'}
   try{
     await drop(app.locator('.brand'),null,true)
@@ -49,11 +50,21 @@ await withWeb({testId,port:17481},async page=>{
     await drop(app.locator('.brand'),[txt])
     await drop(button('翻译').locator('strong'),[txt],true)
     assert.equal(await app.locator('.dragging').count(),0)
-    await drop(button('排版').locator('strong'),[txt])
+    await drop(button('排版').locator('strong'),[txt],false,true)
     await button('输出为 EPUB').waitFor()
     assert.deepEqual(await app.locator('.q-tabs button').allTextContents(),['排版','规格检查'])
     await button('返回主页').click()
-    await button('翻译').click()
+    for(const mode of ['排版','翻译']){
+      await button(mode).click()
+      await button('导入 PDF').waitFor()
+      assert.ok(await app.evaluate(panel=>{
+        const center=el=>{const r=el.getBoundingClientRect();return r.left+r.width/2}
+        const title=panel.querySelector('.flow-title'),buttons=[...panel.querySelectorAll('.flow-import>button')]
+        return Math.abs(center(buttons[0])+center(buttons[1])-2*center(title))<3&&
+          Math.abs(center(title.querySelector('svg'))-center(title))<110
+      }))
+      if(mode==='排版')await button('返回主页').click()
+    }
     await drop(button('导入 PDF'),[txt,pdf])
     await app.getByRole('alert').filter({hasText:'一个文件'}).waitFor()
     await button('导入 PDF').click()

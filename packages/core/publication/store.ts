@@ -35,6 +35,11 @@ export class EditionStore {
     if (row) return JSON.parse(String(row.payload))
   }
 
+  previouslyExtracted(sha:string){
+    return !!this.db.prepare("SELECT 1 FROM editions WHERE state='done' AND json_extract(payload,'$.sha256')=? "+
+      "AND json_extract(payload,'$.result.sourceHash')=? LIMIT 1").get(sha,sha)
+  }
+
   list():RecentEdition[] {
     // The inspection can contain a route per page. Never send or parse those
     // large arrays in the home-page progress poll.

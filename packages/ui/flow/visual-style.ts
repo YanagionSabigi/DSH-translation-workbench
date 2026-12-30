@@ -32,11 +32,13 @@ export const visualStyles=`
   background:var(--paperwash);color:var(--v-strong);border-radius:9px;padding-block:6px;font-size:14px
 }
 .dwt .q-visual .v-progress span{display:flex;align-items:center;gap:6px;padding-inline:12px}
-.dwt .q-visual .v-progress span+span{border-left:1px solid var(--line);color:var(--v-amber)}
+.dwt .q-visual .v-progress span+span{border-left:1px solid var(--line);color:color-mix(in srgb,#e66a04 64%,var(--ink))}
 .dwt .q-visual .v-progress b{font-size:22px;line-height:1.2}
 .dwt .q-visual .v-review-head+.v-intro{justify-content:flex-start}
 .dwt .q-visual .v-review-head+.v-intro .v-actions{display:contents}
-.dwt .q-visual .v-review-head~:is(.v-intro,.v-comparisons) :is(.v-compare,button,textarea,select){scroll-margin-top:80px}
+.dwt .q-visual .v-review-head~:is(.v-intro,.v-comparisons,.v-grid) :is(.v-card,button,textarea,select,input){scroll-margin-top:90px}
+.dwt .q-visual .v-pending-only{display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-size:15px}
+.dwt .q-visual .v-pending-only input{margin:0}
 @container composer (max-width:375px){
   .dwt .q-visual .v-progress span{flex-direction:column-reverse;gap:0;padding-inline:10px;font-size:13px}
   .dwt .q-visual .v-progress b{font-size:20px}
@@ -64,7 +66,10 @@ export const visualStyles=`
 .dwt .q-visual .v-card{display:flex;flex-direction:column;gap:12px;min-width:0}
 .dwt .q-visual .v-card.is-selected{border-color:var(--pine);background:var(--paperwash);box-shadow:0 0 0 2px var(--pine-ring)}
 .dwt .q-visual .v-card.is-decided{border-color:color-mix(in srgb,var(--pine) 55%,var(--line));background:color-mix(in srgb,var(--pine) 9%,var(--paper))}
-.dwt .q-visual .v-card.is-omitted{border-color:var(--v-amber);background:var(--v-cream)}
+.dwt .q-visual .v-card.is-omitted{border-color:#dc4747;background:color-mix(in srgb,#dc2626 10%,var(--paper))}
+.dwt .q-visual .v-card.is-redo{border-color:#e77715;background:color-mix(in srgb,#f97316 13%,var(--paper))}
+.dwt .q-visual .is-omitted .v-badge{color:white;background:#b91c1c}
+.dwt .q-visual .is-redo .v-badge{color:white;background:#b45309}
 .dwt .q-visual .is-omitted .v-proof{opacity:.58}
 .dwt .q-visual .v-position{gap:8px;color:var(--mute);font-size:13px}
 .dwt .q-visual .v-position b{font-size:15px;color:var(--ink)}
@@ -80,9 +85,6 @@ export const visualStyles=`
 .dwt .q-visual .q-zoom-tools{display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap}
 .dwt .q-visual .q-zoom-tools button{padding:3px 7px;min-width:36px;min-height:36px;font-size:13px}
 .dwt .q-visual .q-zoom-tools svg{width:19px;height:19px}
-.dwt .q-visual .q-page-picker{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex-shrink:0;font-variant-numeric:tabular-nums}
-.dwt .q-visual .q-page-picker select{font-size:14px;min-height:36px;width:auto;margin:0;padding:4px 25px 4px 9px;background-position:right 6px center}
-.dwt .q-visual .q-pager{gap:4px;flex-wrap:wrap}
 .dwt .q-visual .q-zoom img{max-width:100%;max-height:202px;object-fit:contain;margin:auto}
 .dwt .q-visual .q-zoom.is-zoomed img{max-width:none;max-height:none}
 .dwt .q-visual .v-mode{display:flex;gap:6px;flex-wrap:wrap}

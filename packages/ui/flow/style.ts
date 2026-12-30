@@ -75,6 +75,9 @@ export const flowStyles=`
 .dwt .flow label select{display:block;width:100%;margin:5px 0}
 .dwt .flow textarea,.dwt .flow-design textarea{resize:vertical;width:100%}
 .dwt .flow-import{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr));gap:10px}
+.dwt .flow-entry>.flow-title{justify-content:center}
+.dwt .flow-entry>.flow-import{width:min(100%,520px);margin-inline:auto;grid-template-columns:repeat(2,minmax(0,1fr))}
+.dwt .flow-entry>.flow-import>[role=alert]{grid-column:1/-1}
 .dwt .flow-import button{min-height:48px;font-size:15px}
 .dwt .flow-resume{grid-column:1/-1;display:grid;gap:8px;padding-top:8px}
 .dwt .flow-resume h2{margin-top:10px;font-size:15px}
@@ -147,7 +150,7 @@ export const flowStyles=`
   .dwt .flow-mode strong{font-size:19px}
   .dwt .flow-mode small{font-size:12px}
 }
-@container dwt (max-width:300px){.dwt .flow-import{grid-template-columns:minmax(0,1fr)}}
+@container dwt (max-width:300px){.dwt .flow-import,.dwt .flow-entry>.flow-import{grid-template-columns:minmax(0,1fr)}}
 @container dwt (max-width:320px){
   .dwt .flow-top nav{grid-template-columns:repeat(3,minmax(0,1fr))}
   .dwt .flow-top>.row{flex-wrap:wrap}

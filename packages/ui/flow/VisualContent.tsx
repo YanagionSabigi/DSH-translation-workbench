@@ -184,7 +184,7 @@ export function Comparison({library,row,task,busy,decide,keep,editing,setEditing
   const invalid=placeholderCaption(candidate)
   const done=task.vote==='approve'||task.vote==='keep'
   const retained=row.kind==='image'?'保留原图':'保留原式'
-  return <article className={'v-card v-compare'+(done&&!needsVote?' is-decided':'')} data-visual-id={row.id}>
+  return <article className={'v-card v-compare'+(task.vote==='redo'?' is-redo':done&&!needsVote?' is-decided':'')} data-visual-id={row.id}>
     <div className="v-heading">
       <SourceLine row={row}/>
       <span className={'v-badge '+(done?'v-done':task.vote?'v-suspect':'')}>{task.vote==='keep'?'已'+retained:task.vote==='approve'?'已通过':task.vote?'已打回':'待复核'}</span>

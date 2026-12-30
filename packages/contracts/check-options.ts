@@ -59,7 +59,8 @@ export const details:Record<Check,Record<string,readonly [string,string]>>={
   },
   images:{
     debris:['标志、污渍与扫描噪点','找出重复 logo、页眉水印、污渍、装订边、扫描阴影或误切出的空白图。结合图注和位置核实，不能仅因图小或重复就认定无用。'],
-    captions:['插图、图注与位置','核对缺图、重复、错位、图注指向、裁边、清晰度和顺序。'],
+    captions:['插图与图注','核对缺图、重复、图注指向、裁边、清晰度和顺序。'],
+    imagePosition:['图片位置','核对图片与图注是否成组、紧邻对应内容，检查段落、图号及交叉引用。'],
     tables:['表格与识别','复核表头、跨页续表、合并单元格、列错位和图表中的文字识别。'],
   },
   scholar:{
@@ -69,10 +70,15 @@ export const details:Record<Check,Record<string,readonly [string,string]>>={
   },
 }
 export const policies={
+  imagePosition:{
+    source:['原位置','图片与图注作为一组保留在原文锚点，不顺延至段尾。'],
+    afterParagraph:['顺延至自然段之间','段内图片连同图注移至本自然段末尾，接好正文。保留段间图片、图号、引用与行内公式原位。'],
+  },
   notePosition:{
-    source:['沿用原稿','沿用原稿的注释位置。'],
-    chapter:['章节尾注','每章结束后集中列出本章尾注，与正文分开。引用和返回原段的链接逐处对应。'],
     foot:['脚注','印刷稿用当页脚注。EPUB 用 noteref 关联独立的 footnote 注释块，提供回链，不把注释排成正文段落。弹窗显示取决于阅读器。'],
+    chapter:['章节尾注','在各章末集中列出该章注释，逐条回链至正文。'],
+    book:['全书尾注','在全书正文结束后按章节和引用次序汇集尾注，保留章名、注号与逐条回链，区分各章重号。'],
+    source:['沿用原稿','沿用原稿的注释位置。'],
   },
   noteMarker:{
     source:['沿用原稿','沿用原稿的注号样式。'],
@@ -179,29 +185,31 @@ export function checkFields(id:Check,layoutOnly=false){
 export function allFields(layoutOnly=false){
   return Object.fromEntries(checkIds.map(id=>[id,checkFields(id,layoutOnly)])) as Options['fields']
 }
+const placementDefaults={imagePosition:'afterParagraph',notePosition:'chapter'} as const
 export function defaultOptions(layoutOnly=false):Options{
   const fields=allFields(layoutOnly)
   fields.names=fields.names.filter(k=>k!=='pronouns')
   if(!layoutOnly)fields.punctuation=fields.punctuation.filter(k=>k!=='pauses')
-  fields.notes=fields.notes.filter(k=>k!=='notePosition'&&k!=='noteMarker')
+  fields.notes=fields.notes.filter(k=>k!=='noteMarker')
   fields.epub=[]
   fields.scholar=[]
   return {fields,modes:{...translationDefaults,
-    notePosition:'source',noteMarker:'source',epubFormula:'auto',epubContents:'auto'},inventory:'suspects'}
+    ...placementDefaults,noteMarker:'source',epubFormula:'auto',epubContents:'auto'},inventory:'suspects'}
 }
-// Only these explicitly selected settings are reused for publication. Other
-// checks (e.g. detecting missing paragraphs) are single-task instructions.
-const publicationFields={notePosition:'notes',noteMarker:'notes',epubFormula:'epub',epubContents:'epub'} as const
+// Placement is a layout choice even when a one-off check skips it.
+const publicationFields={imagePosition:'images',notePosition:'notes',noteMarker:'notes',epubFormula:'epub',epubContents:'epub'} as const
 type PublicationField=keyof typeof publicationFields
 export type PublicationSpecs=Partial<Pick<SpecModes,PublicationField>>
 const formatKeys=Object.keys(publicationFields) as PublicationField[]
 
 export function selectedSpecs(options:Options,epub=true){
   const result:PublicationSpecs={}
+  const modes={...placementDefaults,...options.modes}
   function select<K extends PublicationField>(key:K){
     const group=publicationFields[key]
-    if((epub||group!=='epub')&&options.fields[group]?.includes(key)){
-      const mode=options.modes[key]
+    const position=key==='imagePosition'||key==='notePosition'
+    if(position||(epub||group!=='epub')&&options.fields[group]?.includes(key)){
+      const mode=modes[key]
       if(!validMode(key,mode))throw Error('请重新选择排版规格。')
       result[key]=mode
     }
@@ -214,7 +222,8 @@ export function restoreSpecs(saved:unknown,layoutOnly=false){
   if(saved&&typeof saved==='object')for(const key of formatKeys){
     const mode=Reflect.get(saved,key)
     if(validMode(key,mode)){
-      result.fields[publicationFields[key]].push(key)
+      const fields=result.fields[publicationFields[key]]
+      if(!fields.includes(key))fields.push(key)
       result.modes[key]=mode
     }
   }

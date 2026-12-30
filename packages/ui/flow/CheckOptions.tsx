@@ -11,8 +11,24 @@ function ModeSelect({choices,label,value,disabled,change}:{
   choices:Choices,label:string,value:string,disabled?:boolean,change:(value:string)=>void
 }){
   return <select aria-label={label} value={value} disabled={disabled} onChange={e=>change(e.target.value)}>
-    {Object.entries(choices).map(([id,[name]])=><option key={id} value={id}>{name}</option>)}
+    {Object.entries(choices).map(([id,[name]])=>
+      choices===policies.notePosition&&id==='source'&&value!=='source'?null:<option key={id} value={id}>{name}</option>)}
   </select>
+}
+
+export function LayoutSettings({value,change}:{value:Options,change:(value:Options)=>void}){
+  return <details className="q-fold q-layout-specs">
+    <summary>规格设置</summary>
+    <div className="q-rule-inner"><div className="q-writing-fields">
+      {(['imagePosition','notePosition'] as const).map(field=>{
+        const label=details[field==='imagePosition'?'images':'notes'][field][0]
+        return <label key={field}>{label}
+          <ModeSelect choices={policies[field]} label={label} value={value.modes[field]}
+            change={mode=>change({...value,modes:{...value.modes,[field]:mode}})}/>
+        </label>
+      })}
+    </div></div>
+  </details>
 }
 
 export function TranslationSettings({value,change,persistent}:{value:TranslationSpecs,change:(value:TranslationSpecs)=>void,persistent:boolean}){
@@ -104,7 +120,6 @@ function RuleGroup({id,value,change,temporary,layoutOnly,spacing}:CheckProps&{id
       </summary>
       <div className="q-rule-inner">
         {!temporary&&id==='epub'&&<small>按目标阅读器选择。勾选的格式也用于本书的 EPUB 排版。</small>}
-        {!temporary&&id==='notes'&&<small>勾选的注释位置和注号样式也用于本书的排版。</small>}
         {items.map(field=>{
           const spacingToggle=!layoutOnly&&field==='spacing'
           const label=spacingToggle?modeLabels.spacing:details[id][field][0],tip=checkTip(id,field,layoutOnly,spacing)

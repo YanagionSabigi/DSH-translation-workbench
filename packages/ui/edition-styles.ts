@@ -22,7 +22,10 @@ export const editionStyles = `
 .dwt .ed-scan .ed-discover select{margin:0}
 .dwt .ed-scan .ed-discover .quiet{font-size:12px;min-height:24px}
 .dwt .ed-scan>small,.dwt .ed-rescan small,.dwt .q-rescan small{display:block;color:var(--mute);line-height:1.55;margin-top:5px;overflow-wrap:anywhere}
-.dwt .ed-scan .q-local-tools{padding:8px 0 0;margin-top:8px}
+.dwt .ed-scan .q-local-tools[open]{margin-bottom:10px}
+.dwt .ed-scan .q-local-tools[open]>summary{margin-bottom:8px}
+.dwt .ed-scan .q-local-tools .quick-summary{padding:0}
+.dwt .ed-scan .q-local-tools button.primary{width:100%;min-height:48px;font-size:16px}
 .dwt .ed-scan .q-local-tools summary{color:var(--pine);font-weight:600}
 .dwt .q-rescan{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .dwt .q-rescan>div{flex:1 1 170px;min-width:0}

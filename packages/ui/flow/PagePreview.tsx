@@ -23,6 +23,7 @@ function Sheet({value:v,template,epub,white,article,notes}:Style){
   const mark=<NoteSample marker={notes.noteMarker}/>
   const footnote=showNote&&<div className="q-footnote">
     {notes.notePosition==='chapter'&&<strong>本章注释　</strong>}
+    {notes.notePosition==='book'&&<strong>全书注释　</strong>}
     {mark}　{template==='mathtranslations'?'此处讨论平面上的椭圆。':'潮时依地点而异。'} ↩
   </div>
   const paper=epub?pages.reader:pages[v.paper]

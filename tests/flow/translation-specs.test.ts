@@ -39,7 +39,7 @@ test('five translation tasks use the book selection even if a one-off check disa
   const options=defaultOptions()
   options.fields.names=[]
   options.fields.punctuation=[]
-  assert.deepEqual(selectedSpecs(options),{})
+  assert.deepEqual(selectedSpecs(options),{imagePosition:'afterParagraph',notePosition:'chapter'})
   for(const stage of ['quick','trial','terms','resume','polish'] as const){
     const text=composeBookPrompt({...choice,stage,pages:{first:1,last:2},options,translation:custom},files)
     assert.match(text,/人名翻译模式 A.*完全汉化.*标点模式.*半角.*直角引号.*「」.*『』/s)
