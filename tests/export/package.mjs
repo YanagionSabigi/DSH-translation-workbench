@@ -14,10 +14,13 @@ const packedJson=process.platform==='win32'
   ? execFileSync(process.env.ComSpec??'cmd.exe',['/d','/s','/c','npm.cmd pack --dry-run --ignore-scripts --json'],{cwd:out,encoding:'utf8'})
   : execFileSync('npm',['pack','--dry-run','--ignore-scripts','--json'],{cwd:out,encoding:'utf8'})
 const [packed]=JSON.parse(packedJson)
-assert.equal(packed.filename,'dsh-translation-workbench-0.3.3.tgz')
-assert.equal(manifest.version,'0.3.3')
-assert.equal(manifest.engines.dsh,'>=0.2.2-rc.5 <0.3.0-0 || >=0.3.0-rc.5 <0.4.0-0 || 0.4.0-rc.1 || 0.4.0-rc.2')
-console.log('Packaged manifest and attachment use 0.3.3 with both supported 0.4 release candidates.')
+assert.equal(packed.filename,'dsh-translation-workbench-0.3.4.tgz')
+assert.equal(manifest.version,'0.3.4')
+assert.equal(manifest.engines.dsh,'>=0.2.2-rc.5 <0.3.0-0 || >=0.3.0-rc.5 <0.4.0-0 || 0.4.0-rc.1 || 0.4.0-rc.2 || 0.4.1-alpha.1')
+assert.equal(manifest.peerDependencies['dsh-better-sidebar'],'0.32.1 || ^0.36.0 || ^0.37.0')
+for(const service of ['dsh-home-paths','dsh-llm','dsh-typert-protocol'])
+  assert.ok(manifest.peerDependencies['@deepseek-ai/'+service].split(' || ').includes('0.4.1-alpha.1'))
+console.log('Packaged 0.3.4 manifest supports DSH 0.4.1-alpha.1, both 0.4 RCs and Better Sidebar 0.37.')
 const logoNames=['NOTICE.md','anthropic.svg','gemini.svg','openai.svg','qwen.svg']
 assert.deepEqual(readdirSync(join(out,'templates','aiLogos')).sort(),logoNames)
 for(const name of logoNames)assert.deepEqual(readFileSync(join(out,'templates','aiLogos',name)),
