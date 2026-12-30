@@ -306,6 +306,19 @@ test('cancelling another pass reopens the completed snapshot, even after restart
   assert.deepEqual(json(join(p.cwd,copy.published!.directory,'初筛记录.json')).items,examples(ids))
 })
 
+test('cancelling a rerun also restores a classification-only snapshot without converting it to decisions',async t=>{
+  const p=await setup(t),start=p.start()
+  const labels=p.send(start,examples(start.screen!.ids).map(({id,kind,reason})=>({id,kind,reason})))
+  assert.ok(labels.screen!.results)
+  const again=p.start(labels)
+  await p.resume()
+  const cancel=p.run({kind:'cancelScreen',token:again.token})
+  assert.deepEqual(cancel.screen,labels.screen)
+  assert.equal(cancel.model,undefined)
+  assert.deepEqual(cancel.choices,{})
+  assert.equal(cancel.published,undefined)
+})
+
 test('legitimate inequalities survive the markup check but markup in a transcription does not',async t=>{
   const p=await setup(t,[main,image(1),image(2),image(3)]),start=p.start(),ids=start.screen!.ids
   const result=p.send(start,[
@@ -381,6 +394,26 @@ test('a complex caption holds just its own item for review, with the rest of the
   assert.equal(state.screen!.problem,undefined)
   const draft=readFileSync(join(p.cwd,state.published!.file!.path),'utf8')
   assert.ok(draft.includes('上游观测点')&&draft.includes('潮位')&&draft.includes('x=1'))
+})
+
+test('only a rewritten styled caption needs review and the original styled runs survive an unchanged caption',async t=>{
+  const inline=[{text:'Tide '},{text:'level',styles:['italic']}]
+  const p=await setup(t,[main,{...image(1),inline},{...image(2),inline},image(3)])
+  const start=p.start(),[a,b,c]=start.screen!.ids
+  const content={kind:'text',action:'restore',reason:'独立文字',content:'观测记录'}
+  const state=p.send(start,[{id:a,...content,caption:'潮位'},{id:b,...content},
+    {id:c,kind:'formula',action:'restore',reason:'等式',expression:'h=2'}])
+  assert.equal(state.screen!.problem,undefined)
+  assert.match(state.screen!.issues![a],/图注/)
+  assert.equal(state.model![a],undefined)
+  assert.equal(state.model![b].mode,'restore')
+  assert.equal(state.model![c].mode,'restore')
+  const blocks=json(join(p.cwd,state.published!.file!.path)).chapters[0].blocks
+  assert.equal(blocks[1].kind,'image')
+  assert.deepEqual(blocks[1].inline,inline)
+  assert.equal(blocks[2].inline[0].text,'观测记录')
+  assert.deepEqual(blocks[3].inline,inline)
+  assert.equal(blocks[4].inline[0].text,'$$h=2$$')
 })
 
 test('a tightly encoded snapshot remains reusable after the model result is overridden',async t=>{

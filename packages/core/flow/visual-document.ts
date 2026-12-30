@@ -15,6 +15,7 @@ export type Occurrence=Partial<Translation>&{
   display:boolean,source?:Asset,reason?:string,suspect?:boolean,syntax?:'tex'|'typst',editIssue?:string,
   context?:string,position?:TextPosition,mirrors?:TextPosition[],attribute?:'title'|'alt'|'both',
   captionPart?:boolean,inlineCaption?:string,replacementIssue?:string,
+  checkRestoredCaption?:(caption:string)=>void,
 }
 export type TextReplacement={content:string,rows?:string[][],header?:boolean,caption:string}
 export type Replacement={
@@ -318,6 +319,7 @@ export function visitBook(book:Book,visit:Visit,translations?:Translations){
         const tableIssue=block.rows?.length||block.column_labels?.length?'这张图片已有表格内容，请先单独保留原表格。':undefined
         const replacementIssue=tableIssue??(distinct||hasNotes?complexCaption:undefined)
         const result=visit({kind:'image',page,location,display:true,source:a,caption,inlineCaption:label,quote:a?.alt??'',suspect,reason,replacementIssue,
+          checkRestoredCaption:value=>{captionParts(block,captionText(value))},
           context:caption,position,mirrors,...(caption===label?single(block.inline):undefined)})
         let kept=false,edited=false
         block.inline=parts(block.inline,page,location+' · 图注',inline,item=>{

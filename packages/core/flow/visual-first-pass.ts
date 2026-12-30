@@ -44,9 +44,11 @@ export function prepareFirstPass(book:Inventory,order:VisualScreen,state:Decisio
       if((finding.action==='restore'||finding.action==='omit')&&row.replacementIssue)
         throw new WorkbenchError('IMAGE',row.replacementIssue)
       if(finding.action==='redraw')queued.push({id,note:finding.note,mode:'redraw'})
-      else if(finding.action==='restore')
-        model[id]={...source,mode:'restore',candidate:restored(row,finding,book.coverage==='markdown')}
-      else{
+      else if(finding.action==='restore'){
+        const candidate=restored(row,finding,book.coverage==='markdown')
+        book.captionChecks?.get(id)?.(candidate.caption)
+        model[id]={...source,mode:'restore',candidate}
+      }else{
         if(finding.action==='omit')ensure(!/(?:^\s*(?:图|表|fig(?:ure)?\.?|table)\s*[\d一二三四五六七八九十]|\[\^|\\(?:label|ref)\{)/i.test(row.caption),
           'IMAGE','可能含编号、注释或引用，请确认是否删除。')
         model[id]={...source,mode:finding.action}

@@ -16,6 +16,7 @@ import {revision,type Origin,type Readback} from './visual-origin.ts'
 export type Evidence=Local&{sha:string}
 export type Inventory=Pick<VisualState,'rows'|'coverage'|'skipped'|'badIndices'|'duplicateIds'|'source'>&{
   sha:string,scope:string,files:Map<string,Evidence>,render?:(visit:Visit,readback?:Readback)=>{name:string,text:string,origin:Origin},
+  captionChecks?:Map<string,(caption:string)=>void>,
 }
 export const visualSourceLimit=96*1024**2
 const auxiliary=/报告|核查|说明|日志|清单|待核实事项|audit|report|summary|readme|^notice(?:[_. -]|$)/i
@@ -117,6 +118,7 @@ export function visualInventory(home:Home,key:string,origin?:Origin):Inventory{
   ensure(file,'STALE','图文底稿已变化，请刷新后重新选择。')
   const {text,sha}=checkedText(home,file,visualSourceLimit),source=file.item,dir=dirname(file.path)
   const rows:VisualRow[]=[],files=new Map<string,Evidence>()
+  const captionChecks=new Map<string,(caption:string)=>void>()
   let coverage:Inventory['coverage']='structure',render:Inventory['render']
   let skipped=0,badIndices:number[]=[],duplicateIds:string[]=[]
   const shared=new Map<string,Evidence|undefined>(),pageUses=new Map<string,VisualRow[]>()
@@ -163,6 +165,7 @@ export function visualInventory(home:Home,key:string,origin?:Origin):Inventory{
         page:item.page,location:item.location,display:item.display,original:media?.item,missing,editIssue:item.editIssue,
         replacementIssue:item.replacementIssue,
         syntax:item.kind==='formula'?'tex':undefined,reason,suggestion:'',suspect:!!item.suspect||!!reason}
+      if(item.checkRestoredCaption)captionChecks.set(id,item.checkRestoredCaption)
       if(item.current_translation)row.current_translation=item.current_translation
       if(item.previous_translation)row.previous_translation=item.previous_translation
       const before=origin?.previous[n]
@@ -217,5 +220,5 @@ export function visualInventory(home:Home,key:string,origin?:Origin):Inventory{
     }
   }
   const scope=fingerprint([home.dir,home.scope,key,sha,Array.from(files,([id,media])=>[id,media.sha])])
-  return {rows,source,sha,scope,coverage,files,render,skipped,badIndices,duplicateIds}
+  return {rows,source,sha,scope,coverage,files,render,captionChecks,skipped,badIndices,duplicateIds}
 }

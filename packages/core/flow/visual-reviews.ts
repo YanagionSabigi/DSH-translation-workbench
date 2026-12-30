@@ -352,7 +352,7 @@ export class VisualReviews{
             const last=this.db.prepare("SELECT result FROM visual_history WHERE scope=? AND "+
               "json_extract(action,'$.kind') IN ('readScreen','recoverScreen') ORDER BY revision DESC LIMIT 1").get(scope)
             const completed:StoredScreen|undefined=last&&JSON.parse(String(last.result))
-            if(completed?.firstPass)state.screen=completed
+            if(completed?.results)state.screen=completed
           }
           if((op.kind==='readScreen'||op.kind==='recoverScreen')&&state.screen?.firstPass){
             const draft=this.progress.forScreen(scope,state.screen.ids)
@@ -397,7 +397,7 @@ export class VisualReviews{
     }
     if(!cached){
       // Do not retain the parsed manuscript or any mutable export callbacks.
-      this.last={identity,book:{...book,render:undefined}}
+      this.last={identity,book:{...book,render:undefined,captionChecks:undefined}}
       const seen=new Set<string>()
       for(const file of book.files.values())if(!seen.has(file.item.key)){
         seen.add(file.item.key)
