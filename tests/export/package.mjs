@@ -30,6 +30,7 @@ for(const f of ['LICENSE','LICENSE-MIT.txt','THIRD_PARTY.md','TEMPLATES.md','ico
   assert.ok(readFileSync(join(out,f)).length>0,f)
 }
 assert.match(readFileSync(join(out,'LICENSE'),'utf8'),/GNU AFFERO GENERAL PUBLIC LICENSE/)
+assert.ok(readFileSync(join(out,'TEMPLATES.md'),'utf8').includes('`'+manifest.version+'`'), 'template notice must identify this release')
 const skill=join('skills','dsh-translation-workbench')
 const entries=readdirSync(join(out,skill),{recursive:true}).map(file=>file.split(sep).join('/')).sort()
 assert.deepEqual(entries,['LICENSE','SKILL.md','agents','agents/openai.yaml'])
