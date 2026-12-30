@@ -3,7 +3,7 @@ import type {ChecklistDiagnosis,Material} from '../../contracts/book-material.ts
 import {repairFindingsPrompt} from '../../contracts/round-instructions.ts'
 import {needsTranslation,type ScreenFinding,type VisualOperation,type VisualState,type VisualRow,type VisualChoice,type VisualTask} from '../../contracts/visual-review.ts'
 import {DraftResult,useFillDraft,type Receipt} from './Draft.tsx'
-import {AddFile,Pager} from './Materials.tsx'
+import {AddFile,PagePicker,Pager} from './Materials.tsx'
 import {editionName,fileDate,message,type Library} from './library.ts'
 import {Comparison,evidenceText,FormulaEditor,Proof,SourceLine,Translation} from './VisualContent.tsx'
 import {ScreenLabel,ScreenPanel,screenGroup} from './VisualScreen.tsx'
@@ -206,7 +206,9 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
   },[editor])
   const backToTop=()=>top.current?.scrollIntoView({block:'start'})
   function reset(){progress.view(startView)}
-  function toggle(next:boolean){progress.view({...startView,compare:next,anchor:undefined});warn('');notify('');show(undefined)}
+  function toggle(next:boolean,filter:typeof kind='all'){
+    progress.view({...startView,filter,compare:next,anchor:undefined});warn('');notify('');show(undefined)
+  }
   function fill(text:string){void fillDraft(text,show)}
   useVisualReply(l,data,current,leaving,()=>act({kind:'receive'},true),warn)
   useVisualReply(l,data,screen,leaving,()=>act({kind:'readScreen'},true),warn)
@@ -219,14 +221,14 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
       const result=await l.visual(data.source,op.kind==='submit'?{kind:'submit',token:data.token,stamp:stamp!}:{...op,token:data.token})
       if(!top.current)return
       progress.accept(result);set(result);confirm(false);rejecting(undefined);warn('')
+      if(automatic)show(undefined)
       if(op.kind==='screen'){
         fill(result.screen!.prompt)
         if(['mathImage','restore','realImage','uncertain'].includes(kind))reset()
         return
       }
       if(op.kind==='cancelScreen'||op.kind==='readScreen')return true
-      if(automatic)notify('已自动读取本轮结果，请复核候选。')
-      else if(op.kind==='receive'&&current?.status==='compare')
+      if(op.kind==='receive'&&current?.status==='compare')
         notify(result.token===data.token?'已重新读取，本轮结果没有变化。':'已重新读取，请复核更新后的候选。')
       if(op.kind==='mark'||op.kind==='decide'||op.kind==='translation'){
         progress.view({anchor:op.id})
@@ -254,6 +256,12 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
     [rows,suspects,kind,selected,searchText,choices,screen])
   const total=diff?current.items.length:filtered.length
   const at=Math.max(0,Math.min(index,Math.ceil(total/pageSize)-1))
+  function go(page:number){
+    if(locked)return
+    progress.view({page,anchor:undefined})
+    backToTop()
+  }
+  const remaining=rows.filter(r=>!choices[r.id]).length
   const slice=<T,>(items:T[])=>items.slice(at*pageSize,(at+1)*pageSize)
   const visible=slice(filtered)
   const approvedTranslations=Object.values(data.translations??{}).filter(t=>t.vote==='approve').length
@@ -268,15 +276,17 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
   const status=pending?'正在'+(pending==='publish'&&!copy?'导出替换材料':activity[pending])+'…':
     progress.dirty?'正在保存…':progress.confirmed?'进度已保存':progress.saved?'已自动保存':''
   const header=<div className="v-intro">
-    <div className="v-title">
-      <div><h3>{diff?'前后对比':titles[data.coverage]}</h3>
-        {diff?<small>第 {current.number} 轮 · 仅显示上轮要求修改的 {current.items.length} 项</small>:
-          <small>图片 {images}　公式 {rows.length-images}　可疑 {issueCount}　已审 {Object.keys(choices).length} / {rows.length}</small>}
+    {!diff&&<div className="v-title">
+      <div><h3>{titles[data.coverage]}</h3>
+        <small>图片 {images}　公式 {rows.length-images}　可疑 {issueCount}　已审 {Object.keys(choices).length} / {rows.length}</small>
       </div>
-      {diff&&<small>待复核 {unresolved}　已打回 {returned}</small>}
-    </div>
+    </div>}
+    <PagePicker pages={Math.ceil(total/pageSize)} index={at} go={go} disabled={locked} label="跳至图文页"/>
     <div className="v-actions">
       {current?.status==='compare'&&<button type="button" disabled={busy||!!reject||!!l.progress} onClick={()=>toggle(!diff)}>{diff?'查看原清单':'前后对比'}</button>}
+      {diff&&!blocked&&remaining>0&&<button type="button" disabled={locked} onClick={()=>{
+        toggle(false,'unreviewed');backToTop()
+      }}>继续审核 {remaining} 项</button>}
       {current?.status==='compare'&&current.requestId?.startsWith('user-upload-')!==true&&
         <button type="button" disabled={busy||!!reject||!!l.progress} onClick={()=>void act({kind:'receive'})}>重新读取本轮结果</button>}
       {!blocked&&(!screen||screen.results)&&rows.some(r=>r.kind==='image'&&rowEditable(r,choices[r.id]))&&
@@ -301,6 +311,13 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
     {warning&&<p role="alert" className="v-warn">{warning}</p>}
     {editor?<FormulaEditor library={l} row={editor} choice={choices[editor.id]} busy={busy}
       close={()=>edit(undefined)} save={input=>void act({kind:'mark',id:editor.id,choice:{mode:'edit',...input}})}/>:<>
+      {diff&&<div className="v-review-head">
+        <div className="v-title"><h3>前后对比</h3><small>第 {current.number} 轮</small></div>
+        <div className="v-progress" role="status" aria-label="本轮进度" aria-atomic="true">
+          <span>待复核 <b>{unresolved}</b></span>
+          <span>已打回 <b>{returned}</b></span>
+        </div>
+      </div>}
       {header}
       {copy&&!!graphics&&!published&&(blocked||!!count)&&<small>副本仅包含已确认的 {graphics} 处图文改动。</small>}
       {!count&&data.archives?.map(order=><div key={order.key} className="v-notice">
@@ -394,7 +411,7 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
           {rows.length?<button type="button" onClick={reset}>清除筛选</button>:
             <p>试试其他版本。若书中仍有图或公式，可用「生成全书清单」逐页核对。</p>}</div>}
       </>}
-      <Pager total={total} index={at} pageSize={pageSize} go={i=>{if(!locked){progress.view({page:i,anchor:undefined});backToTop()}}}/>
+      <Pager total={total} index={at} pageSize={pageSize} go={go} disabled={locked} label="图文页码"/>
       {total>1&&<button type="button" className="quiet v-top" onClick={backToTop}>回到顶部 ↑</button>}
     </>}
   </div>

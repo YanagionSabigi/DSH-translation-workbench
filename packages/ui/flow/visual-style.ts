@@ -21,7 +21,26 @@ export const visualStyles=`
 .dwt .q-visual .v-file:empty{display:none}
 .dwt .q-visual .v-file label{flex:1 1 260px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;font-weight:600}
 .dwt .q-visual .v-file select{font-weight:400;margin:0}
-.dwt .q-visual .v-title{gap:20px}
+.dwt .q-visual .v-title{gap:0 10px}
+.dwt .q-visual .v-review-head{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  position:sticky;top:0;z-index:2;background:var(--paper);padding-block:6px;border-bottom:1px solid var(--line)
+}
+.dwt .q-visual .v-review-head .v-title{min-width:4.5em}
+.dwt .q-visual .v-progress{
+  display:flex;align-items:center;flex:none;white-space:nowrap;
+  background:var(--paperwash);color:var(--v-strong);border-radius:9px;padding-block:6px;font-size:14px
+}
+.dwt .q-visual .v-progress span{display:flex;align-items:center;gap:6px;padding-inline:12px}
+.dwt .q-visual .v-progress span+span{border-left:1px solid var(--line);color:var(--v-amber)}
+.dwt .q-visual .v-progress b{font-size:22px;line-height:1.2}
+.dwt .q-visual .v-review-head+.v-intro{justify-content:flex-start}
+.dwt .q-visual .v-review-head+.v-intro .v-actions{display:contents}
+.dwt .q-visual .v-review-head~:is(.v-intro,.v-comparisons) :is(.v-compare,button,textarea,select){scroll-margin-top:80px}
+@container composer (max-width:375px){
+  .dwt .q-visual .v-progress span{flex-direction:column-reverse;gap:0;padding-inline:10px;font-size:13px}
+  .dwt .q-visual .v-progress b{font-size:20px}
+}
 .dwt .q-visual .v-title small{font-size:13px}
 .dwt .q-visual .v-intro{padding-block:2px}
 .dwt .q-visual .v-screen,.dwt .q-visual .v-screen-label{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}
@@ -59,8 +78,11 @@ export const visualStyles=`
 .dwt .q-visual .v-empty-proof{background:var(--soft);border:1px dashed var(--edge);color:var(--mute);align-content:center}
 .dwt .q-visual .q-zoom{display:block;width:100%;padding:0;border:0;background:white;overflow:auto;max-height:55vh}
 .dwt .q-visual .q-zoom-tools{display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap}
-.dwt .q-visual .q-zoom-tools button{padding:3px 7px;min-height:36px;font-size:12px}
-.dwt .q-visual .q-zoom-tools small{min-width:64px;text-align:center;color:var(--mute)}
+.dwt .q-visual .q-zoom-tools button{padding:3px 7px;min-width:36px;min-height:36px;font-size:13px}
+.dwt .q-visual .q-zoom-tools svg{width:19px;height:19px}
+.dwt .q-visual .q-page-picker{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex-shrink:0;font-variant-numeric:tabular-nums}
+.dwt .q-visual .q-page-picker select{font-size:14px;min-height:36px;width:auto;margin:0;padding:4px 25px 4px 9px;background-position:right 6px center}
+.dwt .q-visual .q-pager{gap:4px;flex-wrap:wrap}
 .dwt .q-visual .q-zoom img{max-width:100%;max-height:202px;object-fit:contain;margin:auto}
 .dwt .q-visual .q-zoom.is-zoomed img{max-width:none;max-height:none}
 .dwt .q-visual .v-mode{display:flex;gap:6px;flex-wrap:wrap}
@@ -68,7 +90,11 @@ export const visualStyles=`
 .dwt .q-visual .v-mode button[aria-pressed=true]{border-color:var(--pine);background:var(--paperwash);color:var(--v-strong);font-weight:600}
 .dwt .q-visual .v-global-notes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;flex:1 1 100%}
 .dwt .q-visual .v-global-notes label{display:grid;gap:5px;font-size:13px;color:var(--v-strong)}
-.dwt .q-visual .v-text-content{white-space:pre-wrap;line-height:1.75}
+.dwt .q-visual .v-text-proof{overflow:auto}
+.dwt .q-visual .v-text-content{white-space:pre-wrap;line-height:1.75;overflow-wrap:anywhere}
+.dwt .q-visual .s-formula{background:white;border-radius:3px;object-fit:contain}
+.dwt .q-visual .s-equation{display:block;font-size:1.2em;text-align:center;padding-block:8px}
+.dwt .q-visual .v-proof details summary{cursor:pointer;font-size:13px;color:var(--mute)}
 .dwt .q-visual .v-text-table{border-collapse:collapse;width:100%;line-height:1.6}
 .dwt .q-visual .v-text-table :is(th,td){border:1px solid var(--line);padding:6px 8px;text-align:start;vertical-align:top;white-space:pre-wrap}
 .dwt .q-visual .v-text-table th{background:var(--paperwash);color:var(--v-strong)}

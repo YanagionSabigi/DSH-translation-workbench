@@ -2,7 +2,8 @@ import {z} from 'zod'
 import {id,sha} from './index.ts'
 import type {Material} from './book-material.ts'
 
-export const visualPlaceholder=(value?:string)=>!!value&&/^(?:未提供|未找到|没有|缺少|无)(?:图注|现成译文|本轮建议|此版本)。?$/.test(value.trim())
+const placeholder=/^(?:(?:未提供|未找到|没有|缺少|无)(?:图注|现成译文|本轮建议|此版本)|之前版本(?:[：:]\s*|\s+)无此版本)。?$/
+export const visualPlaceholder=(value?:string)=>!!value&&value.split('·').every(part=>placeholder.test(part.trim()))
 export const visualId=z.string().regex(/^[a-zA-Z0-9_-]{1,96}$/)
   .refine(s=>!/^(con|prn|aux|nul|com[1-9]|lpt[1-9]|__proto__|constructor|prototype)$/i.test(s)&&!Object.hasOwn(Object.prototype,s))
 const text=(n:number)=>z.string().max(n).refine(s=>s.isWellFormed()&&!/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(s))

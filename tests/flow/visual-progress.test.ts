@@ -55,6 +55,53 @@ test('a long review saves per-item notes, both global notes and reading position
   assert.throws(()=>p.save(token,change),/已变化/)
 })
 
+test('one 202-item round can reject, resend and approve 201 items, save the copy and resume at the exact votes',async t=>{
+  const p=await project(t)
+  const dir=join(p.chat,'校样'),file=join(dir,'book.json')
+  mkdirSync(dir,{recursive:true})
+  const blocks=Array.from({length:202},(_,i)=>({id:'math-'+i,kind:'formula',page:i+1,inline:[{text:'a_{'+i+'}'}]}))
+  const original=JSON.stringify({metadata:{title:'观测'},chapters:[{id:'c',title:'记录',blocks}]})
+  writeFileSync(file,original)
+  const key=p.send({command:'visual_sources'}).items.find(f=>f.name==='book.json')!.key
+  const run=(operation:VisualOperation):VisualState=>p.send({command:'visual',key,operation})
+  const initial=run({kind:'open'})
+  const ids=initial.rows.map(r=>r.id)
+  assert.equal(ids.length,202)
+  function respond(waiting:VisualState){
+    const round=waiting.current!
+    const root=join(p.cwd,round.directory)
+    const task=json(join(root,'本轮任务.json')),schema=json(join(root,'图文答复.schema.json'))
+    assert.equal(schema.properties.items.minItems,round.items.length)
+    assert.equal(schema.properties.items.maxItems,round.items.length)
+    assert.deepEqual(task.items.map((item:{id:string})=>item.id),round.items.map(item=>item.id))
+    writeFileSync(join(root,'图文答复.json'),JSON.stringify({request_id:round.requestId,
+      items:round.items.map(({id},i)=>({id,kind:'formula',syntax:'tex',expression:'h_{'+i+'}',reason:'已核对'}))}))
+    return run({kind:'receive',token:waiting.token})
+  }
+  let state=respond(run({kind:'request',token:initial.token,items:ids.map(id=>({id,note:'核对下标'}))}))
+  for(const id of ids.slice(0,201))state=run({kind:'decide',token:state.token,id,vote:'redo',note:'修订 '+id})
+  assert.throws(()=>run({kind:'retry',token:state.token}),/决定/)
+  state=run({kind:'decide',token:state.token,id:ids[201],vote:'keep'})
+  await p.resume()
+  const retry=run({kind:'retry',token:run({kind:'open'}).token})
+  assert.deepEqual(retry.current!.items.map(i=>i.note),ids.slice(0,201).map(id=>'修订 '+id))
+  state=respond(retry)
+  for(const id of ids.slice(0,200))state=run({kind:'decide',token:state.token,id,vote:'approve'})
+  await p.resume()
+  state=run({kind:'open'})
+  assert.equal(state.current!.items[200].vote,undefined)
+  assert.equal(Object.keys(state.choices).length,201)
+  state=run({kind:'decide',token:state.token,id:ids[200],vote:'approve'})
+  const out=run({kind:'publish',token:state.token}).published!.file!
+  assert.equal(json(join(p.cwd,out.path)).chapters[0].blocks.length,202)
+  const revised=p.send({command:'visual',key:out.key,operation:{kind:'open'}})
+  assert.deepEqual(revised.rows.map(r=>r.id),ids)
+  assert.deepEqual(revised.rows.map(r=>r.quote),ids.map((_,i)=>i===201?'a_{201}':'h_{'+i+'}'))
+  assert.equal(readFileSync(file,'utf8'),original)
+  await p.resume()
+  assert.equal(Object.keys(run({kind:'open'}).choices).length,202)
+})
+
 test('withdrawing a pre-progress work order restores its notes and modes without touching its files',async t=>{
   const p=await manuscript(t),start=p.open()
   const [a,b]=start.rows
@@ -256,9 +303,11 @@ test('placeholder-only captions and translations never become invisible changes'
   const file=join(p.cwd,sent.current!.directory,'图文答复.json')
   const incoming=(caption:string)=>writeFileSync(file,JSON.stringify({request_id:sent.current!.requestId,items:[
     {id,kind:'text',content:'$x$',caption,reason:'核对公式'}]}))
-  incoming('未找到图注')
-  assert.throws(()=>p.run({kind:'receive',token:sent.token}),/图注/)
-  assert.equal(p.open().current!.status,'waiting')
+  for(const caption of ['未找到图注','未提供现成译文 · 之前版本　无此版本','之前版本：无此版本。']){
+    incoming(caption)
+    assert.throws(()=>p.run({kind:'receive',token:sent.token}),/图注/)
+    assert.equal(p.open().current!.status,'waiting')
+  }
   incoming('')
   assert.equal(p.run({kind:'receive',token:sent.token}).current!.status,'compare')
   const dir=join(p.chat,'校样')

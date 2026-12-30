@@ -7,6 +7,8 @@ import {message,type Library,type UploadType} from './library.ts'
 
 const icons={
   visual:<><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.25"/><path d="m3 17 5-4 4 3 5-6 4 5"/></>,
+  zoomOut:<><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6"/></>,
+  zoomIn:<><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></>,
   history:<><path d="M3 11a9 9 0 1 1 2.5 7M3 5v6h6"/><path d="M12 7v5l3 2"/></>,
   glossary:<><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/><path d="M5 9h4m6 0h4M5 13h3m7 0h3"/></>,
   back:<path d="m14 6-6 6 6 6"/>,arrow:<path d="m9 6 6 6-6 6"/>,
@@ -68,11 +70,11 @@ export function Thumbnail({library,item,alt,onRendered}:{library:Library,item:Ma
     if(box.current)observer.observe(box.current)
     return ()=>{observer.disconnect();ctl.abort();if(link)URL.revokeObjectURL(link)}
   },[library.preview,item.key])
-  function resize(action:'in'|'out'|'actual'){
+  function resize(action:'in'|'out'){
     const view=viewport.current,img=view?.querySelector('img')
     if(!view||!img||!width)return
     if(!level)fit.current=img.getBoundingClientRect().width/width
-    const next=action==='actual'?1:action==='in'?Math.min(3,(level||fit.current)*1.25):level/1.25
+    const next=action==='in'?Math.min(3,(level||fit.current)*1.25):level/1.25
     center.current={x:(view.scrollLeft+view.clientWidth/2)/view.scrollWidth,
       y:(view.scrollTop+view.clientHeight/2)/view.scrollHeight}
     zoom(action==='out'&&next<=fit.current+1e-6?0:next)
@@ -89,13 +91,11 @@ export function Thumbnail({library,item,alt,onRendered}:{library:Library,item:Ma
   return <div className="q-thumb" ref={box}>
     {image?item.group==='proof'?<>
       <div className="q-zoom-tools" role="group" aria-label={'图片缩放 '+alt}>
-        <button className="quiet" type="button" aria-label={'缩小'+alt} disabled={!level}
-          onClick={()=>resize('out')}>缩小</button>
+        <button className="quiet" type="button" title="缩小" aria-label={'缩小'+alt} disabled={!level}
+          onClick={()=>resize('out')}><Mini name="zoomOut"/></button>
         <button className="quiet" type="button" aria-label={'适应窗口'+alt} disabled={!level} onClick={()=>zoom(0)}>适应窗口</button>
-        <button className="quiet" type="button" aria-label={'实际尺寸'+alt} disabled={!width||level===1} onClick={()=>resize('actual')}>实际尺寸</button>
-        <button className="quiet" type="button" aria-label={'放大'+alt} disabled={!width||level===3}
-          onClick={()=>resize('in')}>放大</button>
-        <small aria-live="polite">{'当前：'+(level?Math.round(level*100)+'%':'适应窗口')}</small>
+        <button className="quiet" type="button" title="放大" aria-label={'放大'+alt} disabled={!width||level===3}
+          onClick={()=>resize('in')}><Mini name="zoomIn"/></button>
       </div>
       <div ref={viewport} className={'q-zoom'+(level?' is-zoomed':'')}>{image}</div>
     </>:image:
@@ -103,11 +103,25 @@ export function Thumbnail({library,item,alt,onRendered}:{library:Library,item:Ma
   </div>
 }
 
-export function Pager({total,index,pageSize,go}:{total:number,index:number,pageSize:number,go:(i:number)=>void}){
+type PageProps={total:number,index:number,pageSize:number,go:(i:number)=>void,disabled?:boolean}
+
+export function PagePicker({pages,index,go,disabled,label}:Omit<PageProps,'total'|'pageSize'>&{pages:number,label:string}){
+  const options=React.useMemo(()=>Array.from({length:pages},(_,i)=>
+    <option key={i} value={i+1}>{i+1}</option>),[pages])
+  if(pages<2)return null
+  return <small className="q-page-picker">
+    <select aria-label={label} value={index+1} disabled={disabled} onChange={e=>go(Number(e.target.value)-1)}>
+      {options}
+    </select> / {pages}
+  </small>
+}
+
+export function Pager({total,index,pageSize,go,disabled,label}:PageProps&{label?:string}){
   if(total<=pageSize)return null
+  const pages=Math.ceil(total/pageSize)
   return <div className="row spread q-pager">
-    <button className="quiet" onClick={()=>go(index-1)} disabled={index<1}><Mini name="back"/>上一页</button>
-    <small>{index+1} / {Math.ceil(total/pageSize)}</small>
-    <button className="quiet" onClick={()=>go(index+1)} disabled={(index+1)*pageSize>=total}>下一页<Mini name="arrow"/></button>
+    <button type="button" className="quiet" onClick={()=>go(index-1)} disabled={disabled||index<1}><Mini name="back"/>上一页</button>
+    {label?<PagePicker {...{pages,index,go,disabled,label}}/>:<small>{index+1} / {pages}</small>}
+    <button type="button" className="quiet" onClick={()=>go(index+1)} disabled={disabled||index+1>=pages}>下一页<Mini name="arrow"/></button>
   </div>
 }

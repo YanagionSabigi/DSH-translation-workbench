@@ -14,10 +14,10 @@ const packedJson=process.platform==='win32'
   ? execFileSync(process.env.ComSpec??'cmd.exe',['/d','/s','/c','npm.cmd pack --dry-run --ignore-scripts --json'],{cwd:out,encoding:'utf8'})
   : execFileSync('npm',['pack','--dry-run','--ignore-scripts','--json'],{cwd:out,encoding:'utf8'})
 const [packed]=JSON.parse(packedJson)
-assert.equal(packed.filename,'dsh-translation-workbench-0.3.1.tgz')
-assert.equal(manifest.version,'0.3.1')
+assert.equal(packed.filename,'dsh-translation-workbench-0.3.2.tgz')
+assert.equal(manifest.version,'0.3.2')
 assert.equal(manifest.engines.dsh,'>=0.2.2-rc.5 <0.3.0-0 || >=0.3.0-rc.5 <0.4.0-0 || 0.4.0-rc.1')
-console.log('Packaged manifest and attachment use 0.3.1 without changing host ranges.')
+console.log('Packaged manifest and attachment use 0.3.2 without changing host ranges.')
 const logoNames=['NOTICE.md','anthropic.svg','gemini.svg','openai.svg','qwen.svg']
 assert.deepEqual(readdirSync(join(out,'templates','aiLogos')).sort(),logoNames)
 for(const name of logoNames)assert.deepEqual(readFileSync(join(out,'templates','aiLogos',name)),

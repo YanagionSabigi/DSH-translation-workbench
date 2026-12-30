@@ -93,7 +93,8 @@ export function useReadingPosition(root:RefObject<HTMLElement>,initial:VisualSta
     function locate(){
       const {paused,progress}=latest.current
       if(paused||progress.error||!area)return
-      const top=scroller instanceof Element?Math.max(0,scroller.getBoundingClientRect().top):0
+      const edge=scroller instanceof Element?Math.max(0,scroller.getBoundingClientRect().top):0
+      const top=Math.max(edge,area.querySelector('.v-review-head')?.getBoundingClientRect().bottom??0)
       const active=progress.draft.view.anchor
       const cards=Array.from(area.querySelectorAll<HTMLElement>('[data-visual-id]'))
       const first=cards.find(card=>card.getBoundingClientRect().bottom>top+40)

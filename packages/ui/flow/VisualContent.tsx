@@ -2,6 +2,7 @@ import React,{useMemo,useState} from 'react'
 import {placeholderCaption,visualPlaceholder,type VisualRow,type VisualChoice,type VisualCandidate,type VisualTask,type VisualTranslationDecision} from '../../contracts/visual-review.ts'
 import {formulaInput,type FormulaInput} from '../../math/formula-input.ts'
 import {notation} from '../../math/notation.ts'
+import {FormulaText} from '../studio/Formula.tsx'
 import {message,type Library} from './library.ts'
 import {Thumbnail} from './Materials.tsx'
 
@@ -11,12 +12,13 @@ const formulaPreview=(input:FormulaInput,display:boolean)=>{
     return {tex,url:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(graphic.svg),height:graphic.height}
   }catch(e){return {error:message(e)}}
 }
-function MathProof({input,display,alt,source=true}:{input:FormulaInput,display:boolean,alt:string,source?:boolean}){
+function MathProof({input,display,alt,fold=false}:{input:FormulaInput,display:boolean,alt:string,fold?:boolean}){
   const result=useMemo(()=>formulaPreview(input,display),[input.syntax,input.expression,display])
+  const source=input.expression&&<code className="v-code">{input.expression}</code>
   return <>
     {result.url?<div className="v-equation"><img alt={alt} src={result.url} style={{height:Math.max(32,result.height*27)+'px'}}/></div>:
       <div className="v-empty-proof">{input.expression?'暂时无法排版，请核对源码':'原稿没有可编辑的源码'}</div>}
-    {source&&input.expression&&<code className="v-code">{input.expression}</code>}
+    {fold&&result.url?<details><summary>公式源码</summary>{source}</details>:source}
   </>
 }
 
@@ -34,8 +36,8 @@ function RestoredText({value,id}:{value:string,id:string}){
   const parts=notation(value.trim())
   const only=parts[0]
   if(parts.length===1&&'expression' in only)
-    return <MathProof input={{syntax:'tex',expression:only.expression}} display={only.display} alt={'还原公式 '+id}/>
-  return <div className="v-text-content">{value}</div>
+    return <MathProof input={{syntax:'tex',expression:only.expression}} display={only.display} alt={'还原公式 '+id} fold/>
+  return <div className="v-text-content"><FormulaText text={value} proof/></div>
 }
 
 type ProofProps={library:Library,row:VisualRow,candidate?:VisualCandidate,manual?:FormulaInput,
@@ -43,12 +45,12 @@ type ProofProps={library:Library,row:VisualRow,candidate?:VisualCandidate,manual
 export function Proof({library,row,candidate,manual,onRendered}:ProofProps){
   if(candidate?.kind==='text')return <div className="v-proof v-text-proof">
     {candidate.rows?<table className="v-text-table">
-      {candidate.header&&<thead><tr>{candidate.rows[0].map((cell,i)=><th scope="col" key={i}>{cell}</th>)}</tr></thead>}
+      {candidate.header&&<thead><tr>{candidate.rows[0].map((cell,i)=><th scope="col" key={i}><FormulaText text={cell} proof/></th>)}</tr></thead>}
       <tbody>{(candidate.header?candidate.rows.slice(1):candidate.rows).map((cells,r)=><tr key={r}>
-        {cells.map((cell,i)=><td key={i}>{cell}</td>)}
+        {cells.map((cell,i)=><td key={i}><FormulaText text={cell} proof/></td>)}
       </tr>)}</tbody>
     </table>:<RestoredText value={candidate.content} id={row.id}/>}
-    {present(candidate.caption)&&<p className="v-text-caption">{candidate.caption}</p>}
+    {present(candidate.caption)&&<p className="v-text-caption"><FormulaText text={candidate.caption} proof/></p>}
   </div>
   const image=candidate?.kind==='image'?candidate.image:manual||candidate?undefined:row.original
   const caption=present(candidate?.kind==='image'?candidate.caption:row.caption)
@@ -59,12 +61,12 @@ export function Proof({library,row,candidate,manual,onRendered}:ProofProps){
     {image&&<Thumbnail library={library} item={image} alt={alt} onRendered={onRendered}/>}
     {row.kind==='image'?<>
       {!image&&<div className="v-empty-proof">未找到原图{row.quote&&<small>{row.quote}</small>}</div>}
-      {caption&&<div className="v-caption"><b>图注</b><span>{caption}</span></div>}
+      {caption&&<div className="v-caption"><b>图注</b><span><FormulaText text={caption} proof/></span></div>}
       {candidate?.kind==='image'&&candidate.drawing&&<small title={candidate.drawing.source.path}>
         SVG 矢量图 · {candidate.drawing.kind==='tex'?'TeX / TikZ':'HTML'} 源码　{candidate.drawing.source.name}
       </small>}
     </>:<>
-      {(!image||math.expression)&&<MathProof input={math} display={row.display} alt={alt}/>}
+      {(!image||math.expression)&&<MathProof input={math} display={row.display} alt={alt} fold={!!candidate}/>}
       {image&&!math.expression&&<small>目前只有公式截图</small>}
     </>}
   </div>
@@ -200,7 +202,7 @@ export function Comparison({library,row,task,busy,decide,keep,editing,setEditing
     <div className="v-decision">
       <div>
         {task.note&&<p><b>修改说明</b>　{task.note}</p>}
-        {reason&&<p><b>本轮说明</b>　{reason}</p>}
+        {reason&&<p><b>本轮说明</b>　<FormulaText text={reason} proof/></p>}
         {task.feedback&&<p className="v-warn"><b>打回意见</b>　{task.feedback}</p>}
       </div>
       {row.editIssue&&task.vote!=='keep'&&<div>
