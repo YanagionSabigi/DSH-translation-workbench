@@ -39,7 +39,7 @@ export class PublicationService {
   private readonly visuals:VisualReviews
   private readonly library:ProjectMaterials
   private readonly shelf?:ProjectShelf
-  index(){return this.shelf?.list()??[]}
+  index(){return this.books.projects.indexed()}
 
   constructor(root:string,worker:string,engine:Engine={live:false},gateway?:Gateway,workspace?:string) {
     ensure(isAbsolute(worker) && isAbsolute(root),'SETUP','请从本地启动器打开工作台。')
@@ -111,7 +111,7 @@ export class PublicationService {
       }
     }
     if(selection.lexicon)selected.reviewedGlossary=this.rounds.approved(context,selection.lexicon)
-    const guide=selection.stage?composeGuide(context,selection.stage):undefined
+    const guide=selection.stage?composeGuide(context,selection.stage,!!selection.pages):undefined
     return {...files,...selected,...guide}
   }
 
@@ -236,7 +236,7 @@ export class PublicationService {
         if(!row.project&&(row.next??row.intent)!=='reflow'&&row.size&&row.size===row.received&&
           this.shelf.hasInitial(row.id,row.name))row.initialComplete=true
       }
-      return rows
+      return this.books.projects.mark('pdf',rows)
     }
     if (req.command==='begin') return this.transfers.begin(req)
     if (req.command==='indexed'){

@@ -173,6 +173,91 @@ test('initialComplete · session reports may offer sharing without approving nat
     assert.equal(!!(pdf('list') as RecentEdition[]).find(r=>r.id===id)?.initialComplete,intent==='quick')
   }
 })
+test('home projects · the first publication counts without certifying a translation or following links',async t=>{
+  const {cwd,service,pdf}=shelf(t)
+  const flow=(q:object)=>service.books.dispatch({type:'flow.v1',...q})
+  const list=async()=>await flow({command:'list'}) as Card[]
+  for(const mode of ['quick','reflow'] as const){
+    const id=uuid(),title=mode==='quick'?'春雷':'秋声'
+    const created=await flow({command:'create',id,mode,input:{kind:'text',title,text:'Tide.'}}) as FlowView
+    const dir=join(cwd,'翻译项目',title,'成品'),edition=join(dir,'排版-20261231-120000-abcdef')
+    const card=async()=>(await list()).find(c=>c.id===id)!
+    mkdirSync(edition)
+    for(const folder of ['试译-20261230-123456-012abc','图片','assets','预览']){
+      mkdirSync(join(dir,folder))
+      writeFileSync(join(dir,folder,'sample-book.pdf'),'%PDF-1.6')
+    }
+    for(const file of ['封面.pdf','排版报告.pdf','preview.pdf','assets.zip','图片.zip','cache.json','封面.zip','校验.md'])
+      writeFileSync(join(edition,file),'ignored')
+    writeFileSync(join(edition,'空白.epub'),'')
+    const outside=join(cwd,'外部')
+    mkdirSync(outside,{recursive:true})
+    writeFileSync(join(outside,'foreign.pdf'),'%PDF')
+    symlinkSync(outside,join(dir,'越界'),'junction')
+    assert.ok(!(await card()).hasProduct)
+    const product=join(edition,mode==='quick'?'新书.PDF':'旧书.epub')
+    writeFileSync(product,'synthetic')
+    const done=await card()
+    assert.equal(done.hasProduct,true)
+    assert.equal(done.initialComplete,false)
+    assert.equal(done.revision,created.revision)
+    renameSync(product,product+'.tmp')
+    assert.ok(!(await card()).hasProduct)
+  }
+  const id=uuid(),name='潮声.pdf',text='%PDF-1.7 synthetic'
+  pdf('begin',{id,name,intent:'reflow',size:text.length,sha256:hash(text)})
+  pdf('append',{id,data:Buffer.from(text).toString('base64'),offset:0})
+  const row=()=> (pdf('list') as RecentEdition[]).find(r=>r.id===id)!
+  assert.ok(!row().hasProduct)
+  writeFileSync(join(cwd,'翻译项目','潮声','成品','潮声-LaTeX.zip'),'PK')
+  assert.equal(row().hasProduct,true)
+  assert.ok(!row().initialComplete)
+  await flow({command:'archive',target:{kind:'pdf',id},archived:true})
+  assert.equal(row().archived,true)
+  await flow({command:'archive',target:{kind:'pdf',id},archived:false})
+  assert.ok(!row().archived)
+})
+test('home projects · archive and restore survive reopening and do not touch content or decisions',async t=>{
+  let closed=false
+  const {cwd,root,service,book}=shelf({after:close=>t.after(async()=>{if(!closed)await close()})})
+  // Use the same title in two independent folders.
+  const id=uuid(),input={kind:'text',title:'钟声',text:'Morning bell.'}
+  const first=await book(id,input),second=await book(uuid(),input)
+  const target={kind:'book',id}
+  const archive=(s:PublicationService,archived:boolean,ref:object=target)=>s.books.dispatch({type:'flow.v1',command:'archive',target:ref,archived})
+  const list=async(s:PublicationService)=>await s.books.dispatch({type:'flow.v1',command:'list'}) as Card[]
+  await archive(service,true)
+  await archive(service,true)
+  assert.equal((await list(service)).find(c=>c.id===id)?.archived,true)
+  assert.ok(!(await list(service)).find(c=>c.id===second.id)?.archived)
+  await assert.rejects(archive(service,true,{kind:'book',id:uuid()}))
+  await assert.rejects(archive(service,true,{kind:'indexed',id:'../foreign'}))
+  await assert.rejects(archive(service,true,{kind:'indexed',id:'f'.repeat(64)}))
+  await service.close()
+  closed=true
+  const other=new PublicationService(root,resolve('workers/pdf_epub.py'),{live:false},undefined,cwd)
+  t.after(()=>other.close())
+  const entry=(await list(other)).find(c=>c.id===id)!
+  assert.equal(entry.archived,true)
+  assert.equal(entry.updated,first.updated)
+  assert.equal(entry.revision,first.revision)
+  assert.equal(readFileSync(join(cwd,'翻译项目','钟声','源文件','钟声.txt'),'utf8'),input.text)
+  await archive(other,false)
+  assert.ok(!(await list(other)).find(c=>c.id===id)?.archived)
+  const path=join(cwd,'翻译项目','移入')
+  mkdirSync(join(path,'成品'),{recursive:true})
+  writeFileSync(join(path,'成品','main.tex'),'\\documentclass{book}')
+  writeFileSync(join(path,'cache.json'),'{}')
+  const indexed=()=>other.index().find(x=>x.title==='移入')!
+  assert.equal(indexed().hasProduct,true)
+  const original={kind:'indexed',id:indexed().key}
+  await archive(other,true,original)
+  writeFileSync(join(path,'cache.json'),'{"revision":2}')
+  assert.equal(indexed().archived,true)
+  await assert.rejects(archive(other,false,original))
+  await archive(other,false,{kind:'indexed',id:indexed().key})
+  assert.ok(!indexed().archived)
+})
 test('initialComplete · only full translation guides request a version-bound completion report',async t=>{
   const {cwd,service}=shelf(t)
   const id=uuid()
@@ -435,7 +520,10 @@ test('legacy projects stay untouched on home and acquire a project directory whe
   const saved=await flow('prepare',{op:uuid(),revision:old.revision})
   await pub.close()
   pub=make(cwd)
-  await pub.books.dispatch({type:'flow.v1',command:'list'})
+  const archive=(archived:boolean)=>pub.books.dispatch({type:'flow.v1',command:'archive',target:{kind:'book',id},archived})
+  const archived=async()=>!!(await pub.books.dispatch({type:'flow.v1',command:'list'}) as Card[]).find(c=>c.id===id)?.archived
+  await archive(true)
+  assert.ok(await archived())
   const p=await flow('open')
   assert.equal(saved.revision,p.revision)
   const dir=join(cwd,'翻译项目','日记')
@@ -453,6 +541,14 @@ test('legacy projects stay untouched on home and acquire a project directory whe
   assert.equal((await flow('open')).cacheFolder,join(dir,'工作文件'))
   assert.ok(existsSync(join(dir,'工作文件','cache.json')))
   assert.ok(readdirSync(join(dir,'成品')).some(name=>name.endsWith('.epub')))
+  assert.ok(await archived())
+  await pub.close()
+  pub=make(cwd)
+  assert.ok(await archived())
+  await archive(false)
+  await pub.close()
+  pub=make(cwd)
+  assert.ok(!await archived())
 })
 
 test('AI layout reads every block, preserves a successful first decision and splits only at verifiable boundaries',async t=>{

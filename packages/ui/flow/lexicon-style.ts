@@ -21,6 +21,40 @@ export const lexiconStyles=`
 .dwt .q-glossary .q-round-bottom button.q-pill-secondary{border-radius:var(--round);color:var(--term-ink)}
 .dwt .q-glossary .q-lexicon-footer{border-top:0;padding-top:0}
 
+/* The workspace remains the outer scroll boundary. Let the table hand off
+   wheel and touch scrolling when the first or last row is reached. */
+.dwt .q-glossary .q-term-list{overscroll-behavior-y:auto}
+.dwt .q-glossary .q-term-list .q-issue{padding:13px 10px;gap:8px}
+.dwt .q-glossary .q-term-list .q-issue>span{white-space:normal;line-height:1.55}
+.dwt .q-glossary .q-issue[aria-expanded=true]{color:var(--term-ink);background:var(--paperwash);font-weight:600}
+.dwt .q-glossary .q-issue small{display:flex;flex-wrap:wrap;justify-content:end;gap:4px;max-width:11em}
+.dwt .q-glossary .q-dispute-body{background:transparent;padding:14px 10px 6px;gap:16px}
+.dwt .q-glossary .q-difference{gap:12px;font-size:14px;line-height:1.65}
+.dwt .q-glossary .q-difference p{margin:2px 0;white-space:pre-wrap}
+.dwt .q-glossary .q-difference .q-pair>div{background:var(--soft);padding:10px 12px}
+.dwt .q-glossary .q-difference .q-pair>div:only-child{grid-column:1/-1}
+.dwt .q-glossary .q-difference .q-pair>div:has(b){background:var(--paperwash)}
+.dwt .q-glossary .q-advice{border-left:2px solid var(--pine);padding:0 10px}
+.dwt .q-glossary .q-linked-terms{border:1px solid var(--line);border-radius:9px}
+.dwt .q-glossary :is(.q-link-term,.q-link-head){
+  width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 60px 16px;
+  gap:8px;align-items:center;padding:10px 12px;text-align:left;line-height:1.5
+}
+.dwt .q-glossary .q-link-head{background:var(--soft);border-radius:8px 8px 0 0;padding-block:7px}
+.dwt .q-glossary button.q-link-term{border-top:1px solid var(--line);border-radius:0;font-size:14px;color:var(--ink)}
+.dwt .q-glossary .q-link-term:focus-visible{outline-offset:-3px}
+.dwt .q-glossary .q-link-term:hover{background:var(--paperwash)}
+.dwt .q-glossary .q-link-term span{display:grid;gap:2px;min-width:0}
+.dwt .q-glossary .q-link-term b,.dwt .q-glossary .q-issue-return{color:var(--term-ink)}
+.dwt .q-glossary .q-link-term del{color:var(--mute);font-size:12px;justify-self:start;background:none}
+.dwt .q-glossary .q-link-term i{justify-self:start;margin-right:0}
+@container composer (max-width:440px){
+  .dwt .q-glossary .q-dispute-body{padding-inline:0}
+  .dwt .q-glossary .q-difference .q-pair{grid-template-columns:minmax(0,1fr)}
+  .dwt .q-glossary :is(.q-link-term,.q-link-head){grid-template-columns:minmax(0,1fr) minmax(0,1fr) 48px 14px;gap:4px;padding:9px 5px}
+  .dwt .q-glossary .q-issue small{max-width:6em}
+}
+
 /* Checkboxes sit beside row buttons. Neither changes the two column axes. */
 .dwt .q-glossary .q-term-selectable{position:relative;isolation:isolate}
 .dwt .q-glossary .q-term-check{

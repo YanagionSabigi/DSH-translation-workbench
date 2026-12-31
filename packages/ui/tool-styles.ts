@@ -63,6 +63,7 @@ export const toolStyles=`
 .dwt .tg-reader-settings code{
   display:inline;white-space:nowrap;word-break:normal;padding:1px 4px;margin:0;background:var(--paper);border-radius:4px
 }
+.dwt .tg-reader-settings .tg-install{display:block;white-space:normal;overflow-wrap:anywhere;user-select:all;padding:7px 9px}
 .dwt .tg-setup{background:var(--paperwash);border-radius:12px;padding:0 14px}
 .dwt .tg-setup>details+details{border-top:1px solid color-mix(in srgb,var(--tool-ink) 20%,transparent)}
 .dwt .tg-tools .tg-setup>details>summary{

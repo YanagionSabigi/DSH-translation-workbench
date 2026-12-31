@@ -6,7 +6,7 @@ import {Installation,type ToolControls} from './Installation.tsx'
 import type {LocalTool,ToolChoice,ToolsSnapshot} from '../../contracts/tools.ts'
 import {CreatorPrompt} from './CreatorPrompt.tsx'
 import {ToolPrompts} from './ToolPrompts.tsx'
-import {readingTools,type Check} from './tool-prompts.ts'
+import {readingTools,weReadGuide,weReadInstall,type Check} from './tool-prompts.ts'
 
 const skillLabels:Record<WeReadSkillState,string>={
   model:'会话模型可调用',user:'仅用户可调用',absent:'目录未列出',unknown:'无法确认',
@@ -58,7 +58,9 @@ function WeRead({configured,check,suggest}:{configured?:boolean,check?:SessionAc
       <div className="row spread"><span>工作台 API</span>
         <span>{configured===undefined?'未知':configured?'检测到密钥':'未检测到密钥'}</span>
       </div>
-      <small>在本机设置 <code>WEREAD_API_KEY</code> 后重启 DSH。加载 <code>weread-skills</code> 后可检查会话目录。检查不验证授权，不读取书架。</small>
+      <small><a href={weReadGuide} target="_blank" rel="noopener noreferrer">微信读书官方配置</a> · 安装 Skill</small>
+      <code className="tg-install">{weReadInstall}</code>
+      <small>在官方页面获取密钥，在本机设置 <code>WEREAD_API_KEY</code> 后重启 DSH。检查 Skill 只核对会话目录，不读取书架。</small>
       <button type="button" onClick={suggest}>选用微信读书配置预设</button>
     </div>
   </details>

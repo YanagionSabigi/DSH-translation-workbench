@@ -488,6 +488,48 @@ test('portable handoff · applied and protected drafts copy the generated versio
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
 })
 
+test('home projects · compact mode labels, product polling, archive and restore at sidebar width',async t=>{
+  const b=await sample('reflow')
+  t.after(()=>b.pub.close())
+  await b.pub.books.dispatch({type:'flow.v1',command:'create',id:crypto.randomUUID(),mode:'quick',
+    input:{kind:'text',title:'晨光',text:'Daybreak.'}})
+  const {page,errors,requests}=await preview.mount(b,{width:320})
+  t.after(async()=>{await page.close();assert.deepEqual(errors,[])})
+  const projects=page.locator('.q-projects')
+  const row=text=>projects.locator('.flow-recent').filter({hasText:text})
+  const layout=row(title),other=row('晨光')
+  await layout.waitFor()
+  const mode=el=>el.locator('.q-project-mode')
+  assert.equal(await mode(layout).innerText(),'排版')
+  assert.equal(await mode(other).innerText(),'翻译')
+  assert.doesNotMatch(await projects.innerText(),/已导入|本地目录|\d{4}[/年-]\d/)
+  for(const [item,key] of [[layout,'reflow'],[other,'quick']]){
+    const color=el=>el.evaluate(e=>getComputedStyle(e).color)
+    assert.equal(await color(mode(item)),await color(page.locator('.flow-mode.'+key+' strong b')))
+  }
+  assert.equal(await projects.getByRole('link').count(),0)
+  writeFileSync(join(b.project,'成品','灯塔.epub'),'synthetic')
+  await layout.getByRole('link').waitFor({timeout:9000})
+  assert.equal(await other.getByRole('link').count(),0)
+  assert.ok(await projects.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+  const press=(el,name)=>el.getByText(name,{exact:true}).click()
+  await press(layout,'归档')
+  await layout.waitFor({state:'hidden'})
+  assert.ok(await other.isVisible())
+  await press(other,'归档')
+  await other.waitFor({state:'hidden'})
+  await press(projects,'已归档项目')
+  await layout.waitFor()
+  assert.ok(await other.isVisible())
+  await press(layout,'恢复')
+  await layout.waitFor({state:'hidden'})
+  await press(projects,'项目列表')
+  await layout.waitFor()
+  assert.equal(await layout.getByRole('link').count(),1)
+  assert.equal(await other.count(),0)
+  assert.ok(!requests.some(q=>q.command==='open'),'archive must not open a book or click the link')
+})
+
 test('home share · only an eligible project has an independent safe CTA',async t=>{
   const b=await sample()
   t.after(()=>b.pub.close())
@@ -1061,9 +1103,10 @@ test('dual cover · recognize two exact variants separately and select the compo
 test('title page · independent local company and model pairs, exact logo flag and legacy restoration',async t=>{
   const {page,click,label,chat,openBook,requests,b}=await start(t,{width:320})
   await click('排版')
-  const fold=()=>page.locator('summary').filter({hasText:'模型扉页声明'})
+  const fold=()=>page.locator('summary').filter({hasText:'模型使用声明'})
   await fold().click()
-  const enabled=label('启用模型扉页声明')
+  const enabled=label('启用模型使用声明')
+  assert.match(await page.locator('.q-title-page').innerText(),/未填型号的角色不显示/)
   assert.equal(await enabled.isChecked(),false)
   const pairs=[['初翻','openai','GPT-5'],['校润','anthropic','Claude 3'],['排版','google','Gemini 2.5'],['封面','alibaba','Qwen3']]
   for(const [role] of pairs)for(const field of ['公司','模型']){
@@ -1105,7 +1148,7 @@ test('title page · independent local company and model pairs, exact logo flag a
   }
   await label('初翻公司').selectOption('other')
   assert.equal(await label('初翻模型').inputValue(),'GPT-5')
-  await click('恢复扉页默认')
+  await click('恢复默认设置')
   assert.equal(await enabled.isChecked(),false)
   for(const [role] of pairs)for(const field of ['公司','模型'])assert.equal(await label(role+field).inputValue(),'')
   await click('返回主页')

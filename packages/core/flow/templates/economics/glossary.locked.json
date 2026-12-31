@@ -31772,6 +31772,33 @@
         "econ.classical"
       ],
       "note": ""
+    },
+    {
+      "id": "term.treasury-bills",
+      "source_form": {
+        "text": "Treasury bills",
+        "language": "en"
+      },
+      "target_form": {
+        "text": "国债",
+        "language": "zh-Hans"
+      },
+      "aliases": [
+        {
+          "text": "Treasury bill",
+          "language": "en",
+          "usage": "accepted"
+        },
+        {
+          "text": "T-bills",
+          "language": "en",
+          "usage": "recognition_only"
+        }
+      ],
+      "category_ids": [
+        "econ.macro"
+      ],
+      "note": "在本书中，bills 回指此概念时也译为国债，bill rate 译为国债利率，real bill rate 译为实际国债利率。区分长期债券和政府债务，注意 bill 也可能指账单或法案。"
     }
   ],
   "policy_sha256": "ac4eb4d0846edc258f246576fe300692361e457f43f44aeef79ead9bedf78fb9"

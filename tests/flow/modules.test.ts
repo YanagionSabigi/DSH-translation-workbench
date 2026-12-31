@@ -100,7 +100,14 @@ test('real glossary entries keep independent senses and include clues beyond cat
   assert.match(econ.terms.find(t=>t.original==='Dynamic inconsistency')!.note,/不一致/)
   assert.match(econ.terms.find(t=>t.original==='domain')!.note,/定义域|输入的集合/)
   assert.equal(math.terms.length,1677)
-  assert.equal(econ.terms.length,2053)
+  assert.equal(econ.terms.length,2054)
+  const bills=econ.terms.find(t=>t.source==='Treasury bills')!
+  assert.equal(bills.target,'国债')
+  assert.match(bills.aliases,/Treasury bill\b/)
+  assert.match(bills.labels,/仅供识别.*T-bills/)
+  assert.match(bills.note,/bills.*国债.*bill rate.*国债利率/)
+  assert.equal(econ.terms.find(t=>t.source==='Government debt')?.target,'政府债务')
+  assert.equal(econ.terms.find(t=>t.source==='Bonds')?.target,'债券')
 })
 
 test('Marxism keeps conditional translations distinct and maps every sense to the supplied sources',()=>{

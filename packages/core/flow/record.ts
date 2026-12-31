@@ -194,7 +194,10 @@ export class Records{
       FROM design_jobs WHERE json_extract(payload,'$.input.source.kind')='flow'
       AND json_extract(payload,'$.input.source.purpose') IN ('initial','direct','final','reading','trial') ORDER BY updated ASC,rowid ASC`).all()
     const latest=new Map(states.map(s=>[s.book,s]))
+    // A later edit, failed retry or trial must not hide an earlier full publication.
+    const published=new Set(states.filter(s=>s.state==='done'&&s.purpose!=='trial').map(s=>s.book))
     for(const c of cards){
+      if(!c.sample&&published.has(c.id))c.hasProduct=true
       const job=latest.get(c.id)
       if(!job||job.rev!==c.revision||live&&c.mode!=='pro'&&job.state==='done'&&!job.styled)continue
       c.active=job.state==='running'

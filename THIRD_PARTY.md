@@ -2,7 +2,7 @@
 
 © 2026 YanagionSabigi。工作台本版整体采用 [GNU AGPL-3.0-only](https://www.gnu.org/licenses/agpl-3.0.html)，不提供担保。根目录 `LICENSE` 为完整条款。早期 MIT 代码的声明保留在 `LICENSE-MIT.txt`。下列独立作品保留原作者和许可。
 
-[本版完整源码、锁文件和构建脚本](https://github.com/YanagionSabigi/DSH-translation-workbench/tree/v0.3.8)与[发行包](https://github.com/YanagionSabigi/DSH-translation-workbench/releases/tag/v0.3.8)对应。分发时请保留相应许可与署名，提供对应源码。修改后通过网络提供交互服务时，请依 AGPL 第 13 条向远程用户提供修改版的对应源码。工作台不会替书稿、用户插图、字体或外部模型授予许可。
+[本版完整源码、锁文件和构建脚本](https://github.com/YanagionSabigi/DSH-translation-workbench/tree/v0.3.9)与[发行包](https://github.com/YanagionSabigi/DSH-translation-workbench/releases/tag/v0.3.9)对应。分发时请保留相应许可与署名，提供对应源码。修改后通过网络提供交互服务时，请依 AGPL 第 13 条向远程用户提供修改版的对应源码。工作台不会替书稿、用户插图、字体或外部模型授予许可。
 
 ## 选择 AGPL 的依据
 
@@ -35,7 +35,7 @@
 | [Node.js](https://github.com/nodejs/node) · [SQLite](https://sqlite.org/copyright.html) | Node.js 主体 MIT 并含独立第三方许可，SQLite 公有领域 | Node 内置 SQLite 管理本地数据。未打包运行时 |
 | [esbuild](https://github.com/evanw/esbuild) · [TypeScript](https://github.com/microsoft/TypeScript) · [DefinitelyTyped](https://github.com/DefinitelyTyped/DefinitelyTyped) · [Playwright](https://github.com/microsoft/playwright) | 0.27.3 MIT、5.9.3 Apache-2.0、类型包 MIT、1.58.2 Apache-2.0 | 构建、类型与浏览器测试。Chromium 另装 |
 
-完整解析版本、传递依赖、完整性摘要及软件包声明的许可证见[工程锁](https://github.com/YanagionSabigi/DSH-translation-workbench/blob/v0.3.8/package-lock.json)和[开发宿主锁](https://github.com/YanagionSabigi/DSH-translation-workbench/blob/v0.3.8/tools/dev-host/package-lock.json)。开发宿主通过 [npm](https://github.com/npm/cli) 安装，DSH 的插件管理使用 [pnpm](https://github.com/pnpm/pnpm)。插件包不含这些依赖目录。
+完整解析版本、传递依赖、完整性摘要及软件包声明的许可证见[工程锁](https://github.com/YanagionSabigi/DSH-translation-workbench/blob/v0.3.9/package-lock.json)和[开发宿主锁](https://github.com/YanagionSabigi/DSH-translation-workbench/blob/v0.3.9/tools/dev-host/package-lock.json)。开发宿主通过 [npm](https://github.com/npm/cli) 安装，DSH 的插件管理使用 [pnpm](https://github.com/pnpm/pnpm)。插件包不含这些依赖目录。
 
 ## 文档处理和可选集成
 

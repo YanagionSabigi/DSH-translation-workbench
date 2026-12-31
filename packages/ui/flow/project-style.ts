@@ -23,8 +23,18 @@ export const projectStyles=`
 .dwt .q-ocr-tools{border-block:1px solid var(--line);padding:8px 0}
 .dwt .q-ocr-tools>summary{cursor:pointer;color:var(--pine);font-size:13px;font-weight:600}
 .dwt .q-ocr-tools[open]>summary{margin-bottom:8px}
-.dwt .flow-recents>.flow-recent{display:grid;min-width:0}
-.dwt .flow-recents>.flow-recent>.q-share-initial{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;margin:0 12px 12px;padding:8px;border:1px solid var(--line);border-radius:8px;color:var(--mute);font-size:13px;text-decoration:none}
+.dwt .flow-recents>.flow-recent{display:grid;min-width:0;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.dwt .q-projects h2 small{font-size:13px;font-weight:400;margin-left:4px}
+.dwt .q-projects .q-archive-view,.dwt .flow-recent button.q-project-archive{color:var(--pine);font-size:13px;padding:6px 8px;min-height:34px;border:none}
+.dwt .flow-recent button.q-project-archive{margin-right:4px}
+.dwt .flow-recents .q-project-mode{color:var(--spot);font-weight:600}
+.dwt .flow-recent>button:first-child>span:first-child{gap:2px}
+@container dwt (max-width:400px){
+  .dwt .flow-recent>button:first-child{gap:5px;padding:10px 6px}
+  .dwt .flow-recent>button:first-child>small{max-width:42%;overflow-wrap:anywhere}
+  .dwt .q-projects h2{font-size:16px}
+}
+.dwt .flow-recents>.flow-recent>.q-share-initial{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;margin:0 12px 12px;padding:8px;border:1px solid var(--line);border-radius:8px;color:var(--mute);font-size:13px;text-decoration:none}
 .dwt .flow-recents>.flow-recent>.q-share-initial:hover{color:var(--pine);border-color:var(--pine)}
 .dwt .q-share-site{display:inline-flex;align-items:center;gap:4px;color:var(--pine);font-weight:600}
 .dwt .flow-recents>.flow-recent+.flow-recent,.dwt .flow-recents>.flow-recent+button,.dwt .flow-recents>button+.flow-recent{border-top:1px solid var(--line)}

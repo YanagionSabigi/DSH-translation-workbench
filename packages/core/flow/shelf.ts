@@ -97,6 +97,13 @@ export class ProjectShelf{
   private binding(kind:string,id:string){
     return this.db.prepare('SELECT name,sub FROM workspace_books WHERE kind=? AND id=?').get(kind,id) as Binding|undefined
   }
+  // Project names come only from the existing workspace registry or a fresh index.
+  projectName(kind:'book'|'pdf'|'indexed',id:string){
+    return kind==='indexed'?this.find(id).title:this.binding(kind,id)?.name
+  }
+  productRoot(name:string){
+    return optional(child(this.base(),name),'成品')
+  }
   private available(){
     if(!existsSync(join(this.root,'翻译项目')))return []
     const base=this.base()

@@ -9,7 +9,7 @@ import {stamp,type Home} from './materials.ts'
 
 const labels={quick:'初翻',resume:'续译',trial:'试译',terms:'术语',polish:'润色',layout:'排版',
   repair:'排版修复',checks:'规格检查',review:'审校',cover:'封面'}
-export function composeGuide(home:Home,stage:Stage){
+export function composeGuide(home:Home,stage:Stage,selectedPages=false){
   const config=child(home.root,'预设配置',true)
   const dir=stage==='cover'?child(child(config,'输出模板',true),'封面制作提示词',true):child(config,'任务指南',true)
   const body=Buffer.from(guideFor(stage))
@@ -23,7 +23,8 @@ export function composeGuide(home:Home,stage:Stage){
     path=join(dir,taskNames[stage]+'-'+sha.slice(0,10)+(i?'-'+i:'')+'.md')
   }
   // Only propose a unique location. An unsent draft must never create a version.
-  const edition=labels[stage]+'-'+stamp()+'-'+randomUUID().slice(0,6)
+  const label=stage==='repair'&&selectedPages?'试译修复':labels[stage]
+  const edition=label+'-'+stamp()+'-'+randomUUID().slice(0,6)
   if(stage==='cover')child(home.work!,'封面',true)
   return {guide:relative(home.root,path).replaceAll('\\','/'),edition}
 }

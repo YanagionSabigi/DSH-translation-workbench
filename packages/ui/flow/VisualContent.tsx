@@ -184,7 +184,7 @@ export function Comparison({library,row,task,busy,decide,keep,editing,setEditing
   const invalid=placeholderCaption(candidate)
   const done=task.vote==='approve'||task.vote==='keep'
   const retained=row.kind==='image'?'沿用原图':'沿用原式'
-  return <article className={'v-card v-compare'+(task.vote==='redo'?' is-redo':done&&!needsVote?' is-decided':'')} data-visual-id={row.id}>
+  return <article className={'v-card v-compare'+(editing||task.vote==='redo'?' is-redo':done&&!needsVote?' is-decided':'')} data-visual-id={row.id}>
     <div className="v-heading">
       <SourceLine row={row}/>
       <span className={'v-badge '+(done?'v-done':task.vote?'v-suspect':'')}>{task.vote==='keep'?'已'+retained:task.vote==='approve'?'已接受':task.vote?'已打回':'待复核'}</span>
@@ -201,7 +201,7 @@ export function Comparison({library,row,task,busy,decide,keep,editing,setEditing
     <Translation {...{row,candidate,decision,needsVote,translate}} busy={busy||editing}/>
     <div className="v-decision">
       <div>
-        {task.note&&<p><b>修改说明</b>　{task.note}</p>}
+        {task.note&&<p className="v-instructions"><b>修改说明</b>　{task.note}</p>}
         {reason&&<p><b>本轮说明</b>　<FormulaText text={reason} proof/></p>}
         {task.feedback&&<p className="v-warn"><b>打回意见</b>　{task.feedback}</p>}
       </div>
@@ -212,7 +212,7 @@ export function Comparison({library,row,task,busy,decide,keep,editing,setEditing
       {task.vote&&<button type="button" disabled={busy} onClick={()=>decide(null)}>撤销图文决定</button>}
       {!row.editIssue&&!task.vote&&!editing&&<div className="v-actions">
         <button type="button" disabled={busy} onClick={()=>decide('keep')}>{retained}</button>
-        <button type="button" disabled={busy} onClick={()=>setEditing(true)}>打回重做</button>
+        <button type="button" className="v-redo" disabled={busy} onClick={()=>setEditing(true)}>打回重做</button>
         <button type="button" className="primary" disabled={busy||!visible||invalid} onClick={()=>decide('approve')}>接受</button>
       </div>}
     </div>
@@ -221,7 +221,7 @@ export function Comparison({library,row,task,busy,decide,keep,editing,setEditing
         placeholder="具体说明还需修改的部分" onChange={e=>write(e.target.value)}/></label>
       <div className="v-actions">
         <button type="button" disabled={busy} onClick={()=>{write('');setEditing(false)}}>取消</button>
-        <button type="button" className="primary" disabled={busy||!note.trim()} onClick={()=>decide('redo',note.trim())}>确认打回</button>
+        <button type="button" className="primary v-redo" disabled={busy||!note.trim()} onClick={()=>decide('redo',note.trim())}>确认打回</button>
       </div>
     </div>}
   </article>

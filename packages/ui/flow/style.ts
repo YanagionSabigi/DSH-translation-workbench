@@ -7,15 +7,17 @@ export const flowStyles=`
 .dwt .flow-pick>span{display:grid;gap:5px;min-width:0;overflow-wrap:anywhere}
 .dwt .flow-pick>span>span{max-height:10em;overflow:auto}
 .dwt .flow-modes{display:grid;gap:12px}
-.dwt button.flow-mode{
+.dwt button.flow-mode,.dwt .q-project-mode{
   --tone:#22766e;--spot:color-mix(in srgb,var(--tone) 80%,var(--ink));
+}
+.dwt button.flow-mode{
   text-align:left;justify-content:flex-start;gap:15px;
   background:color-mix(in srgb,var(--tone) 7%,var(--paper));
   border:1px solid color-mix(in srgb,var(--tone) 21%,var(--paper));
   border-radius:13px;padding:20px;min-width:0;min-height:104px;
   transition:background .15s,border-color .15s
 }
-.dwt button.flow-mode.reflow{--tone:#aa6d2a}
+.dwt button.flow-mode.reflow,.dwt .q-project-mode.reflow{--tone:#aa6d2a}
 .dwt button.flow-mode:hover:not(:disabled){background:color-mix(in srgb,var(--tone) 13%,var(--paper));border-color:var(--spot)}
 .dwt .flow-mode>svg{width:clamp(80px,24cqi,124px);height:80px;color:var(--spot);flex:none}
 .dwt .flow-title>svg{width:52px;height:44px}

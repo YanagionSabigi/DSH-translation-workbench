@@ -4,7 +4,7 @@ import {BookComposer,type ComposerContext} from './BookComposer.tsx'
 import type {DraftSelection} from '../../contracts/book-draft.ts'
 import type {SessionAccess,SessionInfo,IndexedBook} from '../../contracts/session.ts'
 import React,{useEffect,useRef,useState} from 'react'
-import {modes,type Card,type Flow,type FlowView,type Mode,type Source} from '../../contracts/flow.ts'
+import {modes,type Action,type Card,type Flow,type FlowView,type Mode,type Source} from '../../contracts/flow.ts'
 import type {ToolClient} from '../../contracts/tools.ts'
 import type {Publisher,RecentEdition} from '../../contracts/publication.ts'
 import {HomeButton} from '../HomeButton.tsx'
@@ -30,7 +30,7 @@ function ShareLink(){
     </span>
   </a>
 }
-type Item={key:string,title:string,updated:number,status:string,active?:boolean,sample?:boolean,initialComplete?:boolean,entry:Entry}
+type Item={key:string,title:string,updated:number,status:string,active?:boolean,sample?:boolean,share?:boolean,archived?:boolean,entry:Entry}
 function pdfCard(e:RecentEdition):Item{
   const p=e.progress
   const progress=p?' · '+p.done+'/'+p.total:''
@@ -40,13 +40,12 @@ function pdfCard(e:RecentEdition):Item{
     ready:'待提取',done:'可复用',failed:'需要重试',interrupted:'已中断',cancelled:'已取消',
   }[e.state]
   return {key:'pdf-'+e.id,title:e.title||e.name,updated:e.updated,status:e.rescan?'重扫 · '+status:status,entry:{mode:e.next??e.intent??'quick',edition:e.id},
-    initialComplete:e.initialComplete,active:['uploading','inspecting','running'].includes(e.state)}
+    archived:e.archived,share:e.initialComplete||e.hasProduct,active:['uploading','inspecting','running'].includes(e.state)}
 }
 const chatVersion=(v?:string)=>v==='工作文件/会话稿'||!!v?.startsWith('工作文件/会话稿/')
-function Variant({item}:{item:IndexedBook}){
-  if(!item.variant)return null
-  const label=chatVersion(item.variant)?'会话稿':item.variant==='源文件'?'原文件':item.variant.startsWith('工作文件/续作-')?'续稿':item.variant==='.'?'项目根目录':item.kind==='cache'?'原缓存':'工作文件'
-  return <small title={item.variant}>{label}　·　{new Date(item.updated).toLocaleString('zh-CN',{hour12:false})}</small>
+function variantLabel(item:IndexedBook){
+  if(!item.variant)return ''
+  return chatVersion(item.variant)?'会话稿':item.variant==='源文件'?'原文件':item.variant.startsWith('工作文件/续作-')?'续稿':item.variant==='.'?'项目根目录':item.kind==='cache'?'原缓存':'工作文件'
 }
 function projectList(books:Card[],pdfs:RecentEdition[],chat:boolean):Item[]{
   const linked=new Set(books.map(b=>b.sourceId))
@@ -54,11 +53,16 @@ function projectList(books:Card[],pdfs:RecentEdition[],chat:boolean):Item[]{
   const rescanned=new Set(pdfs.filter(e=>e.rescan).map(e=>e.id))
   const replaced=new Set(pdfs.flatMap(e=>e.parent&&!e.rescan?[e.parent]:[]))
   const pending=pdfs.filter(e=>!replaced.has(e.id)&&!linked.has(e.id)&&(!e.project||!present.has(e.project)))
-  return [...pending.map(pdfCard),...books.map(b=>({key:b.id,entry:b,title:b.title,updated:b.updated,active:b.active,sample:b.sample,initialComplete:b.initialComplete,
+  return [...pending.map(pdfCard),...books.map(b=>({key:b.id,entry:b,title:b.title,updated:b.updated,active:b.active,sample:b.sample,archived:b.archived,share:!b.sample&&(b.initialComplete||b.hasProduct),
     status:(b.sourceId&&rescanned.has(b.sourceId)?'重扫稿 · ':'')+(chat&&!b.active&&b.mode!=='pro'?'打开':b.status??(b.mode==='reflow'?'排版':b.ready===b.total?'可阅读':'继续翻译'))}))]
     .sort((a,b)=>Number(!!b.active)-Number(!!a.active)||b.updated-a.updated)
 }
 
+function ProjectMode({mode}:{mode?:Mode}){
+  // Indexed files have no mode until the reader chooses one.
+  const label=(key:Mode)=><small className={'q-project-mode '+key}>{modes[key]}</small>
+  return mode?label(mode==='pro'?'quick':mode):<span>{label('quick')} / {label('reflow')}</span>
+}
 const manuscript=/\.(txt|md|json|pdf)$/i
 const fileHint='请拖入一份 PDF、TXT、Markdown 或 JSON 文件。'
 function ImportMode({mode,open}:{mode:'quick'|'reflow',open:(entry:Entry)=>void}){
@@ -76,6 +80,8 @@ export function ModePicker({send,publish,open:choose,session}:{send:Flow,publish
   const [rows,list]=useState<Item[]>([])
   const [info,set]=useState<SessionInfo>()
   const [source,pick]=useState<IndexedBook>()
+  const [archived,showArchived]=useState(false),[saving,save]=useState(false)
+  const [reload,refreshList]=useState(0),[archiveError,report]=useState('')
   const [error,warn]=useState('')
   useEffect(()=>{
     let ok=true,t:ReturnType<typeof setTimeout>
@@ -95,22 +101,38 @@ export function ModePicker({send,publish,open:choose,session}:{send:Flow,publish
     }
     void load()
     return ()=>{ok=false;clearTimeout(t)}
-  },[send,publish,session])
+  },[send,publish,session,reload])
+  async function changeArchive(target:Action<'archive'>['target']){
+    if(saving)return
+    save(true);report('')
+    try{
+      await send({command:'archive',target,archived:!archived})
+      refreshList(n=>n+1)
+    }catch(e){report(e instanceof Error?e.message:'归档状态未保存。')}
+    finally{save(false)}
+  }
+  const archiveButton=(target:Action<'archive'>['target'],title:string)=>
+    <button className="quiet q-project-archive" title={(archived?'恢复':'归档')+'「'+title+'」'} disabled={saving}
+      onClick={()=>void changeArchive(target)}>{archived?'恢复':'归档'}</button>
   const open=(entry:Entry)=>choose({...entry,demo:info?.live===false})
   const samples=rows.filter(r=>info?.live&&r.sample&&!r.active)
-  const projects=rows.filter(r=>!info?.live||!r.sample||r.active)
+  const all=rows.filter(r=>!info?.live||!r.sample||r.active)
+  const visible=(r:{archived?:boolean})=>!!r.archived===archived
+  const projects=all.filter(visible),indexed=info?.books.filter(visible)??[]
+  const count=projects.length+indexed.length
   const projectRow=(row:Item,projectList=false)=><div className="flow-recent" key={row.key}>
     <button onClick={()=>open(row.entry)}>
-      <span><b>{row.title}</b><small>{projectList?(row.active?'进行中':'已导入')+' · '+modes[row.entry.mode]+' · '+new Date(row.updated).toLocaleString('zh-CN',{hour12:false}):modes[row.entry.mode]+'　·　'+new Date(row.updated).toLocaleString('zh-CN',{hour12:false})}</small></span>
+      <span><b>{row.title}</b><ProjectMode mode={row.entry.mode}/></span>
       <small className={row.active?'q-active':''}>{row.status}　›</small>
     </button>
-    {row.initialComplete&&<ShareLink/>}
+    {projectList&&archiveButton(row.entry.edition?{kind:'pdf',id:row.entry.edition}:{kind:'book',id:row.key},row.title)}
+    {row.share&&<ShareLink/>}
   </div>
   const recent=(items:Item[])=><div className="flow-recents">{items.map(row=>projectRow(row))}</div>
   if(source)return <>
     <HomeButton onClick={()=>pick(undefined)}/>
     <h1>{source.title}</h1>
-    <Variant item={source}/>
+    {source.variant&&<small>{variantLabel(source)}</small>}
     {source.variant&&(source.kind==='cache'||source.kind==='structure')&&<small className="q-location">{(source.variant==='.'?'':source.variant+'/')+(source.kind==='cache'?'cache.json':'book.json')}</small>}
     <div className="flow-import">{(['quick','reflow'] as const).map(mode=>
       <button key={mode} className={mode==='quick'?'primary':''} onClick={()=>open({mode,indexed:source})}>{modes[mode]}</button>)}</div>
@@ -121,18 +143,26 @@ export function ModePicker({send,publish,open:choose,session}:{send:Flow,publish
     <section className="flow-modes" aria-label="工作模式">
       {(['quick','reflow'] as const).map(mode=><ImportMode key={mode} mode={mode} open={open}/>)}
     </section>
-    {(projects.length>0||!!info?.books.length)&&<section className="stack q-projects">
-      <div className="row spread"><h2>项目列表</h2><small>{projects.length+(info?.books.length??0)} 本</small></div>
-      <div className="flow-recents">
-        {projects.map(row=>projectRow(row,true))}
-        {info?.books.map(b=><div className="flow-recent" key={b.key}>
-          <button onClick={()=>pick(b)}>
-            <span><b>{b.title}</b>{b.variant?<Variant item={b}/>:<small>本地目录 · {new Date(b.updated).toLocaleString('zh-CN',{hour12:false})}</small>}</span>
-            <small>本地{{pdf:'PDF',cache:'已有缓存',structure:'提取稿',text:'文字稿'}[b.kind]}　›</small>
-          </button>
-          {b.initialComplete&&<ShareLink/>}
-        </div>)}
+    {(all.length>0||!!info?.books.length)&&<section className="stack q-projects">
+      <div className="row spread">
+        <h2>{archived?'已归档项目':'项目列表'} <small>{count} 本</small></h2>
+        <button className="quiet q-archive-view" disabled={saving} onClick={()=>{report('');showArchived(!archived)}}>
+          {archived?'项目列表':'已归档项目'}
+        </button>
       </div>
+      {archiveError&&<small role="alert">{archiveError}</small>}
+      {!count?<small>{archived?'暂无已归档项目':'暂无进行中的项目'}</small>:
+        <div className="flow-recents" key={String(archived)}>
+          {projects.map(row=>projectRow(row,true))}
+          {indexed.map(b=><div className="flow-recent" key={b.key}>
+            <button onClick={()=>pick(b)} title={b.variant}>
+              <span><b>{b.title}</b><ProjectMode/></span>
+              <small>{variantLabel(b)||'本地'+{pdf:'PDF',cache:'已有缓存',structure:'提取稿',text:'文字稿'}[b.kind]}　›</small>
+            </button>
+            {archiveButton({kind:'indexed',id:b.key},b.title)}
+            {(b.initialComplete||b.hasProduct)&&<ShareLink/>}
+          </div>)}
+        </div>}
     </section>}
     {!!samples.length&&<details className="q-export">
       <summary>历史样书（{samples.length}）</summary>{recent(samples)}

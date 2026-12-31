@@ -174,7 +174,7 @@ await withWeb({port:17378,testId},async page=>{
     assert.equal(await button('下载 EPUB').count(),0)
     assert.deepEqual(readFileSync(join(workspace,'cache.json')),original)
     await click('返回主页')
-    assert.equal(await app.getByRole('link',{name:'做得满意？分享给更多人！',exact:true}).count(),0,'reflow projects never show the quick-share CTA')
+    assert.equal(await app.getByRole('link',{name:'做得满意？分享给更多人！',exact:true}).count(),0,'preparing a reflow draft alone is not a finished publication')
     await click('翻译')
     await click(/载入样书/)
     await label('翻译模板').waitFor()

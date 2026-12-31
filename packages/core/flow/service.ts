@@ -1,4 +1,5 @@
 import type {Originals,ProjectShelf} from './shelf.ts'
+import {ProjectList} from './projects.ts'
 import {randomUUID} from 'node:crypto'
 import {join} from 'node:path'
 import {lstatSync} from 'node:fs'
@@ -117,6 +118,7 @@ function adopt(p:RecordState,hash:string):Event[]{
   })
 }
 export class BookService{
+  readonly projects:ProjectList
   private shelf?:ProjectShelf
   private records:Records
   private imports:Imports
@@ -126,6 +128,7 @@ export class BookService{
   private pending=new Map<string,Inspection>()
   constructor(db:DatabaseSync,root:string,studio:StudioService,engine:Engine,gateway?:Gateway,shelf?:ProjectShelf){
     this.shelf=shelf
+    this.projects=new ProjectList(db,shelf)
     this.records=new Records(db,root);this.imports=new Imports(db,root);this.studio=studio
     if(shelf)this.records.recover=p=>{
       const paired=p.origin==='AiNiee 译稿与结构'
@@ -392,8 +395,10 @@ export class BookService{
     const pdf=this.records.db.prepare("SELECT json_extract(payload,'$.options.pages') AS spec,"+
       "json_extract(payload,'$.inspection.pages') AS pages FROM editions WHERE id=?").get(id)
     const total=Number(pdf?.pages)
-    return pdf?.spec==='all'||typeof pdf?.spec==='string'&&Number.isInteger(total)&&total>0&&total<=maxPages&&
-      selectedPages(pdf.spec,total).length===total
+    if(pdf?.spec==='all')return true
+    if(typeof pdf?.spec==='string'&&Number.isInteger(total)&&total>0&&total<=maxPages)
+      return selectedPages(pdf.spec,total).length===total
+    return undefined
   }
   async dispatch(raw:unknown){
     const parsed=flowRequest.safeParse(raw)
@@ -401,13 +406,19 @@ export class BookService{
     const req=parsed.data
     const records=this.records
     if(req.command==='list'){
-      const cards=records.list(this.jobs.engine.live)
+      const cards=this.projects.mark('book',records.list(this.jobs.engine.live))
       for(const c of cards){
         if(!c.initialComplete&&!c.sample&&c.mode!=='reflow'&&this.shelf?.hasInitial(c.id))c.initialComplete=true
-        if(c.initialComplete&&c.sourceId&&!this.fullExtraction(c.sourceId))c.initialComplete=false
+        if((c.initialComplete||c.hasProduct)&&c.sourceId){
+          const whole=this.fullExtraction(c.sourceId)
+          if(!whole)c.initialComplete=false
+          // Missing legacy metadata is not proof of a partial extraction.
+          if(whole===false)delete c.hasProduct
+        }
       }
       return cards
     }
+    if(req.command==='archive')return this.projects.archive(req.target,req.archived)
     if(req.command==='create')return this.create(req)
     if(req.command==='file')return this.imports.begin(req)
     if(req.command==='append')return this.imports.append(req)

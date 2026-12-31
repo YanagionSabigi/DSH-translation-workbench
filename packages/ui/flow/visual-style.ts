@@ -8,6 +8,9 @@ export const visualStyles=`
   --v-strong:color-mix(in srgb,var(--pine) 72%,var(--ink));
   --v-amber:color-mix(in srgb,var(--gold) 43%,var(--ink));
   --v-cream:color-mix(in srgb,var(--gold) 11%,var(--paper));
+  --v-orange:#b45309;--v-orange-line:#e77715;
+  --v-change:color-mix(in srgb,#f97316 12%,var(--paper));
+  --v-orange-text:color-mix(in srgb,#f97316 48%,var(--ink));
   display:grid;gap:14px;min-width:0;font-variant-numeric:tabular-nums
 }
 .dwt .q-visual :is(h3,h4,ul){margin:0}
@@ -70,12 +73,12 @@ export const visualStyles=`
   box-shadow:0 2px 5px #172a3005
 }
 .dwt .q-visual .v-card{display:flex;flex-direction:column;gap:12px;min-width:0}
-.dwt .q-visual .v-card.is-selected{border-color:var(--pine);background:var(--paperwash);box-shadow:0 0 0 2px var(--pine-ring)}
+.dwt .q-visual .v-card.is-selected{box-shadow:0 0 0 2px color-mix(in srgb,var(--v-orange-line) 28%,transparent)}
 .dwt .q-visual .v-card.is-decided{border-color:color-mix(in srgb,var(--pine) 55%,var(--line));background:color-mix(in srgb,var(--pine) 9%,var(--paper))}
 .dwt .q-visual .v-card.is-omitted{border-color:#dc4747;background:color-mix(in srgb,#dc2626 10%,var(--paper))}
-.dwt .q-visual .v-card.is-redo{border-color:#e77715;background:color-mix(in srgb,#f97316 13%,var(--paper))}
+.dwt .q-visual .v-card:is(.is-selected,.is-redo){border-color:var(--v-orange-line);background:var(--v-change)}
 .dwt .q-visual .is-omitted .v-badge{color:white;background:#b91c1c}
-.dwt .q-visual .is-redo .v-badge{color:white;background:#b45309}
+.dwt .q-visual :is(.is-selected,.is-redo) .v-badge{color:white;background:var(--v-orange)}
 .dwt .q-visual .is-omitted .v-proof{opacity:.58}
 .dwt .q-visual .v-position{gap:8px;color:var(--mute);font-size:13px}
 .dwt .q-visual .v-position b{font-size:15px;color:var(--ink)}
@@ -95,7 +98,15 @@ export const visualStyles=`
 .dwt .q-visual .q-zoom.is-zoomed img{max-width:none;max-height:none}
 .dwt .q-visual .v-mode{display:flex;gap:6px;flex-wrap:wrap}
 .dwt .q-visual .v-mode button{flex:1 1 140px;border:1px solid var(--line);background:var(--paper);color:var(--ink)}
-.dwt .q-visual .v-mode button[aria-pressed=true]{border-color:var(--pine);background:var(--paperwash);color:var(--v-strong);font-weight:600}
+.dwt .q-visual button.v-accept{color:var(--v-strong);border-color:var(--pine);background:var(--paperwash)}
+.dwt .q-visual button.v-redo{border-color:var(--v-orange-line);background:var(--v-change);color:var(--v-orange-text)}
+.dwt .q-visual button.v-redo.primary,.dwt .q-visual .v-mode button[aria-pressed=true]{
+  border-color:var(--v-orange);background:var(--v-orange);color:white;font-weight:600
+}
+.dwt .q-visual .is-selected .v-foot label.q-tick,.dwt .q-visual .v-instructions b,.dwt .q-visual .is-redo .v-warn{
+  color:var(--v-orange-text)
+}
+.dwt .q-visual .is-selected .v-foot input{accent-color:var(--v-orange)}
 .dwt .q-visual .v-global-notes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;flex:1 1 100%}
 .dwt .q-visual .v-global-notes label{display:grid;gap:5px;font-size:13px;color:var(--v-strong)}
 .dwt .q-visual .v-text-proof{overflow:auto}

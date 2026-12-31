@@ -124,13 +124,47 @@ const lookup=(dict:Record<string,string>,value:string)=>Object.hasOwn(dict,value
 const level=(v:string)=>lookup(levels,v)
 function Difference({item:d}:{item:Dispute}){
   return <div className="q-difference">
-    {d.issue&&<span>{d.issue}</span>}
+    {d.issue&&d.issue!==d.title&&<div><small>分歧说明</small><p>{d.issue}</p></div>}
     {(d.approved||d.draft)&&<div className="q-pair">
-      <div><small>已有译法</small><span>{d.approved||'未列出'}</span></div>
-      <div><small>本轮建议</small><b>{d.draft||'未列出'}</b></div>
+      {d.approved&&<div><small>已有译法</small><span>{d.approved}</span></div>}
+      {d.draft&&<div><small>本轮建议</small><b>{d.draft}</b></div>}
     </div>}
-    {d.recommendation&&<span>{d.recommendation}</span>}
+    {d.recommendation&&<div className="q-advice"><small>处理建议</small><p>{d.recommendation}</p></div>}
     {d.location&&<small>{d.location}</small>}
+  </div>
+}
+function Issue({item,indices,ctx,expanded,toggle,inspect}:{
+  item:Dispute,indices:number[],ctx:Round,expanded:boolean,toggle:()=>void,inspect:(index:number)=>void
+}){
+  const links=indices.map(index=>{
+    const row=ctx.sheet.rows[index],vote=ctx.choices[row.id]
+    const choice=vote?.mode==='ask'?vote.prior:vote
+    const current=wording(row,vote),original=row.proposal??row.before
+    const edited=choice?.mode==='edit'&&current!==original
+    const status=edited?'已修改':choice?.mode==='keep'?'沿用上版':choice?'已采用':''
+    return {index,row,current,original,edited,status,asked:vote?.mode==='ask'}
+  })
+  const changed=links.filter(x=>x.edited).length
+  return <div>
+    <button className="q-row-toggle q-issue" aria-expanded={expanded} onClick={toggle}>
+      <span>{item.title}</span>
+      <small>{item.priority&&level(item.priority)+'优先级'}{!!changed&&<i>已修改 {changed}</i>}</small>
+      <Mini name="arrow"/>
+    </button>
+    {expanded&&<div className="q-file-body q-dispute-body">
+      <Difference item={item}/>
+      {!!links.length&&<div className="q-linked-terms">
+        <div className="q-link-head"><small>关联原词</small><small>当前译名</small><small>状态</small></div>
+        {links.map(({index,row,current,original,edited,status,asked})=>
+          <button type="button" className="quiet q-link-term" key={row.id} data-index={index}
+            disabled={ctx.busy} onClick={()=>inspect(index)}>
+            <span>{row.source}</span>
+            <span><b className="q-live-term">{current||'待定'}</b>{edited&&original&&<del>{original}</del>}</span>
+            <span>{status&&<i>{status}</i>}{asked&&<small>待答复</small>}{!status&&!asked&&<small>{ctx.file?'待审':'参考'}</small>}</span>
+            <Mini name="arrow"/>
+          </button>)}
+      </div>}
+    </div>}
   </div>
 }
 function Excerpt({label,text,source}:{label:string,text:string,source:string}){
@@ -191,24 +225,39 @@ function TermDetails({term:t,row:r,ctx,onNext}:{term:Entry,row:ReviewRow,ctx:Rou
 type ContentsProps={result:ReturnType<typeof vocabulary>,file?:Material,domain:Domain,select:Context['select'],
   library:Library,open:(item:Material)=>void,continueWith:Context['select']}
 function Contents({result,file,domain,select,library,open,continueWith}:ContentsProps){
-  const [q,search]=useState(''),[filter,refine]=useState(''),[page,go]=useState(0),[chosen,pick]=useState('')
+  const [q,search]=useState(''),[filter,refine]=useState(''),[page,go]=useState(0),[selected,pick]=useState('')
   const {terms,divergences}=result
   const [category,setCategory]=useState('')
   const categories=!file&&domain==='marxism'?result.categories:undefined
-  const [focus,change]=useState(!terms.length)
+  const [disputes,change]=useState(!terms.length)
+  const [linked,inspect]=useState<number>()
+  const focus=disputes&&linked===undefined
+  const groups=useMemo(()=>{
+    const result=new Map<Dispute,number[]>()
+    terms.forEach((t,index)=>{
+      if(!t.dispute)return
+      const group=result.get(t.dispute)
+      if(group)group.push(index)
+      else result.set(t.dispute,[index])
+    })
+    return result
+  },[terms])
   const sheet=useMemo(()=>termSheet(result),[result])
   const ctx=useRound(library,file,sheet,open)
+  const chosen=linked===undefined?selected:sheet.rows[linked].id
   const kinds=Array.from(new Set(terms.map(t=>lookup(kindNames,t.kind))))
   const find=q.trim().toLocaleLowerCase()
   const has=(...values:string[])=>!find||values.some(v=>v.toLocaleLowerCase().includes(find))
   const rows=sheet.rows.flatMap((r,index)=>{
     const t=terms[index],vote=ctx.choices[r.id]
+    if(linked!==undefined)return index===linked?[{t,r,vote}]:[]
     const matches=ctx.match(r)&&(!filter||lookup(kindNames,t.kind)===filter)&&
       (!category||t.scope.category_ids?.includes(category))&&
       has(t.source,r.source,t.target,t.labels,t.note,t.aliases,t.context,t.location,r.before,r.question,r.rationale,r.evidence,wording(r,vote),vote?.mode==='ask'?vote.comment:'')
     return matches?[{t,r,vote}]:[]
   })
-  const issues=divergences.filter(d=>has(d.title,d.issue,d.approved,d.draft,d.recommendation,d.location))
+  const issues=divergences.filter(d=>has(d.title,d.issue,d.approved,d.draft,d.recommendation,d.location)||
+    groups.get(d)?.some(i=>has(terms[i].source,terms[i].target,terms[i].aliases)))
   const total=focus?issues.length:rows.length
   const at=focus?-1:rows.findIndex(v=>v.r.id===chosen)
   const current=Math.min(page,Math.max(0,Math.ceil(total/termPageSize)-1))
@@ -217,6 +266,31 @@ function Contents({result,file,domain,select,library,open,continueWith}:Contents
   const batch=useTermBatch(ctx,rows,visible,current+1)
   const choosing=!!file&&!focus&&at<0&&!!ctx.state
   const list=useRef<HTMLDivElement>(null)
+  // Keep the dispute browser intact while inspecting a linked term. A term
+  // may live on another page or be hidden by the normal review filters.
+  const origin=useRef<{index:number,inner:number,outer:number}>()
+  const follow=(index:number)=>{
+    const node=list.current
+    if(!node)return
+    origin.current={index,inner:node.scrollTop,outer:node.closest('.scroll')?.scrollTop??0}
+    inspect(index)
+  }
+  const closeDetail=()=>linked===undefined?pick(''):inspect(undefined)
+  useLayoutEffect(()=>{
+    const node=list.current,saved=origin.current
+    if(!node||!saved)return
+    if(linked!==undefined){
+      const back=node.parentElement?.querySelector<HTMLButtonElement>('.q-back-list')
+      back?.focus({preventScroll:true})
+      back?.scrollIntoView({block:'nearest'})
+    }else{
+      origin.current=undefined
+      node.scrollTop=saved.inner
+      const outer=node.closest('.scroll')
+      if(outer)outer.scrollTop=saved.outer
+      node.querySelector<HTMLButtonElement>('[data-index="'+saved.index+'"]')?.focus({preventScroll:true})
+    }
+  },[linked])
   const reading=useRef<{key:string,scrollTop:number}>()
   const listKey=JSON.stringify([file?.key??domain,q,filter,category,ctx.filter,current])
   useLayoutEffect(()=>{
@@ -231,9 +305,14 @@ function Contents({result,file,domain,select,library,open,continueWith}:Contents
     }
   },[at,listKey])
   const reset=()=>{go(0);pick('');batch.clear()}
-  const view=(disputes:boolean)=>{change(disputes);reset();search('');refine('');setCategory('')}
+  const view=(show:boolean)=>{
+    if(linked!==undefined&&show){ctx.guard(closeDetail);return}
+    origin.current=undefined;inspect(undefined)
+    change(show);reset();search('');refine('');setCategory('')
+  }
   const toggle=(id:string)=>ctx.guard(()=>{
-    if(at<0&&chosen!==id&&list.current)reading.current={key:listKey,scrollTop:list.current.scrollTop}
+    if(linked!==undefined){closeDetail();return}
+    if(!focus&&at<0&&chosen!==id&&list.current)reading.current={key:listKey,scrollTop:list.current.scrollTop}
     pick(chosen===id?'':id)
   })
   function move(index:number){
@@ -247,45 +326,38 @@ function Contents({result,file,domain,select,library,open,continueWith}:Contents
       <button aria-pressed={!focus} disabled={ctx.locked} onClick={()=>view(false)}>词条 {terms.length}</button>
       <button aria-pressed={focus} disabled={ctx.locked} onClick={()=>view(true)}>重点分歧 {divergences.length}</button>
     </div>}
-    <div className={'q-tools-row'+(focus?' q-wide':'')}>
+    {linked===undefined&&<div className={'q-tools-row'+(focus?' q-wide':'')}>
       <input type="search" disabled={ctx.locked} placeholder={focus?'搜索分歧或译法':'搜索原词、译名或备注'} aria-label={focus?'搜索分歧':'搜索术语'} value={q}
         onChange={e=>{search(e.target.value);reset()}}/>
       {!focus&&<select disabled={ctx.locked} aria-label="词条类型" value={filter} onChange={e=>{refine(e.target.value);reset()}}>
         <option value="">全部类型</option>{kinds.map(s=><option key={s}>{s}</option>)}
       </select>}
-    </div>
-    {!focus&&!!categories?.length&&<label className="q-term-file">一级领域
+    </div>}
+    {!disputes&&!!categories?.length&&<label className="q-term-file">一级领域
       <select aria-label="一级领域" value={category} onChange={e=>{setCategory(e.target.value);reset()}}>
         <option value="">全部领域</option>
         {categories.map(({id,name})=><option key={id} value={id}>{name}（{terms.filter(t=>t.scope.category_ids?.includes(id)).length}）</option>)}
       </select>
     </label>}
-    {!focus&&<RoundBar ctx={ctx} reset={reset} useFile={continueWith}/>}
+    {!disputes&&<RoundBar ctx={ctx} reset={reset} useFile={continueWith}/>}
+    {disputes&&ctx.error&&<small role="alert">{ctx.error}</small>}
     <div className={'q-term-count '+(at>=0?'q-detail-head':'row spread wrapRow')}>
-      {at>=0&&<button type="button" className="quiet q-back-list" disabled={ctx.busy} onClick={()=>ctx.guard(()=>pick(''))}>
-        <Mini name="back"/>回列表（{at+1} / {total}）
+      {at>=0&&<button type="button" className="quiet q-back-list" disabled={ctx.busy} onClick={()=>ctx.guard(closeDetail)}>
+        <Mini name="back"/>{linked===undefined?'回列表（'+(at+1)+' / '+total+'）':'返回重点分歧'}
       </button>}
-      {(at<0||!file||total<terms.length||!!result.skipped)&&<small>
+      {linked===undefined&&(at<0||!file||total<terms.length||!!result.skipped)&&<small>
         {at>=0&&total<terms.length?'筛选结果　':''}{total} / {focus?divergences.length:terms.length} 项{!file?' · 仅供参考':''}
         {!!result.skipped&&' · 未识别 '+result.skipped+' 项'}</small>}
       {at>=0&&<span className="q-detail-source" title={file?.path}>{sourceLabel}</span>}
-      {file&&!!terms.length&&<button className="quiet q-term-reference" disabled={ctx.locked} onClick={()=>select(file)}>选作任务参考词表<Mini name="arrow"/></button>}
+      {!disputes&&file&&!!terms.length&&<button className="quiet q-term-reference" disabled={ctx.locked} onClick={()=>select(file)}>选作任务参考词表<Mini name="arrow"/></button>}
       {choosing&&batch.controls}
-      {at>=0&&<button type="button" className="quiet" disabled={ctx.busy} onClick={()=>ctx.guard(()=>pick(''))}>收起</button>}
+      {linked===undefined&&at>=0&&<button type="button" className="quiet" disabled={ctx.busy} onClick={()=>ctx.guard(()=>pick(''))}>收起</button>}
     </div>
-    {file&&!!terms.length&&<small className="q-term-reference-note">只把路径加入提示词，不采用译名{ctx.decided&&!ctx.state?.published?'；有未另存决定，引用的是原文件':''}。</small>}
+    {!disputes&&file&&!!terms.length&&<small className="q-term-reference-note">只把路径加入提示词，不采用译名{ctx.decided&&!ctx.state?.published?'；有未另存决定，引用的是原文件':''}。</small>}
     <div ref={list} className={'q-term-list'+(focus?'':' q-pairs')+(at>=0?' q-inspect':'')} key={JSON.stringify([focus,filter,q,at>=0?'detail':current,ctx.filter])}>
-      {focus?issues.slice(start,start+termPageSize).map((d,i)=><div key={i}>
-        <button className="q-row-toggle q-issue" aria-expanded={chosen===String(i)} onClick={()=>toggle(String(i))}>
-          <span>{d.title}</span><small>{d.priority&&level(d.priority)+'优先级'}</small><Mini name="arrow"/>
-        </button>
-        {chosen===String(i)&&<div className="q-file-body">
-          <b>{d.title}</b><Difference item={d}/>
-          {terms.map((t,j)=>t.dispute===d&&<button className="quiet q-link-term" key={j} onClick={()=>{
-            view(false);ctx.filterBy('all');go(Math.floor(j/termPageSize));pick(sheet.rows[j].id)
-          }}>{t.source} → {t.target||'未译'}<Mini name="arrow"/></button>)}
-        </div>}
-      </div>):<>
+      {focus?issues.slice(start,start+termPageSize).map((d,i)=>
+        <Issue key={start+i} item={d} indices={groups.get(d)??[]} ctx={ctx} expanded={chosen===String(i)}
+          toggle={()=>toggle(String(i))} inspect={follow}/>):<>
         <div className="q-term-heading">{choosing&&batch.all}<small>原词</small><small>译名</small></div>
         {(at>=0?[rows[at]]:visible).map(({t,r,vote},index)=>{
           const target=vote?wording(r,vote)||'待定':r.proposal??(file?'待定':'未译')
@@ -314,7 +386,8 @@ function Contents({result,file,domain,select,library,open,continueWith}:Contents
               <span className="q-term-state">{vote&&<i>{vote.mode==='ask'?'待答':'已选'}</i>}<Mini name="arrow"/></span>
             </button>
             {chosen===r.id&&<><TermDetails term={t} row={r} ctx={ctx} onNext={nextId||ctx.autoNext&&sheet.profile!=='terms'?advance:undefined}/>
-              <Move busy={ctx.busy} guard={ctx.guard} at={at} total={total} go={move} close={()=>pick('')}/></>}
+              {linked===undefined?<Move busy={ctx.busy} guard={ctx.guard} at={at} total={total} go={move} close={closeDetail}/>:
+                <button type="button" className="quiet q-issue-return" disabled={ctx.busy} onClick={()=>ctx.guard(closeDetail)}><Mini name="back"/>回到分歧</button>}</>}
           </div>
         })}
       </>}

@@ -37,6 +37,10 @@ const reviewFilter=z.strictObject({
 })
 export const flowRequest=z.discriminatedUnion('command',[
   z.strictObject({type,command:z.literal('list')}),
+  z.strictObject({type,command:z.literal('archive'),archived:z.boolean(),target:z.discriminatedUnion('kind',[
+    z.strictObject({kind:z.literal('book'),id}),z.strictObject({kind:z.literal('pdf'),id}),
+    z.strictObject({kind:z.literal('indexed'),id:sha}),
+  ])}),
   z.strictObject({...key,command:z.literal('create'),mode,input}),
   z.strictObject({...key,command:z.literal('open')}),
   z.strictObject({...key,command:z.literal('image'),unit:id,offset:version}),
@@ -143,7 +147,7 @@ export type RunInfo={agent?:import('./studio.ts').AgentTrace,id:string,scope:Sco
   completed:number,total:number,message:string,model:string,provider?:string,round?:string,
   promptHash?:string,position?:string,unknown?:boolean,earlierUnknown?:true|TrialPages,settingsChanged?:boolean}
 export type Card={id:string,mode:Mode,title:string,revision:number,updated:number,total:number,ready:number,
-  status?:string,active?:boolean,sourceId?:string,sample?:boolean,initialComplete?:boolean}
+  status?:string,active?:boolean,sourceId?:string,sample?:boolean,initialComplete?:boolean,hasProduct?:boolean,archived?:boolean}
 export type FlowView=Card & {
   formulaFailure?:{chapter?:number,page?:number,block?:number,possible?:boolean,
     copy:'initial'|'source'|'current',format:StudioJob['input']['format'],trial?:TrialPages}
@@ -168,6 +172,7 @@ export type Audit={revision:number,date:number,event:string,details:string,unit?
 type Remove<T>=T extends unknown?Omit<T,'type'>:never
 export type FlowAction=Remove<Request>
 export type Answer<T>=T extends {command:'list'}?Card[]:
+  T extends {command:'archive'}?{archived:boolean}:
   T extends {command:'section'}?Page<SectionRow>&{title:string}:
   T extends {command:'proof'|'image'|'artwork'}?{data:string,sha256:string,size:number,offset:number,mime:string}:
   T extends {command:'file'|'append'}?{received:number}:

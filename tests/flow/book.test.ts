@@ -147,10 +147,16 @@ test('initialComplete · all translated units of an extracted PDF sample do not 
   const db=new DatabaseSync(join(f.root,'publication.sqlite')),sourceId=uuid()
   try{
     db.prepare("UPDATE flow_projects SET payload=json_set(payload,'$.sourceId',?) WHERE id=?").run(sourceId,f.v.id)
+    db.prepare('INSERT INTO design_jobs VALUES(?,?,?,?)').run(uuid(),'done',Date.now(),JSON.stringify({
+      input:{source:{kind:'flow',id:f.v.id,revision:f.v.revision,purpose:'final'}}}))
+    const card=async()=>(await f.send('list')).find((c:any)=>c.id===f.v.id)
+    assert.equal((await card()).hasProduct,true,'older book with no extraction metadata')
     for(const [pages,whole] of [['1-3',false],['1-5',true],['all',true]]){
       db.prepare('INSERT OR REPLACE INTO editions VALUES(?,?,?,?)').run(sourceId,'done',Date.now(),
         JSON.stringify({inspection:{pages:5},options:{pages}}))
-      assert.equal((await f.send('list')).find((c:any)=>c.id===f.v.id).initialComplete,whole)
+      const row=await card()
+      assert.equal(row.initialComplete,whole)
+      assert.equal(!!row.hasProduct,whole)
     }
   }finally{db.close()}
 })

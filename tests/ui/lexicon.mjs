@@ -32,6 +32,77 @@ function open45(t){
   })
 }
 
+test('glossary wheel chains from the last table row to the page and pager',async t=>{
+  const {page,button}=await open45(t)
+  await page.setViewportSize({width:620,height:550})
+  const list=page.locator('.q-term-list')
+  const point=await list.evaluate(el=>{
+    el.scrollIntoView({block:'start'})
+    const outer=el.closest('.scroll')
+    outer.scrollTop-=112
+    el.scrollTop=el.scrollHeight
+    const r=el.getBoundingClientRect()
+    return {x:r.x+64,y:r.y+120,outer:outer.scrollTop,inner:el.scrollTop,remaining:outer.scrollHeight-outer.clientHeight-outer.scrollTop}
+  })
+  assert.ok(point.inner>0&&point.remaining>0)
+  await page.mouse.move(point.x,point.y)
+  await page.mouse.wheel(0,500)
+  await page.waitForFunction(top=>document.querySelector('.q-term-list').closest('.scroll').scrollTop>top,point.outer,{timeout:3000})
+  assert.ok(await button('下一页').evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight))
+  await button('下一页').click()
+  assert.equal(await list.evaluate(el=>el.scrollTop),0)
+})
+
+test('linked disputes retain the open issue, query, page and scroll, and show saved translations',async t=>{
+  const candidates=[{id:'t1',source:'Treasury bills',target:'短期国债',kind:'term'},
+    {id:'t2',source:'bill rate',target:'国债利率',kind:'term'}]
+  const divergences=Array.from({length:37},(_,i)=>({id:'d'+i,title:'范围复核 '+i,issue:'核对语境。'}))
+  Object.assign(divergences[36],{related_candidates:['t1','t2'],issue:'覆盖两个章节。',draft:'国债',recommendation:'区分不同债券。'})
+  const {page,label,click}=await open(t,b=>writeFileSync(join(b.terms,termName),JSON.stringify({candidates,divergences})),{width:420,height:690})
+  await click('重点分歧 37')
+  await label('搜索分歧').fill('范围')
+  await click('下一页')
+  const issue=page.locator('.q-issue').filter({hasText:'范围复核 36'})
+  await issue.click()
+  const body=page.locator('.q-dispute-body')
+  assert.equal(await body.getByText('范围复核 36',{exact:true}).count(),0)
+  assert.doesNotMatch(await body.innerText(),/未列出/)
+  assert.equal(await body.getByText('本轮建议',{exact:true}).count(),1)
+  const link=page.locator('.q-link-term').filter({hasText:'Treasury bills'})
+  const list=page.locator('.q-term-list')
+  await link.scrollIntoViewIfNeeded()
+  const top=await list.evaluate(el=>el.scrollTop)
+  assert.ok(top>0)
+  await link.click()
+  await click('手动改译名')
+  await label('我的译名').fill('国债')
+  await click('返回重点分歧')
+  await page.locator('.q-dirty-guard').waitFor()
+  await click('保存并继续')
+  await link.waitFor()
+  assert.equal(await label('搜索分歧').inputValue(),'范围')
+  assert.equal(await issue.getAttribute('aria-expanded'),'true')
+  assert.ok(Math.abs((await list.evaluate(el=>el.scrollTop))-top)<=2)
+  assert.equal(await link.locator('.q-live-term').innerText(),'国债')
+  assert.match(await link.innerText(),/已修改/)
+  assert.match(await link.innerText(),/短期国债/)
+  assert.match(await issue.innerText(),/已修改 1/)
+  assert.equal(await page.locator('.q-link-term').filter({hasText:'已修改'}).count(),1)
+  assert.ok(await link.evaluate(el=>el===document.activeElement))
+  for(const width of [320,640,1480]){
+    await page.setViewportSize({width,height:740})
+    assert.ok(await list.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+  }
+  await link.click()
+  await click('撤销选择')
+  await page.locator('.q-choice-note').waitFor({state:'hidden'})
+  await click('重点分歧 37')
+  await link.waitFor()
+  assert.equal(await link.locator('.q-live-term').innerText(),'短期国债')
+  assert.doesNotMatch(await link.innerText(),/已修改/)
+  assert.doesNotMatch(await issue.innerText(),/已修改/)
+})
+
 test('quick selection is separate from opening a term, survives paging and saves only after confirmation',async t=>{
   const u=await open(t,b=>{
     const candidates=Array.from({length:22},(_,i)=>({source:'Beacon '+(i+1),target:'航标 '+(i+1)}))

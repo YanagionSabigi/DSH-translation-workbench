@@ -107,9 +107,9 @@ export function VisualReview(props:Props){
   </div>
 }
 
-type CardProps={model?:ScreenChoice,issue?:string,finding?:ScreenFinding,decision?:NonNullable<VisualState['translations']>[string],undoTranslation:()=>void,library:Library,row:VisualRow,value?:VisualChoice,busy:boolean,selected?:Selection,
+type CardProps={task?:VisualTask,model?:ScreenChoice,issue?:string,finding?:ScreenFinding,decision?:NonNullable<VisualState['translations']>[string],undoTranslation:()=>void,library:Library,row:VisualRow,value?:VisualChoice,busy:boolean,selected?:Selection,
   select:(v?:Selection)=>void,edit:()=>void,mark:(choice:{mode:'keep'|'omit'}|null)=>void,upload:(key:string)=>void}
-function Item({library,row,model,issue,finding,decision,undoTranslation,value,busy,selected,select,edit,mark,upload}:CardProps){
+function Item({library,row,model,task,issue,finding,decision,undoTranslation,value,busy,selected,select,edit,mark,upload}:CardProps){
   const image=row.kind==='image'
   const [removing,askRemove]=useState(false)
   const active=selected!==undefined
@@ -117,12 +117,13 @@ function Item({library,row,model,issue,finding,decision,undoTranslation,value,bu
   const reason=evidenceText(row.reason),suggestion=evidenceText(row.suggestion)
   const changed=value?.mode==='edit'||value?.mode==='accepted'||model?.mode==='restore'
   const decisionMode=value?.mode??model?.mode
-  return <article className={'v-card v-item '+(image?'v-image':'v-math')+(active?' is-selected':'')+
-    (decisionMode==='omit'?' is-omitted':decisionMode?' is-decided':'')} data-visual-id={row.id}>
+  const redo=task?.vote==='redo',requested=!decisionMode&&!!task&&!task.vote
+  const status=decisionMode==='omit'?' is-omitted':redo?' is-redo':decisionMode?' is-decided':active||requested?' is-selected':''
+  return <article className={'v-card v-item '+(image?'v-image':'v-math')+status} data-visual-id={row.id}>
     <div className="v-heading">
       <SourceLine row={row}/>
       <span className={'v-badge '+(decisionMode==='omit'||!decisionMode&&row.suspect?'v-suspect':decisionMode?'v-done':'')}>
-        {value?labels[value.mode]:model?modelLabels[model.mode]:row.suspect?'可疑':'待审'}
+        {redo?'已打回':value?labels[value.mode]:model?modelLabels[model.mode]:active||requested?'待修改':row.suspect?'可疑':'待审'}
       </span>
     </div>
     <Proof library={library} row={row} manual={value?.mode==='edit'?value:undefined} candidate={value?.mode==='accepted'?value.candidate:model?.mode==='restore'?model.candidate:undefined}/>
@@ -145,7 +146,7 @@ function Item({library,row,model,issue,finding,decision,undoTranslation,value,bu
         {model?<>{model.mode!=='keep'&&<button type="button" disabled={busy} onClick={()=>mark({mode:'keep'})}>恢复原图</button>}
           <button type="button" disabled={busy} onClick={()=>mark(null)}>改判</button>
         </>:value?<button type="button" disabled={busy} onClick={()=>mark(null)}>撤销决定</button>:!active&&<>
-          <button type="button" disabled={busy} title={image?'接受当前图片，不作修改':'接受当前公式，不作修改'}
+          <button type="button" className="v-accept" disabled={busy} title={image?'接受当前图片，不作修改':'接受当前公式，不作修改'}
             onClick={()=>{askRemove(false);mark({mode:'keep'})}}>接受</button>
           {image&&!removing&&<button type="button" className="v-delete" disabled={busy} onClick={()=>askRemove(true)}>从副本删除</button>}
         </>}
@@ -193,6 +194,7 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
   const top=useRef<HTMLDivElement>(null),flight=useRef(false),returnTo=useRef<string>()
   const {current,choices,model,rows,published,screen}=data
   const catalog=useMemo(()=>new Map(rows.map(r=>[r.id,r])),[rows])
+  const tasks=useMemo(()=>new Map(current?.items.map(t=>[t.id,t])),[current])
   const needsOriginal=(t:VisualTask)=>!!catalog.get(t.id)?.editIssue&&t.vote!=='keep'
   const pendingTranslation=(task:VisualTask)=>needsTranslation(current,task,data.translations)
   const pendingItems=current?.items.filter(t=>!t.vote||needsOriginal(t)||pendingTranslation(t))??[]
@@ -500,7 +502,7 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
           <button type="button" className="primary" disabled={!count||busy} onClick={()=>void act({kind:'submit'})}>生成修改提示词</button>
         </div>}
         {total?<div className="v-grid">
-          {visible.map(row=><Item key={row.id} row={row} library={l} finding={screen?.results?.[row.id]} value={choices[row.id]} selected={selected[row.id]}
+          {visible.map(row=><Item key={row.id} row={row} task={tasks.get(row.id)} library={l} finding={screen?.results?.[row.id]} value={choices[row.id]} selected={selected[row.id]}
             model={model?.[row.id]} issue={screen?.issues?.[row.id]}
             decision={data.translations?.[row.id]} undoTranslation={()=>void act({kind:'translation',id:row.id,vote:null})}
             busy={busy||blocked||!!l.progress} edit={()=>{returnTo.current=row.id;edit(row);backToTop()}}

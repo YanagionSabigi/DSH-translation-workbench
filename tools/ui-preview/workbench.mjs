@@ -168,7 +168,7 @@ export async function renderer(){
       if(q.type==='workspace.v1')return {path:'样例书房',name:'样例书房',model:'离线预览',provider:'fixture',live:false,books:indexed?[cache]:[]}
       if(q.type==='tools.v1'&&q.command==='scan')return {items:[],canSave:false}
       if(q.type==='update.v1')return {enabled:false,phase:'idle'}
-      if(q.type==='flow.v1'&&(q.command==='list'||q.command==='open'&&q.id===source.id)){
+      if(q.type==='flow.v1'&&(q.command==='list'||q.command==='archive'||q.command==='open'&&q.id===source.id)){
         const data=await pub.books.dispatch(q)
         return snapshot&&q.command==='list'?data.map(f=>({...f,updated:sampleTime+60000})):data
       }

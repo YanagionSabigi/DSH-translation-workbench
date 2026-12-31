@@ -12,10 +12,10 @@ export function TitlePage({value,change}:{value:TitlePageChoice,change:(value:Ti
     change({...value,companies})
   }
   return <details className="q-fold q-title-page">
-    <summary>模型扉页声明<small>{value.enabled?'已启用':'默认关闭'}</small></summary>
+    <summary>模型使用声明<small>{value.enabled?'已启用':'默认关闭'}</small></summary>
     <div className="stack">
-      <label className="q-tick"><input type="checkbox" aria-label="启用模型扉页声明" checked={value.enabled}
-        onChange={e=>change({...value,enabled:e.target.checked})}/>启用模型扉页声明</label>
+      <label className="q-tick"><input type="checkbox" aria-label="启用模型使用声明" checked={value.enabled}
+        onChange={e=>change({...value,enabled:e.target.checked})}/>启用模型使用声明</label>
       <div className="q-title-fields">
         <div className="q-title-row" aria-hidden="true"><span/><small>公司</small><small>型号</small></div>
         {roles.map(role=>{
@@ -36,8 +36,8 @@ export function TitlePage({value,change}:{value:TitlePageChoice,change:(value:Ti
           </div>
         })}
       </div>
-      <small>未填的型号会在扉页留空。</small>
-      <div><button type="button" className="quiet" onClick={()=>change(defaultTitlePage())}>恢复扉页默认</button></div>
+      <small>未填型号的角色不显示。全部留空时不生成声明页。</small>
+      <div><button type="button" className="quiet" onClick={()=>change(defaultTitlePage())}>恢复默认设置</button></div>
     </div>
   </details>
 }
