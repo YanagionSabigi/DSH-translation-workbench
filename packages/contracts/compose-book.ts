@@ -58,8 +58,10 @@ export const titleCompanies={
 export type TitleCompany=keyof typeof titleCompanies
 // The four legacy model strings stay independent of the optional company choices.
 export type TitlePageChoice={enabled:boolean,companies?:Partial<Record<TitlePageRole,TitleCompany>>}&Record<TitlePageRole,string>
-const titleLogos:Partial<Record<TitleCompany,string>>={
-  openai:'openai.svg',anthropic:'anthropic.svg',google:'gemini.svg',alibaba:'qwen.svg',
+const titleLogos:Record<Exclude<TitleCompany,'other'>,string>={
+  openai:'openai.png',anthropic:'anthropic.png',google:'gemini.png',alibaba:'qwen.png',
+  deepseek:'deepseek.png',moonshot:'kimi.png',bytedance:'bytedance.png',zhipu:'zhipu.png',
+  minimax:'minimax.png',baidu:'baidu.png',tencent:'tencent.png',xai:'xai.png',meta:'meta.png',mistral:'mistral.png',
 }
 const invalidTitlePageName=/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u
 function titleCredit(source:Record<string,unknown>,role:TitlePageRole){
@@ -67,7 +69,7 @@ function titleCredit(source:Record<string,unknown>,role:TitlePageRole){
   const name=typeof value==='string'&&!invalidTitlePageName.test(value)&&value.trim().length<=160?value.trim():undefined
   const id=companies&&typeof companies==='object'&&Object.hasOwn(companies,role)?(companies as Record<string,unknown>)[role]:undefined
   const company=typeof id==='string'&&Object.hasOwn(titleCompanies,id)?id as TitleCompany:undefined
-  return {name,company,logo:company&&name?titleLogos[company]:undefined}
+  return {name,company,logo:company&&company!=='other'&&name?titleLogos[company]:undefined}
 }
 export const needsTitleLogos=(choice?:TitlePageChoice)=>choice?.enabled===true&&roles.some(role=>titleCredit(choice,role).logo)
 export const defaultTitlePage=():TitlePageChoice=>({enabled:false,initial:'',polish:'',layout:'',cover:''})
@@ -146,8 +148,9 @@ function titlePageGuide(o:Choice,files:DraftFiles){
     '数译书籍复用现有 titlepage 和 ModelUsed 并入上述模型声明，不另插第二扉页。'
   guide+='不从型号猜测公司或标志，不上网另找素材。'
   if(logos.length)guide+='仅按所选公司为下列角色各配一枚小标志。'+logos.join('，')+'。其他角色只写文字。'+
-    '先检查 SVG 静态安全，随稿保留同目录 NOTICE.md。'+(o.format==='epub'?'将静态 SVG 嵌入 EPUB 并登记 image/svg+xml。':
-      '印刷时受控离线转换为矢量 PDF 或另存小位图回退，不假定 XeLaTeX 可直接读 SVG。')
+    '直接使用上述透明 PNG 原文件，在每行公司和型号前对齐，等比缩放至约一字高，不裁切、不重绘。重复的品牌仍逐行显示。标志缺失时保留文字并报告，随稿附同目录 NOTICE.md。'+
+    (o.format==='epub'?'将用到的 PNG 嵌入 EPUB 并登记 image/png，用 img 引用，宽度自动。':
+      'XeLaTeX 用 \\includegraphics[height=1em,keepaspectratio] 直接引用随工程交付的 PNG。')
   else guide+='所有角色只写文字。'
   return guide
 }

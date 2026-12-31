@@ -156,7 +156,7 @@ function Suggestions(){
             {page.rows.map(row=><button key={row.proposal} className="q-item" disabled={busy}
               aria-label={'查看第 '+row.no+' 段建议'} aria-pressed={chosen?.proposal===row.proposal} onClick={()=>select(row)}>
               <small>第 {row.no} 段　·　{categories[row.category]}　·　{row.manual||
-                (row.state==='proposed'?row.changed?'建议改动':'建议保留':states[row.state])}</small>
+                (row.state==='proposed'?row.changed?'建议改动':'建议不改':states[row.state])}</small>
               <b>{row.excerpt}</b>
             </button>)}
           </div>

@@ -22,7 +22,7 @@ const chapters=[
   {title:'选择版式与封面',summary:'选 EPUB、PDF 或 LaTeX。从「正文字体 → 更多」选择本机字体，选用后不显示样张。可上传封面，或让会话尝试绘制和素材合成。',
     hints:['按阅读设备选择输出格式。','展开模板预览，试试字号和行距。','选用封面后生成排版提示词。']},
   {title:'核查与审校',summary:'在「规格检查」里点「说明」查看人名、代词或标点的检查逻辑。PDF 识别有误时可点「重新扫描」另选页码与工具。翻译项目的「审校」支持批注 PDF、微信读书和 Zotero。插图和公式在「图片与公式」中单独核对。',
-    hints:['上传与底稿版本一致的批注 PDF。','发送审校提示词，文件返回后打开建议。','对照原句，保留、采用、手改或提问。']},
+    hints:['上传与底稿版本一致的批注 PDF。','发送审校提示词，文件返回后打开建议。','对照原句，接受建议、沿用上一版、手改或提问。']},
   {title:'接着改上一版',summary:'通过「历史版本」找回工作稿和成品。若提过问题，回到原词表或审校对照页刷新，核对答复后再载入下一轮。',
     hints:['打开「历史版本」，查看实际文件。','核对文件和版次，再选作本次底稿。','换一种排版，保留之前的成品。']},
 ] as const
@@ -86,7 +86,7 @@ function Example({chapter,frame}:{chapter:number,frame:number}){
           <div className="tg-item tg-hot">查看审校建议 <Mini name="arrow"/></div></>:
         <><div className="tg-kicker">读者意见 · 这里是涨潮吗？</div>
           <div className="tg-pair"><span>潮水退了。</span><span>涨潮了。</span></div>
-          <div className="tg-pair"><span>保留上一版</span><span className="tg-hot">采用本轮</span></div></>}
+          <div className="tg-pair"><span>沿用上一版</span><span className="tg-hot">接受</span></div></>}
     </>
     case 7:return <>
       {frame===2?<><div className="tg-item">底稿 · 校润.md <span>切换</span></div>

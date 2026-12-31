@@ -1,7 +1,7 @@
 import React,{useEffect,useMemo,useState} from 'react'
 import type {Material} from '../../contracts/book-material.ts'
 import {readSheet,type Sheet} from '../../contracts/round-sheet.ts'
-import {decisionLabel,wording,type RoundState} from '../../contracts/review-round.ts'
+import {reviewDecisionLabel,wording,type RoundState} from '../../contracts/review-round.ts'
 import {code,reviewGuide,sanitizeInline} from '../../contracts/round-instructions.ts'
 import {fileDate,shortName,versionLabel,editionName,message,type Library} from './library.ts'
 import {Mini,Pager} from './Materials.tsx'
@@ -69,7 +69,7 @@ function RevisionAuditPanel({ctx:c,useBasis}:{ctx:Round,useBasis?:(file:Material
     {audit&&<div className={'q-audit-report stack'+(audit.ok?' is-ok':' is-warn')} role={audit.ok?'status':'alert'}>
       {audit.ok?<>
         <b className="good">✓ 底稿摘要一致 · 已落实全部 {audit.totalDecisions} 项决定 · 0 处计划外改动</b>
-        <small>已核验文件：{audit.candidatePath}（修改 {audit.appliedCount} 项，保留 {audit.keptCount} 项）</small>
+        <small>已核验文件：{audit.candidatePath}（修改 {audit.appliedCount} 项，未改 {audit.keptCount} 项）</small>
         {useBasis&&chosenFile&&<button type="button" disabled={c.locked} className="q-draft-replace"
           onClick={()=>void c.selectVerified(chosenFile,useBasis)}>设为排版底稿 →</button>}
       </>:<>
@@ -155,7 +155,7 @@ function Rows({library:l,file,sheet,open,state,useBasis}:{
           return <div key={r.id}><button className="q-row-toggle q-note" onClick={()=>choose(r.id)}>
             <span><small>{r.location}</small><b>{r.question||r.comment||r.before}</b>
               {(r.question||r.comment)&&<span>{r.before}</span>}</span>
-            <small>{vote?decisionLabel[vote.mode]:r.proposal===null?'待商议':'待选择'}</small><Mini name="arrow"/>
+            <small>{vote?reviewDecisionLabel[vote.mode]:r.proposal===null?'待商议':'待选择'}</small><Mini name="arrow"/>
           </button></div>
         })}
       </div>

@@ -7,7 +7,7 @@ import {join,resolve} from 'node:path'
 import {PublicationService} from '../../packages/core/publication.ts'
 import {pageDefaults,studioDesign} from '../../packages/contracts/typography.ts'
 import {classics,domains,templates,draftRequest,type Template,type DraftFiles,type DraftSelection,type DraftRequest} from '../../packages/contracts/book-draft.ts'
-import {composeBookPrompt,checklist,checkIds,needsTitleLogos,restoreTitlePage,type Choice,type TitlePageChoice} from '../../packages/contracts/compose-book.ts'
+import {composeBookPrompt,checklist,checkIds,needsTitleLogos,restoreTitlePage,titleCompanies,type TitleCompany,type Choice,type TitlePageChoice} from '../../packages/contracts/compose-book.ts'
 import {active,defaultOptions,restoreSpecs,selectedSpecs} from '../../packages/contracts/check-options.ts'
 import files from '../../packages/core/flow/template-files.json' with {type:'json'}
 import type {FlowView} from '../../packages/contracts/flow.ts'
@@ -121,11 +121,38 @@ test('title page assigns each logo by explicit company and keeps independently t
   assert.match(prompt,/校润模型「Anthropic · Claude 3」/)
   assert.match(prompt,/排版模型「Google · Gemini 2.5」/)
   assert.match(prompt,/封面模型「阿里云 · Qwen3」/)
-  for(const [role,file] of [['初翻','openai.svg'],['校润','anthropic.svg'],['排版','gemini.svg'],['封面','qwen.svg']])
+  for(const [role,file] of [['初翻','openai.png'],['校润','anthropic.png'],['排版','gemini.png'],['封面','qwen.png']])
     assert.ok(prompt.includes(role+'模型 → `'+logos+'/'+file+'`'),role+' must map only to its verified asset')
   assert.match(prompt,/只写文字/)
   assert.match(prompt,/不[从按].*型号.*猜测/)
-  assert.match(prompt,/静态 SVG 嵌入 EPUB.*image\/svg\+xml/)
+  assert.match(prompt,/PNG 嵌入 EPUB.*image\/png/)
+})
+
+test('title page uses the selected company for each role, including repeated DeepSeek and Gemini credits',()=>{
+  const titlePage:TitlePageChoice={enabled:true,initial:'V4',polish:'Gemini 4',layout:'Gemini 4',cover:'V4',
+    companies:{initial:'deepseek',polish:'google',layout:'google',cover:'deepseek'}}
+  const logos='预设配置/输出模板/AI 模型标志（内置-0123456789）'
+  for(const format of ['epub','pdf','tex'] as const){
+    const prompt=composeBookPrompt({...defaults,stage:'layout',format,template:format==='epub'?'epub':'rosepine',titlePage},{...paths,logos})
+    const bindings=[...prompt.matchAll(/(初翻|校润|排版|封面)模型 → `([^`]+)`/gu)].map(m=>[m[1],m[2]])
+    assert.deepEqual(bindings,[['初翻',logos+'/deepseek.png'],['校润',logos+'/gemini.png'],
+      ['排版',logos+'/gemini.png'],['封面',logos+'/deepseek.png']])
+    assert.match(prompt,/等比.*不裁切/)
+    assert.doesNotMatch(prompt,/\.svg/)
+  }
+})
+
+test('every named company resolves to exactly its own verified image, even when the model name disagrees',()=>{
+  const assets={openai:'openai',anthropic:'anthropic',google:'gemini',alibaba:'qwen',deepseek:'deepseek',moonshot:'kimi',
+    bytedance:'bytedance',zhipu:'zhipu',minimax:'minimax',baidu:'baidu',tencent:'tencent',xai:'xai',meta:'meta',mistral:'mistral'}
+  assert.deepEqual(Object.keys(assets).sort(),Object.keys(titleCompanies).filter(k=>k!=='other').sort())
+  for(const [key,id] of Object.entries(assets)){
+    const titlePage:TitlePageChoice={enabled:true,initial:'Gemini',polish:'',layout:'',cover:'',companies:{initial:key as TitleCompany}}
+    const prompt=composeBookPrompt({...defaults,stage:'layout',titlePage},{...paths,logos:'logos'})
+    assert.equal(needsTitleLogos(titlePage),true)
+    assert.ok(Object.hasOwn(files.aiLogos,id+'.png'))
+    assert.deepEqual(prompt.match(/logos\/[a-z]+\.png/g),['logos/'+id+'.png'])
+  }
 })
 
 test('title page preserves blanks, old names and unlisted providers without inferring any logo',()=>{
@@ -135,32 +162,33 @@ test('title page preserves blanks, old names and unlisted providers without infe
   assert.match(withoutCover,/原书确实无封面[^\n]*第一内容页/)
   assert.match(withoutCover,/留空项保留可填写空位[^\n]*不编造/)
   for(const role of ['初翻','校润','排版','封面'])assert.match(withoutCover,new RegExp(role+'模型「_+」'))
-  assert.doesNotMatch(withoutCover,/模型标志|\.svg/)
-  const mixed:TitlePageChoice={...blank,initial:'  OpenAI  ',polish:'R1',layout:'独立模型',cover:'   ',
-    companies:{polish:'deepseek',layout:'other',cover:'anthropic'}}
+  assert.doesNotMatch(withoutCover,/模型标志|\.png/)
+  const mixed:TitlePageChoice={...blank,initial:'  OpenAI  ',polish:'DeepSeek · R1',layout:'独立模型',cover:'   ',
+    companies:{layout:'other',cover:'anthropic'}}
   assert.equal(needsTitleLogos(mixed),false)
   const textOnly=composeBookPrompt({...defaults,stage:'layout',titlePage:mixed},{...paths,logos})
   assert.match(textOnly,/初翻模型「OpenAI」，校润模型「DeepSeek · R1」，排版模型「独立模型」，封面模型「Anthropic · _+」/)
-  assert.doesNotMatch(textOnly,/模型标志|\.svg/)
+  assert.doesNotMatch(textOnly,/模型标志|\.png/)
   const one={...mixed,cover:'Claude'}
   const single=composeBookPrompt({...defaults,stage:'layout',titlePage:one},{...paths,logos})
-  assert.match(single,/anthropic\.svg/)
-  assert.doesNotMatch(single,/openai\.svg|gemini\.svg|qwen\.svg/)
+  assert.match(single,/anthropic\.png/)
+  assert.doesNotMatch(single,/openai\.png|gemini\.png|qwen\.png/)
   const disabled={...one,enabled:false}
   assert.equal(needsTitleLogos(disabled),false)
-  assert.doesNotMatch(composeBookPrompt({...defaults,stage:'layout',titlePage:disabled},{...paths,logos}),/模型扉页声明|模型标志|\.svg/)
+  assert.doesNotMatch(composeBookPrompt({...defaults,stage:'layout',titlePage:disabled},{...paths,logos}),/模型扉页声明|模型标志|\.png/)
   assert.throws(()=>composeBookPrompt({...defaults,stage:'layout',titlePage:{...blank,initial:'bad\nname'}},paths),/控制字符/)
   assert.throws(()=>composeBookPrompt({...defaults,stage:'layout',titlePage:{...blank,initial:'x'.repeat(161)}},paths),/160/)
 })
 
 test('title page restores only known company identifiers without dropping valid names',()=>{
   const titlePage={enabled:true,initial:'GPT-5',polish:'Claude',layout:'K2',cover:'独立模型',
-    companies:{initial:'../openai.svg',polish:'constructor',layout:'moonshot',cover:['openai']}}
+    companies:{initial:'../openai.png',polish:'constructor',layout:'moonshot',cover:['openai']}}
   const restored=restoreTitlePage(titlePage)
   assert.deepEqual(restored,{...titlePage,companies:{layout:'moonshot'}})
   const prompt=composeBookPrompt({...defaults,stage:'layout',titlePage:titlePage as never},{...paths,logos:'logos'})
   assert.match(prompt,/初翻模型「GPT-5」，校润模型「Claude」，排版模型「月之暗面 · K2」，封面模型「独立模型」/)
-  assert.doesNotMatch(prompt,/\.svg|constructor|模型标志/)
+  assert.match(prompt,/排版模型 → `logos\/kimi\.png`/)
+  assert.doesNotMatch(prompt,/openai\.png|anthropic\.png|constructor|\.\.\/openai/)
   assert.equal(needsTitleLogos({...restored,initial:'bad\nname',companies:{initial:'openai'}}),false)
   assert.equal(needsTitleLogos({...restored,enabled:'true',companies:{initial:'openai'}} as never),false)
 })
@@ -183,9 +211,9 @@ test('title page mathtranslations layout reuses book titlepage and article heade
   for(const format of ['pdf','tex'] as const)for(const article of [false,true]){
     const prompt=composeBookPrompt({...defaults,stage:'layout',format,template:'mathtranslations',article,titlePage},{...paths,logos:'logos'})
     assert.match(prompt,/初翻模型「OpenAI · GPT-5」/)
-    assert.match(prompt,/logos\/openai\.svg/)
-    assert.doesNotMatch(prompt,/qwen\.svg/)
-    assert.match(prompt,/不假定 XeLaTeX 可直接读 SVG/)
+    assert.match(prompt,/logos\/openai\.png/)
+    assert.doesNotMatch(prompt,/qwen\.png/)
+    assert.match(prompt,/XeLaTeX.*直接引用.*PNG/)
     assert.match(prompt,/原书书名[^\n]*原作者[^\n]*出版时间[^\n]*出版社[^\n]*版次[^\n]*译者[^\n]*主要翻译模型[^\n]*译本版本或最后更新时间/)
     assert.match(prompt,/译者 翻译及重排/)
     if(article)assert.match(prompt,/沿用首页题头和 ModelUsed[^\n]*不另加书籍扉页或第二题头/)
@@ -327,6 +355,20 @@ test('selected preset bytes, glossary hash binding and collision-safe re-use',as
   assert.deepEqual(send({source,template:'epub'}),copy)
 })
 
+test('a 0.3.6 SVG resource directory is preserved and new prompts use the current PNG directory',async t=>{
+  const {cwd,send,bind}=create(t)
+  const source=book(await bind('Old Logos'))
+  const dir=join(cwd,'预设配置','输出模板','AI 模型标志')
+  mkdirSync(dir,{recursive:true})
+  writeFileSync(join(dir,'gemini.svg'),'<svg/>')
+  const ready=send({source,template:'epub',logos:true})
+  assert.match(ready.logos!,/AI 模型标志（内置-/)
+  assert.equal(readFileSync(join(dir,'gemini.svg'),'utf8'),'<svg/>')
+  assert.equal(existsSync(join(dir,'deepseek.png')),false)
+  assert.equal(sha(readFileSync(join(cwd,ready.logos!,'deepseek.png'))),files.aiLogos['deepseek.png'])
+  assert.deepEqual(send({source,template:'epub',logos:true}),ready)
+})
+
 test('logo resources require an explicit boolean and provision exact hashes without overwriting modifications',async t=>{
   const {cwd,send,bind}=create(t)
   const source=book(await bind('Logos'))
@@ -340,7 +382,7 @@ test('logo resources require an explicit boolean and provision exact hashes with
   assert.equal(ready.logos,'预设配置/输出模板/AI 模型标志')
   for(const [path,digest] of Object.entries(files.aiLogos))assert.equal(sha(readFileSync(join(cwd,ready.logos!,path))),digest)
   assert.deepEqual(send({source,template:'epub',logos:true}),ready)
-  const local=join(cwd,ready.logos!,'openai.svg')
+  const local=join(cwd,ready.logos!,'openai.png')
   writeFileSync(local,'保留我的素材')
   const copy=send({source,template:'epub',logos:true})
   assert.match(copy.logos!,/AI 模型标志（内置-/)

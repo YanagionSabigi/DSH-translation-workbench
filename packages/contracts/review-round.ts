@@ -117,6 +117,7 @@ export function wording(row:ReviewRow,decision?:SavedDecision){
   return resolved(row,decision?.mode==='ask'?decision.prior:decision)??row.proposal??row.before
 }
 export const decisionLabel={keep:'保留上版',accept:'采用本轮',edit:'手动修改',ask:'待答复'}
+export const reviewDecisionLabel={...decisionLabel,keep:'沿用上一版',accept:'已接受'}
 export function canAccept(row:ReviewRow){
   return !!row.proposal?.trim()
 }

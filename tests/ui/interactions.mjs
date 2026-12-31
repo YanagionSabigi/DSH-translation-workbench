@@ -78,8 +78,34 @@ test('review page and item pickers navigate the filtered rows and guard unsaved 
   await page.locator('.q-note').filter({hasText:'位置 13'}).waitFor()
 })
 
+test('review · 接受 chooses this round, 沿用上一版 chooses the previous text, and the list shows which was saved',async t=>{
+  const u=await start(t,{width:320})
+  const {page,click,button,b}=u
+  await inspect(u,false)
+  const saved=page.locator('.q-choice-note')
+  assert.equal(await button('保留').count(),0)
+  await click('接受')
+  await saved.getByText('已接受 · 已保存',{exact:true}).waitFor()
+  assert.equal(await saved.locator('p').innerText(),'潮水涨了。')
+  assert.deepEqual(b.round(b.review).choices.r1,{mode:'accept'})
+  await click('返回列表')
+  const first=page.locator('.q-note').first()
+  await first.getByText('已接受',{exact:true}).waitFor()
+  await first.click()
+  await click('沿用上一版')
+  await saved.getByText('沿用上一版 · 已保存',{exact:true}).waitFor()
+  assert.equal(await saved.locator('p').innerText(),'潮水退了。')
+  assert.deepEqual(b.round(b.review).choices.r1,{mode:'keep'})
+  await click('返回列表')
+  await first.getByText('沿用上一版',{exact:true}).waitFor()
+  await click('接受其余 1 项')
+  await click('确认接受')
+  await page.getByText('已选 2 · 提问 0',{exact:true}).waitFor()
+  assert.deepEqual(b.round(b.review).choices,{r1:{mode:'keep'},r2:{mode:'accept'}})
+})
+
 for(const terms of [true,false]){
-  const kind=terms?'译名':'译文',accept=terms?'采用译名':'采用本轮',id=terms?'t1':'r1'
+  const kind=terms?'译名':'译文',accept=terms?'采用译名':'接受',id=terms?'t1':'r1'
   const manual=terms?'灰岬':'涨潮了。'
   test(kind+' · repeated click, mutually exclusive choices, leaving and save failure',async t=>{
     let fail=false
@@ -111,7 +137,7 @@ for(const terms of [true,false]){
     await question.fill('这句有没有别的依据？')
     await click('提问或建议')
     assert.equal(await question.inputValue(),'这句有没有别的依据？')
-    const other=terms?accept:'保留上一版'
+    const other=terms?accept:'沿用上一版'
     await click(other)
     fail=true
     await click('放弃输入并'+other)
@@ -1066,7 +1092,7 @@ test('title page · independent local company and model pairs, exact logo flag a
   assert.equal('titlePage' in request,false)
   for(const [,company,model] of pairs)for(const name of [company,model])assert.equal(JSON.stringify(request).includes(name),false)
   assert.match(await chat.inputValue(),/初翻模型「OpenAI · GPT-5」，校润模型「Anthropic · Claude 3」，排版模型「Google · Gemini 2.5」，封面模型「阿里云 · Qwen3」/)
-  for(const asset of ['openai','anthropic','gemini','qwen'])assert.ok((await chat.inputValue()).includes(asset+'.svg'))
+  for(const asset of ['openai','anthropic','gemini','qwen'])assert.ok((await chat.inputValue()).includes(asset+'.png'))
   await click('返回主页')
   await openBook()
   await click('排版')
@@ -1099,7 +1125,7 @@ test('title page · independent local company and model pairs, exact logo flag a
   await chat.fill('')
   await click('输出为 PDF')
   await page.waitForFunction(()=>document.getElementById('chat').value.includes('初翻模型「Qwen」'))
-  assert.doesNotMatch(await chat.inputValue(),/qwen\.svg|模型标志/)
+  assert.doesNotMatch(await chat.inputValue(),/qwen\.png|模型标志/)
   assert.equal(requests.filter(q=>q.type==='book-draft.v1').at(-1).logos,undefined)
 })
 
@@ -1640,14 +1666,14 @@ test('glossary · built-in comparison carries the selected module and book gloss
   assert.match(prompt,/module_ref/)
 })
 
-test('round · shared review keeps its auto-next control and existing bulk wording',async t=>{
+test('round · shared review keeps its auto-next control and distinguishes bulk acceptance from terms',async t=>{
   const u=await start(t)
   const {page,click,button,label}=u
   await click('审校')
   await click('查看审校建议')
   await page.locator('.q-round-tools:enabled').waitFor()
   await label('选后自动下一条').waitFor()
-  assert.equal(await button('采用其余 2 项').count(),1)
+  assert.equal(await button('接受其余 2 项').count(),1)
   assert.equal(await button('采取余下全部条目（2 项）').count(),0)
 })
 
@@ -1798,7 +1824,7 @@ test('pending output · the published review sees a candidate without accepting 
   const u=await start(t)
   const {page,b,click,label,chat}=u
   await inspect(u,false)
-  await click('采用本轮')
+  await click('接受')
   await click('保存决定并生成应用提示词')
   await page.getByText('核验修订稿',{exact:true}).waitFor()
   const published=b.round(b.review).published

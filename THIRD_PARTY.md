@@ -2,7 +2,7 @@
 
 © 2026 YanagionSabigi。工作台本版整体采用 [GNU AGPL-3.0-only](https://www.gnu.org/licenses/agpl-3.0.html)，不提供担保。根目录 `LICENSE` 为完整条款。早期 MIT 代码的声明保留在 `LICENSE-MIT.txt`。下列独立作品保留原作者和许可。
 
-[本版完整源码、锁文件和构建脚本](https://github.com/YanagionSabigi/DSH-translation-workbench/tree/v0.3.6)与[发行包](https://github.com/YanagionSabigi/DSH-translation-workbench/releases/tag/v0.3.6)对应。分发时请保留相应许可与署名，提供对应源码。修改后通过网络提供交互服务时，请依 AGPL 第 13 条向远程用户提供修改版的对应源码。工作台不会替书稿、用户插图、字体或外部模型授予许可。
+[本版完整源码、锁文件和构建脚本](https://github.com/YanagionSabigi/DSH-translation-workbench/tree/v0.3.7)与[发行包](https://github.com/YanagionSabigi/DSH-translation-workbench/releases/tag/v0.3.7)对应。分发时请保留相应许可与署名，提供对应源码。修改后通过网络提供交互服务时，请依 AGPL 第 13 条向远程用户提供修改版的对应源码。工作台不会替书稿、用户插图、字体或外部模型授予许可。
 
 ## 选择 AGPL 的依据
 
@@ -15,7 +15,7 @@
 | [YanagionSabigi/ainiee-translate-skill](https://github.com/YanagionSabigi/ainiee-translate-skill/tree/f23beb9996b88ad8eeba80b8b8c3ecbc169eeffb) | [AGPL-3.0-only](https://github.com/YanagionSabigi/ainiee-translate-skill/blob/f23beb9996b88ad8eeba80b8b8c3ecbc169eeffb/LICENSE) | 翻译与人名规则按工作台字段改编，沿用原创 EPUB 示例与部分排版参考。相关记录见 `packages/core/flow/skill/ORIGIN.md` 和 `packages/core/flow/templates/ORIGIN.md`。未打包该工具的执行程序或其 AiNiee 读写模块 |
 | [Yalyenea/rosepine-latex](https://github.com/Yalyenea/rosepine-latex/tree/c717041d54b5eb5f5f153b97a3a606c147e37402) | MIT，© 2026 yfff | 玫瑰松书籍及文章示例，调整字体、页眉、白底和阅读版式。保留 `rosepine/LICENSE` 与 `rosepine/NOTICE` |
 | [MathTranslations](https://mathtranslations.org/guide/) 与 [libinyam/mathtranslations-skill](https://github.com/libinyam/mathtranslations-skill) | MIT，© 2026 MathTranslations and mathtranslations-skill contributors，参见[模板及标志授权](https://github.com/libinyam/mathtranslations-skill/blob/main/NOTICE.md) | 数译书籍及文章示例、授权标志与预览缩略图。保留 `mathtranslations/LICENSE` 与 `mathtranslations/NOTICE.md`。工作台的项目图标来自自身「翻译」入口 |
-| [OpenAI](https://commons.wikimedia.org/wiki/File:OpenAI_wordmark_2017.svg)、[Anthropic](https://commons.wikimedia.org/wiki/File:Anthropic_logo.svg)、[Google Gemini](https://commons.wikimedia.org/wiki/File:Google_Gemini_icon_2025.svg)、[Qwen](https://commons.wikimedia.org/wiki/File:Qwen_Logo.svg) | 前三项按各文件页以公有领域文字/简单图形标志分发。Qwen 为 Alibaba Cloud 官方来源，[Apache-2.0](https://github.com/QwenLM/Qwen/blob/main/LICENSE)。商标仍归各所有者 | `aiLogos` 按核验 URL 原始字节附四个静态 SVG，仅用于用户明确选择相应公司且填写型号的角色。逐文件来源、SHA-256 与完整 Qwen 许可见 `packages/core/flow/templates/aiLogos/NOTICE.md`。不从型号猜测公司，不表示关联或背书。DeepSeek、Kimi 等未预载品牌不附图标 |
+| [Lobe Icons](https://github.com/lobehub/lobe-icons) 的 [@lobehub/icons-static-png 2.13.0](https://www.npmjs.com/package/@lobehub/icons-static-png/v/2.13.0) | MIT，商标归各所有者 | 随包附 14 个未经修改的透明 PNG，仅标示用户选定并填写型号的公司或模型系列。来源、SHA-256、完整许可与商标声明见 [aiLogos/NOTICE.md](packages/core/flow/templates/aiLogos/NOTICE.md)。不表示关联或背书。 |
 | 模组、词表、规格和自制样张 | 维护者提供并按本项目许可发布 | 领域分类、辨义、工作台提示词及示例排版。引用文献和原有译名见词条备注、来源索引与模组说明。未附原书 |
 
 模板在源码的 `packages/core/flow/templates/` 和插件包的 `templates/` 下。插件根目录另有 `TEMPLATES.md`。再次分发选用的模板时，请一并保留相应的许可和出处文件。
@@ -35,7 +35,7 @@
 | [Node.js](https://github.com/nodejs/node) · [SQLite](https://sqlite.org/copyright.html) | Node.js 主体 MIT 并含独立第三方许可，SQLite 公有领域 | Node 内置 SQLite 管理本地数据。未打包运行时 |
 | [esbuild](https://github.com/evanw/esbuild) · [TypeScript](https://github.com/microsoft/TypeScript) · [DefinitelyTyped](https://github.com/DefinitelyTyped/DefinitelyTyped) · [Playwright](https://github.com/microsoft/playwright) | 0.27.3 MIT、5.9.3 Apache-2.0、类型包 MIT、1.58.2 Apache-2.0 | 构建、类型与浏览器测试。Chromium 另装 |
 
-完整解析版本、传递依赖、完整性摘要及软件包声明的许可证见[工程锁](https://github.com/YanagionSabigi/DSH-translation-workbench/blob/v0.3.6/package-lock.json)和[开发宿主锁](https://github.com/YanagionSabigi/DSH-translation-workbench/blob/v0.3.6/tools/dev-host/package-lock.json)。开发宿主通过 [npm](https://github.com/npm/cli) 安装，DSH 的插件管理使用 [pnpm](https://github.com/pnpm/pnpm)。插件包不含这些依赖目录。
+完整解析版本、传递依赖、完整性摘要及软件包声明的许可证见[工程锁](https://github.com/YanagionSabigi/DSH-translation-workbench/blob/v0.3.7/package-lock.json)和[开发宿主锁](https://github.com/YanagionSabigi/DSH-translation-workbench/blob/v0.3.7/tools/dev-host/package-lock.json)。开发宿主通过 [npm](https://github.com/npm/cli) 安装，DSH 的插件管理使用 [pnpm](https://github.com/pnpm/pnpm)。插件包不含这些依赖目录。
 
 ## 文档处理和可选集成
 

@@ -14,7 +14,7 @@ import {visualStyles} from './visual-style.ts'
 
 type Props={library:Library,initial?:Material,basis?:Material,version:number,storageKey:string,select:(file:Material)=>void,prepare:(file?:Material)=>void,useBasis:(file:Material)=>void}
 const titles={structure:'全书结构稿',markdown:'Markdown 图文',all:'全书清单',suspects:'仅含可疑项',unknown:'清单范围未确认'}
-const labels={keep:'已保留',edit:'已手改',omit:'已排除',accepted:'已通过'}
+const labels={keep:'已接受',edit:'已手改',omit:'已排除',accepted:'已通过'}
 const modelLabels={keep:'模型保留',omit:'模型排除',restore:'模型还原'}
 const pageSize=12
 const name=(file:Material)=>editionName(file)+' / '+file.name+' · '+fileDate(file)
@@ -145,7 +145,7 @@ function Item({library,row,model,issue,finding,decision,undoTranslation,value,bu
         {model?<>{model.mode!=='keep'&&<button type="button" disabled={busy} onClick={()=>mark({mode:'keep'})}>恢复原图</button>}
           <button type="button" disabled={busy} onClick={()=>mark(null)}>改判</button>
         </>:value?<button type="button" disabled={busy} onClick={()=>mark(null)}>撤销决定</button>:!active&&<>
-          <button type="button" disabled={busy} onClick={()=>{askRemove(false);mark({mode:'keep'})}}>保留</button>
+          <button type="button" disabled={busy} onClick={()=>{askRemove(false);mark({mode:'keep'})}}>接受</button>
           {image&&!removing&&<button type="button" className="v-delete" disabled={busy} onClick={()=>askRemove(true)}>从副本删除</button>}
         </>}
         {!image&&!active&&<button type="button" disabled={busy||!!row.editIssue} onClick={edit}>编辑公式</button>}

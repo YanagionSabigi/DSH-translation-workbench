@@ -111,7 +111,7 @@ export function UnitRow({unit:u,source}:{unit:Unit,source:boolean}){
       <p className="reason">{s.reason}</p>
       {!editing&&<div className="flow-actions">
         <button className="primary" disabled={busy} onClick={()=>void commit({...actions,action:'accept'})}>
-          {s.role==='translate'?'采纳本段':s.before===s.after?'确认保留':'批准并应用'}</button>
+          {s.role==='translate'?'采纳本段':s.before===s.after?'接受':'批准并应用'}</button>
         <button disabled={busy} onClick={()=>start()}>手动修订</button>
         <button disabled={busy} onClick={()=>void commit({...actions,action:'keep'})}>{s.feedback.length?'不采用，继续核对':'不采用'}</button>
       </div>}

@@ -116,41 +116,40 @@ def main():
             assert not path.is_symlink() and path.resolve().is_relative_to(base.resolve())
             assert hashlib.sha256(path.read_bytes()).hexdigest() == expected, path
     print(sum(map(len, FILES.values())), "packaged resources match the archive manifest", flush=True)
+    from PIL import Image
+    icons = base / "aiLogos"
+    notice = (icons / "NOTICE.md").read_text(encoding="utf-8")
+    assert "@lobehub/icons-static-png 2.13.0" in notice and "MIT License" in notice
+    assert "Copyright (c) 2023 LobeHub" in notice and "trademark" in notice and "endorsement" in notice
     expected_logos = {
-        "openai.svg": "5a28b637ffcde9e25fcac5790b7ac24fbaa3fd591f955062ec2c6021618e400a",
-        "anthropic.svg": "c89653a9edd5cb712368cde82196cd50914fb9e28a77cb5723a7f71a60ac5fc0",
-        "gemini.svg": "cda2df6631d5fa227de3fa04ed78cf354f910ba92a9f086e7455655c10ad9d09",
-        "qwen.svg": "31b4be86e7c19494e81823892e608ab161026c4bdd08474b55834fec1767ba8c",
+        "anthropic.png": "389105af72687ae02e5dfbbafe24ed99a84a77a6cf6ea339c13993615b64b37e",
+        "baidu.png": "614bfb32f798a8ac6edd63a3f956fa6f65d209b0523a626e7f8bcc2ea45865d4",
+        "bytedance.png": "ab75ae358258a3306d9ca024cf420abd00c9dee8c6e5b2aea82bac6a3139edc3",
+        "deepseek.png": "f98596fd7802ca0c5290c498fec578fa823988646332ee36c43b7920dc4936eb",
+        "gemini.png": "10c628f55d22a9725b9f9fccce7cf062b9fb68da5f7736e87010e0594d7ba6db",
+        "kimi.png": "4e223a0e1f363d1caeddf21065e08d3f84f5a7acb199ec2463b6d8e45334f310",
+        "meta.png": "144fab9ba427c7d8f7ee415e5a9113a3a66538ca4fc79fb0e01502978af29a41",
+        "minimax.png": "9e596627348deb4030938a948243cc94e96cc1548d645ce4faf1de0e51b9043a",
+        "mistral.png": "f3b97d586f84e68b8031c74b34bebe4651ee0cb130831ac9b97cb64e1820a2ef",
+        "openai.png": "8a33312f6bb17c1edddf8f9d7fbac09ce1d1d697d6601f37227afa879e94c52e",
+        "qwen.png": "50f7672cff425da125586b4d737b41d13c758411a976937b00020168b63f5add",
+        "tencent.png": "dc11c354f1d7c55df90318d435916b0dacf3b2a435bb36563c8d793c42287a87",
+        "xai.png": "402a3e4a6f8fc8b07cd22a24c11d94631cfcdbd02399787f8f1916a06cab47e6",
+        "zhipu.png": "612dca42bba94fd6e760eea79bb34ee8f40f23e24944e58075d6a9ff43b6801a",
     }
     assert set(FILES["aiLogos"]) == {*expected_logos, "NOTICE.md"}
     for name, expected in expected_logos.items():
-        assert FILES["aiLogos"][name] == expected, name
-        raw = (base / "aiLogos" / name).read_bytes()
-        assert b"<!DOCTYPE" not in raw.upper() and b"<!ENTITY" not in raw.upper(), name
-        root = ET.fromstring(raw)
-        assert root.tag == "{http://www.w3.org/2000/svg}svg", name
-        for element in root.iter():
-            tag = element.tag.rsplit("}", 1)[-1].lower()
-            assert tag not in {"script", "foreignobject", "iframe", "object", "embed", "animate",
-                              "animatemotion", "animatetransform", "set", "a", "image"}, (name, tag)
-            for key, value in element.attrib.items():
-                attr = key.rsplit("}", 1)[-1].lower()
-                assert not attr.startswith("on"), (name, attr)
-                if attr in {"href", "src"}:
-                    assert not urlsplit(value).scheme and not value.startswith("//"), (name, value)
-            assert "javascript:" not in (element.text or "").lower(), name
-            assert "url(" not in (element.text or "").lower() and "@import" not in (element.text or "").lower(), name
-    notice = (base / "aiLogos" / "NOTICE.md").read_text(encoding="utf-8")
-    for url in (
-        "https://commons.wikimedia.org/wiki/File:OpenAI_wordmark_2017.svg",
-        "https://commons.wikimedia.org/wiki/File:Anthropic_logo.svg",
-        "https://commons.wikimedia.org/wiki/File:Google_Gemini_icon_2025.svg",
-        "https://commons.wikimedia.org/wiki/File:Qwen_Logo.svg",
-        "https://github.com/QwenLM/Qwen/blob/main/LICENSE",
-    ):
-        assert url in notice, url
-    assert "Apache-2.0" in notice and "trademark" in notice.lower() and "endorsement" in notice.lower()
-    print("4 exact static logo SVGs, hashes, sources and license notices checked", flush=True)
+        assert FILES["aiLogos"][name] == expected and expected in notice, name
+        assert (icons / name).stat().st_size < 24 * 1024
+        with Image.open(icons / name) as image:
+            assert image.format == "PNG" and image.size == (640, 640) and not image.is_animated
+            alpha = image.convert("RGBA").getchannel("A")
+            assert alpha.getextrema() == (0, 255), name
+            if name == "gemini.png":
+                # The sparkle must not become a solid square when printed without SVG mask support.
+                assert alpha.getpixel((320, 320)) == 255
+                assert all(alpha.getpixel((x, y)) == 0 for x in (96, 544) for y in (96, 544))
+    print(len(expected_logos), "static PNG logos, transparency, hashes and license checked", flush=True)
     for group in ("epub", "mathtranslations", "rosepine", "manuscript", "essays", "academic"):
         assert "README.md" in FILES[group], group
     assert [name for name in FILES["epub"] if name.endswith(".epub")] == ["reference-book/reference.epub"]

@@ -1,6 +1,6 @@
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import type {Material} from '../../contracts/book-material.ts'
-import {canAccept,decisionLabel,resolved,wording,type Decision,type ReviewRow,type RoundOperation,type RoundState,type SavedDecision} from '../../contracts/review-round.ts'
+import {canAccept,decisionLabel,reviewDecisionLabel,resolved,wording,type Decision,type ReviewRow,type RoundOperation,type RoundState,type SavedDecision} from '../../contracts/review-round.ts'
 import type {Sheet} from '../../contracts/round-sheet.ts'
 import {compare} from '../reading.ts'
 import {DraftResult,useFillDraft,type Receipt} from './Draft.tsx'
@@ -293,7 +293,7 @@ export function RoundBar({ctx:c,reset,useFile}:{ctx:Round,reset:()=>void,useFile
       {state.expiredDecision&&<small role="alert">审校决定文件已变化。可用当前选择另存一份，原文件保留。</small>}
       <div className="q-round-bottom">
         {!!remaining&&!confirm&&<button type="button" className="q-pill-secondary" onClick={()=>ask(true)}>
-          {terms?'采取余下全部条目（'+remaining+' 项）':'采用其余 '+remaining+' 项'}</button>}
+          {terms?'采取余下全部条目（'+remaining+' 项）':'接受其余 '+remaining+' 项'}</button>}
         {!!decided&&(!terms||!state.published)&&<button type="button" className={asked?'':'primary'}
           onClick={()=>void c.send({kind:'publish',token,...(state.expiredDecision?{renew:state.expiredDecision}:{})})}>
           {terms?'另存修订词表':state.expiredDecision?'重新另存决定':state.published?'再填入应用提示词':'保存决定并生成应用提示词'}</button>}
@@ -303,8 +303,8 @@ export function RoundBar({ctx:c,reset,useFile}:{ctx:Round,reset:()=>void,useFile
         {state.published&&terms&&useFile&&<button type="button" className="primary" onClick={()=>useFile(state.published!)}>用修订词表继续翻译<Mini name="arrow"/></button>}
       </div>
       {confirm&&!!remaining&&<div className="q-bulk">
-        <small>对整份{terms?'词表':'审校稿'}中尚未处理的 {remaining} 项采用本轮建议。保留已有选择和提问。</small>
-        <div className="flow-actions"><button onClick={()=>{ask(false);void c.send({kind:'rest',token})}}>确认采用</button>
+        <small>对整份{terms?'词表':'审校稿'}中尚未处理的 {remaining} 项{terms?'采用':'接受'}本轮建议。保留已有选择和提问。</small>
+        <div className="flow-actions"><button onClick={()=>{ask(false);void c.send({kind:'rest',token})}}>{terms?'确认采用':'确认接受'}</button>
           <button className="quiet" onClick={()=>ask(false)}>取消</button></div>
       </div>}
       {state.published&&<small role="status">已另存 {state.published.name} · 仅 {decided} 项已确认</small>}
@@ -352,7 +352,9 @@ export function ChoiceFields({ctx:c,row:r,onNext}:{ctx:Round,row:ReviewRow,onNex
   const mode=local.mode,selected=mode??vote?.mode
   const name=term?'译名':'译文'
   const rowDirty=isBufferDirty(r,vote,local)
-  const acceptLabel=term&&!r.question?'采用译名':'采用本轮'
+  const labels=term?decisionLabel:reviewDecisionLabel
+  const keepLabel=term?'保留上一版':reviewDecisionLabel.keep
+  const acceptLabel=term?(r.question?'采用本轮':'采用译名'):'接受'
   const pick=(key:'edit'|'ask')=>{
     if(mode===key){
       if(!rowDirty)c.discard(r.id)
@@ -362,7 +364,7 @@ export function ChoiceFields({ctx:c,row:r,onNext}:{ctx:Round,row:ReviewRow,onNex
   }
   const quickPick=(decision:Decision)=>{
     c.guard(()=>void c.choose(r,decision,c.autoNext&&!term&&onNext?()=>onNext(true):undefined),
-      decision.mode==='keep'?'保留上一版':acceptLabel)
+      decision.mode==='keep'?keepLabel:acceptLabel)
   }
   const pending=c.pendingGuard?.id===r.id?c.pendingGuard:undefined
   const guard=pending&&<div className="q-dirty-guard" role="alert">
@@ -378,7 +380,7 @@ export function ChoiceFields({ctx:c,row:r,onNext}:{ctx:Round,row:ReviewRow,onNex
   return <fieldset disabled={c.busy||!c.state} className="q-decide">
     <div className="q-options" role="group" aria-label="选择处理方式">
       {!!r.before&&(!term||!!r.question)&&<button type="button" aria-pressed={selected==='keep'}
-        onClick={()=>quickPick({mode:'keep'})}>保留上一版</button>}
+        onClick={()=>quickPick({mode:'keep'})}>{keepLabel}</button>}
       <button type="button" className="q-opt-accept" aria-pressed={selected==='accept'} disabled={!canAccept(r)}
         onClick={()=>quickPick({mode:'accept'})}>{acceptLabel}</button>
       <button type="button" className="q-opt-drawer" aria-pressed={selected==='edit'} onClick={()=>pick('edit')}>手动改{name}</button>
@@ -409,7 +411,7 @@ export function ChoiceFields({ctx:c,row:r,onNext}:{ctx:Round,row:ReviewRow,onNex
       </div>
       {guard}
     </>:vote&&<div className="q-choice-note">
-      <div className="row spread"><b>{decisionLabel[vote.mode]} · 已保存</b><button type="button" className="quiet" onClick={()=>void c.choose(r,null)}>{vote.mode==='ask'?'撤回提问':'撤销选择'}</button></div>
+      <div className="row spread"><b>{labels[vote.mode]} · 已保存</b><button type="button" className="quiet" onClick={()=>void c.choose(r,null)}>{vote.mode==='ask'?'撤回提问':'撤销选择'}</button></div>
       {vote.mode==='ask'?<>{vote.prior&&<small>已选版本　{current}</small>}<p>{vote.comment}</p></>:<p>{resolved(r,vote)}</p>}
     </div>}
   </fieldset>
