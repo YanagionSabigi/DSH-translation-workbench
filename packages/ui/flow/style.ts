@@ -163,6 +163,13 @@ export const flowStyles=`
 .dwt .flow-settings{padding-block:12px;border-top:1px solid var(--line)}
 .dwt .flow-settings summary{font-size:13px;color:var(--mute)}
 .dwt .flow-settings[open]>summary{margin-bottom:16px}
+.dwt .plugin-updates{display:grid;gap:6px;border-block-end:1px solid var(--line);padding-bottom:14px;margin-bottom:12px}
+.dwt .plugin-updates .row{flex-wrap:wrap;min-width:0}
+.dwt .plugin-updates b{font-size:15px}
+.dwt .plugin-updates button{font-size:13px;padding:6px 10px;min-height:34px;overflow-wrap:anywhere}
+.dwt .plugin-updates label{display:inline-flex;align-items:center;gap:7px;cursor:pointer}
+.dwt .plugin-updates small[role=status]{color:var(--pine)}
+.dwt .plugin-updates small[role=alert]{color:var(--danger,var(--ink))}
 .dwt .flow-top .quick-crumb{padding:0 var(--gutter) 8px}
 .dwt .quick-crumb button{padding-inline:0}
 .dwt .flow .quick{max-width:720px;margin:auto;gap:24px}

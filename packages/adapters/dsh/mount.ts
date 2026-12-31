@@ -40,6 +40,10 @@ export function tabSession(id:string,read:()=>TabHost){
     current()?.input?.requestDraftInitialization(binding,{prompt,whenDraftExists})??'blocked'
   return {
     id,draft,
+    active:()=>{
+      const host=read()
+      return host.visible&&host.activeId===id
+    },
     workspace:{
       bind:(info:WorkspaceBinding)=>{
         if(!origin||sameWorkspace(info,origin))pinned=info

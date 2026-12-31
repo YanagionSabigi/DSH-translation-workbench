@@ -1,6 +1,6 @@
 {
   "name": "dsh-translation-workbench-dev",
-  "version": "0.3.5",
+  "version": "0.3.6",
   "private": true,
   "type": "module",
   "license": "AGPL-3.0-only",
@@ -39,14 +39,17 @@
     "@noble/hashes": "2.0.1",
     "@xmldom/xmldom": "0.9.12",
     "mathjax-full": "3.2.2",
+    "modern-tar": "0.8.7",
     "react": "18.3.1",
     "react-dom": "18.3.1",
+    "semver": "7.8.6",
     "zod": "4.6.6"
   },
   "devDependencies": {
     "@types/node": "24.10.1",
     "@types/react": "18.3.27",
     "@types/react-dom": "18.3.7",
+    "@types/semver": "7.8.0",
     "esbuild": "0.27.3",
     "playwright": "1.58.2",
     "typescript": "5.9.3"

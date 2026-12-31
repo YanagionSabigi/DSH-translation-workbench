@@ -6,12 +6,12 @@ import {styles} from './styles.ts'
 
 type Props={client:Workbench,sessionId:string,active:boolean}
 
-export function WorkbenchPanel({client,sessionId}:Props){
-  return <SessionPanel key={sessionId} client={client}/>
+export function WorkbenchPanel({client,sessionId,active}:Props){
+  return <SessionPanel key={sessionId} client={client} active={active}/>
 }
 
 // Workspace projects and session drafts are owned by the active DSH session.
-function SessionPanel({client}:{client:Workbench}){
+function SessionPanel({client,active}:Pick<Props,'client'|'active'>){
   const root=useRef<HTMLDivElement>(null)
   const [full,setFull]=useState(false)
   const [error,warn]=useState('')
@@ -31,6 +31,6 @@ function SessionPanel({client}:{client:Workbench}){
     <style>{styles}</style>
     {error&&<div className="error row spread" role="alert"><span>{error}</span>
       <button onClick={()=>warn('')}>关闭</button></div>}
-    <Home client={client} full={full} widen={widen}/>
+    <Home client={client} active={active} full={full} widen={widen}/>
   </div>
 }

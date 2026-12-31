@@ -172,6 +172,7 @@ export type Catalog = {projects: ProjectInfo[], capabilities: Capabilities}
 export interface Workbench {
   session?:import('./session.ts').SessionAccess
   tools?:import('./tools.ts').ToolClient
+  updates?:import('./updates.ts').UpdateClient
   publication?:Publisher
   studio?:Studio
   flow?:Flow

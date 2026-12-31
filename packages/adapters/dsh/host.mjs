@@ -7,7 +7,9 @@ import {bookAgent} from './book-agent.mjs'
 import {createModel,fixtureModel} from './model.ts'
 import {reserveProjects} from './ownership.ts'
 import {workspacePathKey} from './workspace.ts'
-import {accessSync,constants,lstatSync,mkdirSync,realpathSync} from 'node:fs'
+import {accessSync,constants,lstatSync,mkdirSync,readFileSync,realpathSync} from 'node:fs'
+import {PluginUpdater} from './updates/updater.ts'
+import {workbenchVersion} from '../../contracts/portable.ts'
 import {createHash} from 'node:crypto'
 import {AsyncLocalStorage} from 'node:async_hooks'
 import {isAbsolute,basename,join,relative} from 'node:path'
@@ -43,10 +45,26 @@ export default class WorkbenchHost extends TypertRemoteService {
     this.engine={live,target:()=>this.route.getStore()?.target,timeoutMs:600000,
       model:mode==='dsh-agent'?bookAgent(ctx,()=>this.route.getStore()):undefined}
     ctx.on('dispose',async()=>{
+      this.updates?.close()
       this.transfers.close()
       try {await Promise.all([this.textProjects?.service.idle(),...[...this.publishers.values()].map(p=>p.publisher.close())])}
       finally {for(const p of this.publishers.values())p.unlock();this.textProjects?.release()}
     })
+  }
+
+  // Profile services are optional. Keep development builds and legacy hosts offline.
+  updateHost() {
+    if(this.mode!=='session')return
+    const profile=this.ctx.get('profileContext'),manager=this.ctx.get('pluginManager')
+    if(!isAbsolute(profile?.dir??'')||typeof manager?.listBundles!=='function'||typeof manager.installBundle!=='function')return
+    try{
+      const key=createHash('sha256').update(workspacePathKey(profile.dir)).digest('hex')
+      // On older launchers the home-paths peer ships in lockstep with DSH.
+      const dsh=profile.runtimeVersion??JSON.parse(readFileSync(
+        new URL(import.meta.resolve('@deepseek-ai/dsh-home-paths/package.json')),'utf8')).version
+      if(typeof dsh==='string')return {directory:dshHomePath('data',pluginName,'updates',key),
+        current:workbenchVersion,dsh,manager}
+    }catch{return}
   }
 
   // Only an explicit standalone request takes ownership of the shared text library.
@@ -155,6 +173,10 @@ export default class WorkbenchHost extends TypertRemoteService {
       const envelope=raw?.type==='session.v1'?raw:undefined
       const req=envelope?envelope.body:raw
       const book=['workspace.v1','workspace-check.v1','book-draft.v1','book-material.v1','visual-part.v1','publication.v1','studio.v1','flow.v1'].includes(req?.type)
+      if(req?.type==='update.v1'){
+        this.updates??=new PluginUpdater(this.updateHost())
+        return JSON.stringify({ok:true,data:this.updates.dispatch(req)})
+      }
       const data=req?.type==='tools.v1'?tools.dispatch(req):book
         ?await this.dispatchBook(req,envelope?.session,envelope?.binding):this.dispatchText(req)
       return JSON.stringify({ok:true, data})

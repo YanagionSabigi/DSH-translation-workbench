@@ -2,7 +2,7 @@
 
 © 2026 YanagionSabigi。工作台本版整体采用 [GNU AGPL-3.0-only](https://www.gnu.org/licenses/agpl-3.0.html)，不提供担保。根目录 `LICENSE` 为完整条款。早期 MIT 代码的声明保留在 `LICENSE-MIT.txt`。下列独立作品保留原作者和许可。
 
-本地试用版的完整源码、锁文件和构建脚本在同版 `dsh-translation-workbench-source-0.3.5.zip` 中。分发时请保留相应许可与署名，提供对应源码。修改后通过网络提供交互服务时，请依 AGPL 第 13 条向远程用户提供修改版的对应源码。工作台不会替书稿、用户插图、字体或外部模型授予许可。
+[本版完整源码、锁文件和构建脚本](https://github.com/YanagionSabigi/DSH-translation-workbench/tree/v0.3.6)与[发行包](https://github.com/YanagionSabigi/DSH-translation-workbench/releases/tag/v0.3.6)对应。分发时请保留相应许可与署名，提供对应源码。修改后通过网络提供交互服务时，请依 AGPL 第 13 条向远程用户提供修改版的对应源码。工作台不会替书稿、用户插图、字体或外部模型授予许可。
 
 ## 选择 AGPL 的依据
 
@@ -29,11 +29,13 @@
 | [React 和 React DOM](https://github.com/facebook/react) · [Zod](https://github.com/colinhacks/zod) | 18.3.1、4.6.6，MIT | UI 与契约校验。版本为开发树锁定值，插件从宿主获取共享实例 |
 | [noble-hashes](https://github.com/paulmillr/noble-hashes) | 2.0.1，MIT | 浏览器内容校验，随包保留 `noble-hashes-LICENSE` |
 | [xmldom](https://github.com/xmldom/xmldom) | 0.9.12，MIT | XML 与 SVG 处理，随包保留 `xmldom-LICENSE` |
+| [modern-tar](https://github.com/ayuhito/modern-tar) | 0.8.7，MIT | 在内存中读取更新包清单，随包保留 `modern-tar-LICENSE` |
+| [semver](https://github.com/npm/node-semver) | 7.8.6，ISC | 比较发布版本及依赖范围，随包保留 `semver-LICENSE` |
 | [MathJax](https://github.com/mathjax/MathJax-src) | mathjax-full 3.2.2，Apache-2.0 | 公式解析和渲染，打入宿主、客户端与离线作业。随包保留 `workers/export/MathJax-LICENSE` |
 | [Node.js](https://github.com/nodejs/node) · [SQLite](https://sqlite.org/copyright.html) | Node.js 主体 MIT 并含独立第三方许可，SQLite 公有领域 | Node 内置 SQLite 管理本地数据。未打包运行时 |
 | [esbuild](https://github.com/evanw/esbuild) · [TypeScript](https://github.com/microsoft/TypeScript) · [DefinitelyTyped](https://github.com/DefinitelyTyped/DefinitelyTyped) · [Playwright](https://github.com/microsoft/playwright) | 0.27.3 MIT、5.9.3 Apache-2.0、类型包 MIT、1.58.2 Apache-2.0 | 构建、类型与浏览器测试。Chromium 另装 |
 
-完整解析版本、传递依赖、完整性摘要及软件包声明的许可证见同版源码包中的工程锁 `package-lock.json` 和开发宿主锁 `tools/dev-host/package-lock.json`。开发宿主通过 [npm](https://github.com/npm/cli) 安装，DSH 的插件管理使用 [pnpm](https://github.com/pnpm/pnpm)。插件包不含这些依赖目录。
+完整解析版本、传递依赖、完整性摘要及软件包声明的许可证见[工程锁](https://github.com/YanagionSabigi/DSH-translation-workbench/blob/v0.3.6/package-lock.json)和[开发宿主锁](https://github.com/YanagionSabigi/DSH-translation-workbench/blob/v0.3.6/tools/dev-host/package-lock.json)。开发宿主通过 [npm](https://github.com/npm/cli) 安装，DSH 的插件管理使用 [pnpm](https://github.com/pnpm/pnpm)。插件包不含这些依赖目录。
 
 ## 文档处理和可选集成
 

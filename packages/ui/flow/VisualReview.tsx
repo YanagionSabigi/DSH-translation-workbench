@@ -27,7 +27,7 @@ const activity:Record<Mutation['kind']|'layout',string>={
   screen:'准备初筛',readScreen:'核对初筛结果',cancelScreen:'取消初筛',
   recoverScreen:'载入初筛答复',omitDecorations:'保存页饰决定',
   mark:'保存决定',decide:'保存决定',translation:'保存决定',upload:'核对替代图',
-  cancel:'恢复选择',recover:'恢复旧工单',publish:'另存副本',
+  cancel:'恢复选择',recover:'恢复旧工单',publish:'另存修订稿',
 }
 const defaultSelection=(row:VisualRow):Selection=>({note:'',mode:row.kind==='image'?'auto':'redraw'})
 const rowEditable=(item:VisualRow,v?:VisualChoice)=>!v&&!item.editIssue&&(!!item.original||item.kind==='formula'&&!!item.quote.trim())
@@ -346,7 +346,7 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
   const selectedImages=Object.keys(selected).filter(id=>catalog.get(id)?.kind==='image').length
   const outside=count-visible.filter(r=>r.id in selected).length
   const copy=data.coverage==='structure'||data.coverage==='markdown'
-  const applyName=copy?'另存排版副本':'导出替换材料'
+  const applyName=copy?'另存修订稿':'导出替换材料'
   const status=pending?'正在'+(pending==='publish'&&!copy?'导出替换材料':activity[pending])+'…':
     progress.dirty?'正在保存…':progress.confirmed?'进度已保存':progress.saved?'已自动保存':''
   const header=<div className="v-intro">
@@ -400,7 +400,7 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
         </div>
       </div>}
       {header}
-      {copy&&!!graphics&&!published&&(blocked||!!count)&&<small>{hasModel?'副本含初筛和人工决定，共 '+graphics+' 处图文改动。':'副本仅包含已确认的 '+graphics+' 处图文改动。'}</small>}
+      {copy&&!!graphics&&!published&&(blocked||!!count)&&<small>{hasModel?'修订稿含初筛和人工决定，共 '+graphics+' 处图文改动。':'修订稿仅包含已确认的 '+graphics+' 处图文改动。'}</small>}
       {!count&&data.archives?.map(order=><div key={order.key} className="v-notice">
         <small>旧工单 · 第 {order.number} 轮 · {order.count} 项　{new Date(order.updated).toLocaleString('zh-CN')}</small>
         <button type="button" disabled={locked} onClick={()=>void act({kind:'recover',key:order.key})}>恢复旧工单</button>
@@ -409,12 +409,12 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
       {diff&&count>0&&<small role="status">另有 {count} 项修改说明已保留，可在「查看原清单」中继续编辑。</small>}
       {!published&&screen?.problem&&<p role="alert" className="v-warn">初筛已保存，尚未生成正文副本。{screen.problem}</p>}
       {published&&<div className="v-notice">
-        <div><b>{published.file?published.screen?'已生成初筛稿':'已另存排版副本':'已导出替换材料，尚未改动书稿'}</b>
+        <div><b>{published.file?published.screen?'已生成初筛稿':'已另存修订稿':'已导出替换材料，尚未改动书稿'}</b>
           {published.screen?<details className="v-path"><summary>查看保存位置</summary><small>{published.file?.path??published.directory}</small></details>:
             <small>{published.file?.path??published.directory}</small>}</div>
         {approvedTranslations>0&&<small>已选的 {approvedTranslations} 处译文改动仍需用替换提示词另存。请核对新稿后再排版。</small>}
         {published.file&&<button type="button" className={approvedTranslations?'':'primary'} disabled={locked}
-          onClick={()=>void openLayout(published.file!)}>{approvedTranslations?'仅用图文副本排版':published.screen?'用初筛稿排版':'用副本排版'}</button>}
+          onClick={()=>void openLayout(published.file!)}>{approvedTranslations?'仅用图文修订稿排版':published.screen?'用初筛稿排版':'用修订稿排版'}</button>}
         {published.prompt&&
           <button type="button" disabled={locked} onClick={()=>fill(published.prompt!)}>填入替换提示词</button>}
       </div>}

@@ -55,6 +55,17 @@ function fixture(t:TestContext){
   return {root,a,b,entry,ctx,registry,directories,run,restart,info:()=>run({type:'workspace.v1'})}
 }
 
+test('plugin updates require the owner and remain offline for unsupported hosts without opening any book',async t=>{
+  const {root,ctx,run}=fixture(t)
+  const visit={type:'update.v1',command:'visit'}
+  ctx.invocation.peer.principal.kind='guest'
+  await assert.rejects(run(visit),/所有者/)
+  ctx.invocation.peer.principal.kind='owner'
+  assert.deepEqual((await run(visit)).data,{enabled:false,phase:'unavailable'})
+  assert.equal((await run({...visit,path:'other.tgz'})).ok,false)
+  assert.deepEqual(readdirSync(root).sort(),['A','B'])
+})
+
 test('0.4 uses the owning workspace main directory B even when the session started in A and still lists A',async t=>{
   const {a,b,info,directories}=fixture(t)
   const reply=await info()

@@ -9,6 +9,7 @@ import type {DraftRequest} from '../../contracts/book-draft.ts'
 import type {SessionAccess,SessionRequest,SessionInfo,WorkspaceBinding} from '../../contracts/session.ts'
 import type {Request as FlowRequest} from '../../contracts/flow.ts'
 import type {ToolRequest} from '../../contracts/tools.ts'
+import type {UpdateRequest} from '../../contracts/updates.ts'
 import type {ApiRequest} from '../../contracts/index.ts'
 import type {Workbench} from '../../contracts/model.ts'
 
@@ -18,6 +19,7 @@ import type {PublicationRequest} from '../../contracts/publication.ts'
 type Remote = (body: string) => Promise<{ok:boolean, value?:string}>
 type Scope=Pick<SessionAccess,'draft'|'weReadSkill'|'creator'>&{
   id:string
+  active?:()=>boolean
   workspace?:{
     bind:(info:WorkspaceBinding)=>void
     check:()=>boolean
@@ -60,7 +62,7 @@ export function createClient(run: Remote,scope?:Scope): Workbench {
     }
     return dispatch(payload)
   }
-  async function dispatch(payload:BookRequest|ToolRequest|ApiRequest|VisualPart){
+  async function dispatch(payload:BookRequest|ToolRequest|ApiRequest|VisualPart|UpdateRequest){
     const envelope:SessionRequest|typeof payload=scope?{type:'session.v1',session:scope.id,binding:workspace?.binding,body:payload}:payload
     const reply = await run(JSON.stringify(envelope))
     if (!reply.ok || !reply.value) throw Error('连接已中断，请刷新并核对任务记录。')
@@ -148,6 +150,10 @@ export function createClient(run: Remote,scope?:Scope): Workbench {
       }}:undefined,
     flow:action=>book({...action,type:'flow.v1'} as FlowRequest),
     tools:action=>request({...action,type:'tools.v1'} as ToolRequest),
+    updates:scope?async action=>{
+      if(scope.active&&!scope.active())throw Error('请切回当前页签后重试。')
+      return dispatch({...action,type:'update.v1'})
+    }:undefined,
     studio:action=>book({...action,type:'studio.v1'} as StudioRequest),
     publication:action => book({...action,type:'publication.v1'} as PublicationRequest),
     catalog:() => request({type:'catalog'}),

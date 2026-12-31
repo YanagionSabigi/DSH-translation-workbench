@@ -51,6 +51,9 @@ export async function bundle(out = resolve(adapter, 'dist'), clientPlugins = [])
     entryPoints:[join(root,'packages/math/worker.ts')],outfile:join(out,'workers/export/math.cjs'),
     bundle:true,platform:'node',target:'node24',format:'cjs',minify:true,
   })
+  for(const name of ['modern-tar','semver']){
+    copyFileSync(join(root,'node_modules',name,'LICENSE'),join(out,name+'-LICENSE'))
+  }
   copyFileSync(join(root,'node_modules/@noble/hashes/LICENSE'),join(out,'noble-hashes-LICENSE'))
   copyFileSync(join(root,'node_modules/mathjax-full/LICENSE'),join(out,'workers/export/MathJax-LICENSE'))
   await build({

@@ -43,6 +43,58 @@ function actions(requests){
 const tools='.flow-settings>summary'
 const prompts='.tg-prompts>summary'
 
+test('settings can check, install the offered build and opt into automatic updates without touching a chat draft',async t=>{
+  let enabled=false,phase='idle'
+  const {page,chat,click,label,requests}=await home(t,320,800,{
+    after(q,data){
+      if(q.type!=='update.v1')return
+      if(q.command==='check')phase='checking'
+      if(q.command==='status')phase=phase==='checking'?'available':'restart'
+      if(q.command==='install')phase='prepared'
+      if(q.command==='apply')phase='installing'
+      if(q.command==='automatic'){enabled=q.enabled;phase='current'}
+      Object.assign(data,{enabled,phase,latest:phase==='current'?undefined:'1.2.0'})
+    },
+  })
+  await page.locator(tools).click()
+  await chat.evaluate(el=>{el.value='保留这份草稿'})
+  const auto=label('自动更新')
+  await auto.waitFor()
+  assert.equal(await auto.isChecked(),false)
+  await auto.check()
+  await page.getByText('已是最新版本',{exact:true}).waitFor()
+  await auto.uncheck()
+  await click('检查更新')
+  await page.getByRole('button',{name:'更新至 1.2.0'}).waitFor()
+  await fits(page,'.flow-settings,.plugin-updates,.plugin-updates .row')
+  await click('更新至 1.2.0')
+  await page.getByText(/已安装 1\.2\.0.*重启 DSH/).waitFor()
+  assert.deepEqual(requests.filter(q=>q.type==='update.v1'&&q.command!=='status'),[
+    {type:'update.v1',command:'visit'},{type:'update.v1',command:'automatic',enabled:true},
+    {type:'update.v1',command:'automatic',enabled:false},{type:'update.v1',command:'check'},
+    {type:'update.v1',command:'install',version:'1.2.0'},{type:'update.v1',command:'apply',version:'1.2.0'},
+  ])
+  assert.equal(await chat.inputValue(),'保留这份草稿')
+})
+
+test('automatic installation waits for the user to leave the book and return home',async t=>{
+  let calls=0,finished=false
+  const {page,button,click,requests}=await home(t,375,850,{after(q,data){
+    if(q.type!=='update.v1')return
+    if(q.command==='visit')calls++
+    if(q.command==='apply')finished=true
+    Object.assign(data,{enabled:true,latest:'1.2.1',phase:finished?'installed':calls>1?'prepared':'downloading'})
+  }})
+  await click('翻译')
+  await button('导入 PDF').waitFor()
+  await page.waitForTimeout(1400)
+  assert.equal(requests.filter(q=>q.type==='update.v1'&&q.command==='apply').length,0)
+  await click('返回主页')
+  await page.locator(tools).click()
+  await page.getByText(/已安装 1\.2\.1/).waitFor()
+  assert.equal(requests.filter(q=>q.type==='update.v1'&&q.command==='apply').length,1)
+})
+
 test('The user can jump between eight chapters, choose individual frames and close via Escape',async t=>{
   const {page,click,button,chat,requests}=await home(t)
   const before=actions(requests)
