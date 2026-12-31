@@ -471,6 +471,7 @@ export class StudioService {
     }
   }
   private readonly stopping=new Set<Promise<void>>()
+  get busy(){return !!this.active||this.queued.length>0||this.stopping.size>0}
   async close(){
     for(const {job} of this.queued.splice(0))this.put({...job,state:'interrupted',error:'工作台已退出，请重新生成。'})
     if(this.active){

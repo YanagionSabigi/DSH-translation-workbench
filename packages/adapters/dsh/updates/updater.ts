@@ -12,7 +12,8 @@ type Manager={
   listBundles(options:{names:string[]}):Promise<Bundle[]>
   installBundle(path:string):Promise<{application:string,bundle?:string,version?:string,error?:unknown}>
 }
-export type UpdateHost={directory:string,current:string,dsh:string,manager:Manager}
+export type UpdateHost={directory:string,current:string,dsh:string,manager:Manager,busy?:()=>boolean}
+type Preparation={automatic:boolean,controller:AbortController}
 type Prepared={offer:Release,bytes:Buffer,sidebar:string,automatic:boolean}
 const sidebarName='dsh-better-sidebar'
 const list=(host:UpdateHost)=>host.manager.listBundles({names:[workbenchSkill,sidebarName]})
@@ -38,6 +39,7 @@ export class PluginUpdater {
   private readonly stop=new AbortController()
   private readonly now:()=>number
   private pending?:Promise<void>
+  private preparation?:Preparation
   private offer?:Release
   private prepared?:Prepared
   private state:UpdateStatus={enabled:false,phase:'idle'}
@@ -48,35 +50,54 @@ export class PluginUpdater {
     this.feed=feed
   }
 
+  get installing(){return this.state.phase==='installing'}
+
+  private get canStart(){
+    return !this.stop.signal.aborted&&!this.pending&&!['installed','restart'].includes(this.state.phase)
+  }
+
+  private status():UpdateStatus{
+    if(this.prepared&&this.host?.busy?.())return {...this.state,phase:'deferred'}
+    return {...this.state}
+  }
+
   dispatch(input:unknown):UpdateStatus{
     const request=updateRequest.parse(input)
     if(!this.host)return {enabled:false,phase:'unavailable'}
     const {directory}=this.host
     const pref=preference(directory)
     this.state.enabled=pref.enabled
-    if(request.command==='status')return {...this.state}
+    if(request.command==='status')return this.status()
     if(request.command==='visit'||request.command==='automatic'){
       const enabled=request.command==='automatic'?request.enabled:pref.enabled
       const now=this.now()
       const due=now<pref.attempted||now-pref.attempted>=86400000
-      const start=enabled&&(!pref.enabled||due)&&!this.stop.signal.aborted&&!this.pending&&
-        !['installed','restart'].includes(this.state.phase)
-      if(enabled!==pref.enabled||start)savePreference(directory,enabled,start?now:0)
+      const checking=this.state.phase==='checking'?this.preparation:undefined
+      const adopt=enabled&&!pref.enabled&&!!checking
+      const start=enabled&&(!pref.enabled||due)&&this.canStart&&!this.prepared
+      if(enabled!==pref.enabled||start)savePreference(directory,enabled,start||adopt?now:0)
       this.state.enabled=enabled
+      if(adopt)checking.automatic=true
+      if(!enabled&&this.preparation?.automatic){
+        this.preparation.controller.abort()
+        this.preparation=undefined
+        this.pending=undefined
+        this.state={enabled:false,phase:'idle'}
+      }
       if(!enabled&&this.prepared?.automatic){
         this.offer=this.prepared.offer
         this.prepared=undefined
         this.state.phase='available'
       }
       if(start)this.start(this.host,undefined,true)
-      return {...this.state}
+      return this.status()
     }
-    ensure(!this.stop.signal.aborted&&!this.pending&&!['installed','restart'].includes(this.state.phase),
-      'UPDATE','请等待当前更新结束并核对版本。')
+    ensure(this.canStart,'UPDATE','请等待当前更新结束并核对版本。')
     if(request.command==='apply'){
       const ready=this.prepared
       ensure(ready&&request.version===ready.offer.version&&(!ready.automatic||pref.enabled),
         'UPDATE','安装请求已失效，请重新检查更新。')
+      if(this.host.busy?.())return this.status()
       this.prepared=undefined
       this.state.phase='installing'
       this.watch(this.install(this.host,ready))
@@ -84,7 +105,7 @@ export class PluginUpdater {
       ensure(this.offer&&this.offer.version===request.version,'UPDATE','请先检查更新并核对版本。')
       this.start(this.host,this.offer)
     }else if(request.command==='check')this.start(this.host)
-    return {...this.state}
+    return this.status()
   }
 
   idle(){return this.pending}
@@ -94,23 +115,31 @@ export class PluginUpdater {
     this.offer=undefined
     this.prepared=undefined
     this.state={enabled:this.state.enabled,phase:offer?'downloading':'checking',latest:offer?.version}
-    this.watch(this.prepare(host,offer,automatic))
+    this.preparation={automatic,controller:new AbortController()}
+    this.watch(this.prepare(host,offer,this.preparation))
   }
 
   private watch(work:Promise<void>){
-    this.pending=work.catch(error=>{
+    const pending=work.catch(error=>{
+      if(this.pending!==pending)return
       const fallback=this.state.phase==='installing'?failed:'无法读取更新，请检查网络后重试。'
       this.state.phase='error'
       this.state.message=error instanceof WorkbenchError?error.message:fallback
-    }).finally(()=>{this.pending=undefined})
+    }).finally(()=>{
+      if(this.pending!==pending)return
+      this.pending=undefined
+      this.preparation=undefined
+    })
+    this.pending=pending
   }
 
-  private async prepare(host:UpdateHost,offer:Release|undefined,automatic:boolean){
-    const signal=this.stop.signal
+  private async prepare(host:UpdateHost,offer:Release|undefined,job:Preparation){
+    const signal=AbortSignal.any([this.stop.signal,job.controller.signal])
     if(!offer){
       offer=await this.feed.latest(host.current,signal)
+      signal.throwIfAborted()
       this.state.latest=offer?.version
-      if(!offer||!automatic||!preference(host.directory).enabled){
+      if(!offer||!job.automatic||!preference(host.directory).enabled){
         this.offer=offer
         this.state.phase=offer?'available':'current'
         return
@@ -118,11 +147,14 @@ export class PluginUpdater {
       this.state.phase='downloading'
     }
     const bytes=await this.feed.download(offer,signal)
+    signal.throwIfAborted()
     const before=await list(host)
+    signal.throwIfAborted()
     const sidebar=before.find(b=>b.name===sidebarName)
     ensure(sidebar?.enabled&&!sidebar.error&&sidebar.version,'UPDATE',unsupported)
     await verifyPlugin(bytes,offer.version,{dsh:host.dsh,sidebar:sidebar.version})
     signal.throwIfAborted()
+    const {automatic}=job
     if(automatic&&!preference(host.directory).enabled){
       this.offer=offer
       this.state.phase='available'
@@ -134,7 +166,8 @@ export class PluginUpdater {
     this.state.phase='prepared'
   }
 
-  private async install(host:UpdateHost,{offer,sidebar,bytes,automatic}:Prepared){
+  private async install(host:UpdateHost,ready:Prepared){
+    const {offer,sidebar,bytes,automatic}=ready
     const now=await list(host)
     const current=now.find(b=>b.name===workbenchSkill),source=current?.source??''
     ensure(current?.enabled&&current.installed&&current.availability==='profile'&&!current.error&&
@@ -143,6 +176,11 @@ export class PluginUpdater {
       now.some(b=>b.name===sidebarName&&b.version===sidebar&&b.enabled&&!b.error),'UPDATE',unsupported)
     this.stop.signal.throwIfAborted()
     ensure(!automatic||preference(host.directory).enabled,'UPDATE','已关闭自动更新。')
+    if(host.busy?.()){
+      this.prepared=ready
+      this.state.phase='prepared'
+      return
+    }
     const path=stage(host.directory,offer,bytes)
     const result=await host.manager.installBundle(path)
     ensure(!result.error&&result.bundle===workbenchSkill&&result.version===offer.version&&

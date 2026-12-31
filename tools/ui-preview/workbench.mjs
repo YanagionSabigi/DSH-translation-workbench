@@ -126,7 +126,9 @@ async function bundle(){
       }
       const client=createClient(window.rpc,{id:'offline',draft})
       sessionStorage.setItem('dwt:guided','yes')
-      createRoot(document.getElementById('main')).render(<WorkbenchPanel client={client} sessionId="offline" active/>)
+      const root=createRoot(document.getElementById('main'))
+      window.showPreviewSession=id=>root.render(<WorkbenchPanel client={client} sessionId={id} active/>)
+      window.showPreviewSession('offline')
     `}})
   return outputFiles[0].text
 }

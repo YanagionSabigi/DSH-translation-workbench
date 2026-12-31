@@ -278,6 +278,8 @@ export class PublicationService {
     return this.settings.dispatch(raw)
   }
 
+  get busy(){return !!this.live||this.books.busy||this.settings.busy}
+
   async close() {
     this.closing=true
     this.library.close()

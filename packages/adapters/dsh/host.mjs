@@ -40,6 +40,7 @@ export default class WorkbenchHost extends TypertRemoteService {
     this.mode = mode
     this.route=new AsyncLocalStorage()
     this.publishers=new Map()
+    this.bookRequests=0
     this.transfers=new VisualTransfers()
     const live=mode!=='fixture'
     this.engine={live,target:()=>this.route.getStore()?.target,timeoutMs:600000,
@@ -63,7 +64,8 @@ export default class WorkbenchHost extends TypertRemoteService {
       const dsh=profile.runtimeVersion??JSON.parse(readFileSync(
         new URL(import.meta.resolve('@deepseek-ai/dsh-home-paths/package.json')),'utf8')).version
       if(typeof dsh==='string')return {directory:dshHomePath('data',pluginName,'updates',key),
-        current:workbenchVersion,dsh,manager}
+        current:workbenchVersion,dsh,manager,
+        busy:()=>this.bookRequests>0||[...this.publishers.values()].some(p=>p.publisher.busy)}
     }catch{return}
   }
 
@@ -177,8 +179,13 @@ export default class WorkbenchHost extends TypertRemoteService {
         this.updates??=new PluginUpdater(this.updateHost())
         return JSON.stringify({ok:true,data:this.updates.dispatch(req)})
       }
-      const data=req?.type==='tools.v1'?tools.dispatch(req):book
-        ?await this.dispatchBook(req,envelope?.session,envelope?.binding):this.dispatchText(req)
+      let data
+      if(book){
+        if(this.updates?.installing)throw new WorkbenchError('UPDATE','正在安装工作台更新，请稍后重试。')
+        this.bookRequests++
+        try{data=await this.dispatchBook(req,envelope?.session,envelope?.binding)}
+        finally{this.bookRequests--}
+      }else data=req?.type==='tools.v1'?tools.dispatch(req):this.dispatchText(req)
       return JSON.stringify({ok:true, data})
     } catch (error) {
       if (error instanceof WorkbenchError) return JSON.stringify({ok:false, code:error.code, message:error.message})

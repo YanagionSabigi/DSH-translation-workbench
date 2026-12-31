@@ -206,6 +206,99 @@ test('enabling installs now, shares one attempt across tabs and persists the 24-
   assert.equal(seen.filter(u=>u===api).length,2)
 })
 
+test('switching on while a manual check is in flight reuses that check for the automatic download',async t=>{
+  const {host}=profile(t)
+  const {feed,seen}=fixture(publication(await bundle()))
+  const updates=new PluginUpdater(host,feed)
+  updates.dispatch(check)
+  updates.dispatch(enable)
+  await updates.idle()
+  assert.equal(updates.dispatch(status).phase,'prepared')
+  assert.equal(new PluginUpdater(host,feed).dispatch(visit).phase,'idle')
+  assert.equal(seen.filter(url=>url===api).length,1)
+})
+
+test('switching off during the checksum request aborts the automatic operation before the archive request',async t=>{
+  const {host,installed}=profile(t)
+  const {release,sums}=publication(await bundle())
+  let paused!:()=>void,resume!:()=>void,downloadSignal:AbortSignal|null|undefined
+  const reading=new Promise<void>(r=>{paused=r}),releaseResponse=new Promise<void>(r=>{resume=r})
+  const seen:string[]=[]
+  const updates=new PluginUpdater(host,new GitHubReleases(async(url,options)=>{
+    seen.push(String(url))
+    if(url===api)return Response.json(release)
+    downloadSignal=options?.signal
+    paused()
+    await releaseResponse
+    return new Response(sums)
+  }))
+  updates.dispatch(enable)
+  await reading
+  const finished=updates.idle()
+  updates.dispatch({...enable,enabled:false})
+  resume()
+  await finished
+  assert.deepEqual(seen,[api,assetApi+22])
+  assert.equal(downloadSignal?.aborted,true)
+  assert.equal(updates.dispatch(status).phase,'idle')
+  assert.equal(installed.length,0)
+  updates.dispatch(check)
+  await updates.idle()
+  assert.equal(updates.dispatch(status).phase,'available')
+})
+
+test('a cancelled request settling late cannot overwrite a fresh check or abort a manual installation',async t=>{
+  const {host,installed}=profile(t)
+  const {release,sums,archive}=publication(await bundle())
+  let checks=0,resume!:()=>void
+  const first=new Promise<void>(r=>{resume=r})
+  const updates=new PluginUpdater(host,new GitHubReleases(async url=>{
+    if(url===api){
+      if(++checks===1)await first
+      return Response.json(release)
+    }
+    return new Response(url===assetApi+22?sums:archive)
+  }))
+  updates.dispatch(enable)
+  const cancelled=updates.idle()
+  updates.dispatch({...enable,enabled:false})
+  updates.dispatch(check)
+  await updates.idle()
+  resume()
+  await cancelled
+  assert.equal(updates.dispatch(status).phase,'available')
+  updates.dispatch(install)
+  updates.dispatch({...enable,enabled:false})
+  await updates.idle()
+  updates.dispatch(apply)
+  await updates.idle()
+  assert.equal(installed.length,1)
+})
+
+test('background extraction defers handoff and is checked again after the asynchronous profile lookup',async t=>{
+  const {host,installed}=profile(t)
+  let busy=true
+  const {feed,seen}=fixture(publication(await bundle()))
+  const updates=new PluginUpdater({...host,busy:()=>busy},feed)
+  updates.dispatch(enable)
+  await updates.idle()
+  assert.equal(updates.dispatch(status).phase,'deferred')
+  assert.equal(updates.dispatch(apply).phase,'deferred')
+  busy=false
+  assert.equal(updates.dispatch(status).phase,'prepared')
+  updates.dispatch(apply)
+  busy=true
+  await updates.idle()
+  assert.equal(updates.dispatch(status).phase,'deferred')
+  assert.deepEqual(installed,[])
+  busy=false
+  updates.dispatch(apply)
+  await updates.idle()
+  assert.equal(updates.dispatch(status).phase,'restart')
+  assert.equal(installed.length,1)
+  assert.equal(seen.filter(url=>url===assetApi+21).length,1)
+})
+
 test('turning off automatic updates before handoff cancels the pending install',async t=>{
   const {host,installed}=profile(t)
   const {feed}=fixture(publication(await bundle()))

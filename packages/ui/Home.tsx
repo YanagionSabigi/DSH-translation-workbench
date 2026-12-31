@@ -2,7 +2,7 @@ import React,{useRef,useState} from 'react'
 import type {Workbench} from '../contracts/model.ts'
 import {Guide} from './home/Guide.tsx'
 import {LoadedTools} from './LoadedTools.tsx'
-import {PluginUpdates,useOpenBook} from './home/PluginUpdates.tsx'
+import {PluginUpdates,useInstallationLock} from './home/PluginUpdates.tsx'
 import {ModePicker,type Entry} from './flow/Start.tsx'
 import {workbenchSource} from '../contracts/portable.ts'
 import {Desk} from './flow/Desk.tsx'
@@ -16,9 +16,8 @@ export function Emblem() {
 export function Home({client,active,full,widen}:{client:Workbench,active:boolean,full:boolean,widen:()=>void}){
   const {flow,publication,studio,session,tools}=client
   const [entry,select]=useState<Entry>()
-  const [installing,lock]=useState(false)
   const [guide,show]=useState(false)
-  useOpenBook(!!entry||guide)
+  const installing=useInstallationLock(!!entry||guide)
   const settings=useRef<HTMLDetailsElement>(null)
   const opener=useRef<HTMLButtonElement>(null)
   function closeGuide(){
@@ -49,7 +48,7 @@ export function Home({client,active,full,widen}:{client:Workbench,active:boolean
         <ModePicker send={flow} session={session} publish={publication} open={select}/>}
       {tools&&<details className="flow-settings" ref={settings}>
         <summary>设置与接口</summary>
-        {active&&client.updates&&<PluginUpdates send={client.updates} lock={lock}/>}
+        {active&&client.updates&&<PluginUpdates send={client.updates}/>}
         <LoadedTools home send={tools} session={session}/>
         <small>© 2026 YanagionSabigi · AGPL-3.0-only · 不提供担保 ·{' '}
           <a href={workbenchSource} target="_blank" rel="noopener noreferrer">源码与许可</a>

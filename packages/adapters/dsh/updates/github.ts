@@ -19,7 +19,11 @@ export class GitHubReleases {
   constructor(request:typeof fetch=fetch){this.request=request}
 
   private async bytes(url:string,max:number,signal:AbortSignal,asset=false){
-    const read=(at:string)=>this.request(at,{signal,redirect:'manual',credentials:'omit',headers:{'User-Agent':workbenchSkill,Accept:asset?'application/octet-stream':'application/vnd.github+json'}})
+    const read=(at:string)=>{
+      signal.throwIfAborted()
+      return this.request(at,{signal,redirect:'manual',credentials:'omit',
+        headers:{'User-Agent':workbenchSkill,Accept:asset?'application/octet-stream':'application/vnd.github+json'}})
+    }
     let reply=await read(url)
     if(asset&&[301,302,303,307,308].includes(reply.status)){
       await reply.body?.cancel()

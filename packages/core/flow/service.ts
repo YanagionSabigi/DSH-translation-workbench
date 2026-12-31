@@ -656,5 +656,6 @@ export class BookService{
     this.pending.delete(p.id)
     return this.view(p)
   }
+  get busy(){return this.jobs.busy}
   async close(){await this.jobs.close();this.pending.clear()}
 }

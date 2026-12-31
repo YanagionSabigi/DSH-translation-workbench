@@ -11,7 +11,7 @@ type Body<T>=T extends UpdateRequest?Omit<T,'type'>:never
 export type UpdateAction=Body<UpdateRequest>
 export type UpdateStatus={
   enabled:boolean
-  phase:'idle'|'checking'|'current'|'available'|'downloading'|'prepared'|'installing'|'restart'|'installed'|'error'|'unavailable'
+  phase:'idle'|'checking'|'current'|'available'|'downloading'|'deferred'|'prepared'|'installing'|'restart'|'installed'|'error'|'unavailable'
   latest?:string
   message?:string
 }

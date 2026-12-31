@@ -212,6 +212,7 @@ export class Jobs{
     this.active.get(p.id)?.controller.abort()
     if(!p.cache)this.checkpoint(p)
   }
+  get busy(){return this.active.size>0}
   async close(){
     for(const [key,t] of this.active)this.cancel(this.records.get(key),t.id)
     await Promise.all([...this.active.values()].map(t=>t.done))
