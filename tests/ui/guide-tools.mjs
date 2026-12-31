@@ -166,7 +166,8 @@ test('The user can jump between eight chapters, choose individual frames and clo
   assert.match(await modal.locator('.tg-lesson p').first().innerText(),/批注 PDF.*微信读书.*Zotero.*图片与公式/)
   await button('播放演示').waitFor() // the offline harness prefers reduced motion
   await modal.getByRole('button',{name:/^画面 3/}).click()
-  assert.match(await modal.locator('.tg-caption p').innerText(),/保留、采用/)
+  assert.match(await modal.locator('.tg-caption p').innerText(),/接受建议、沿用上一版/)
+  assert.deepEqual(await modal.locator('.tg-pair').last().locator('span').allTextContents(),['沿用上一版','接受'])
   await click('上一步')
   await modal.getByRole('heading',{name:'选择版式与封面'}).waitFor()
   await page.keyboard.press('Escape')

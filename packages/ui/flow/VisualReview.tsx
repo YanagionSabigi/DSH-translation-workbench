@@ -145,7 +145,8 @@ function Item({library,row,model,issue,finding,decision,undoTranslation,value,bu
         {model?<>{model.mode!=='keep'&&<button type="button" disabled={busy} onClick={()=>mark({mode:'keep'})}>恢复原图</button>}
           <button type="button" disabled={busy} onClick={()=>mark(null)}>改判</button>
         </>:value?<button type="button" disabled={busy} onClick={()=>mark(null)}>撤销决定</button>:!active&&<>
-          <button type="button" disabled={busy} onClick={()=>{askRemove(false);mark({mode:'keep'})}}>接受</button>
+          <button type="button" disabled={busy} title={image?'接受当前图片，不作修改':'接受当前公式，不作修改'}
+            onClick={()=>{askRemove(false);mark({mode:'keep'})}}>接受</button>
           {image&&!removing&&<button type="button" className="v-delete" disabled={busy} onClick={()=>askRemove(true)}>从副本删除</button>}
         </>}
         {!image&&!active&&<button type="button" disabled={busy||!!row.editIssue} onClick={edit}>编辑公式</button>}
