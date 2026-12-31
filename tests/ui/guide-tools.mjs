@@ -95,17 +95,22 @@ test('automatic installation waits for the user to leave the book and return hom
   assert.equal(requests.filter(q=>q.type==='update.v1'&&q.command==='apply').length,1)
 })
 
-test('automatic installation waits for background tasks to finish',async t=>{
-  let idle=false
+test('automatic installation recovers a missed status while waiting for background tasks',async t=>{
+  let idle=false,disconnected=false
   const {page,requests}=await home(t,375,850,{after(q,data){
     if(q.type!=='update.v1')return
+    if(idle&&!disconnected&&q.command==='status'){
+      disconnected=true
+      throw Error('临时断线')
+    }
     Object.assign(data,{enabled:true,latest:'1.2.1',phase:!idle?'deferred':q.command==='apply'?'installed':'prepared'})
   }})
   await page.locator(tools).click()
   await page.getByText(/后台任务结束后/).waitFor({timeout:5000})
   assert.equal(requests.some(q=>q.command==='apply'),false)
   idle=true
-  await page.getByText(/已安装 1\.2\.1/).waitFor({timeout:6500})
+  await page.getByText(/已安装 1\.2\.1/).waitFor({timeout:12000})
+  assert.equal(disconnected,true)
   assert.equal(requests.filter(q=>q.command==='apply').length,1)
 })
 

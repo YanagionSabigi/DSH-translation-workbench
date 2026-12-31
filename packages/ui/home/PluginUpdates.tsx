@@ -37,6 +37,7 @@ export function useInstallationLock(open:boolean){
 }
 
 function feedback({phase,latest,message}:UpdateStatus){
+  if(message)return message
   switch(phase){
     case 'checking':return '正在检查更新…'
     case 'current':return '已是最新版本'
@@ -46,7 +47,6 @@ function feedback({phase,latest,message}:UpdateStatus){
     case 'installing':return latest?'正在安装 '+latest+'…':'正在确认安装状态…'
     case 'restart':return '已安装 '+latest+'，请保存工作后重启 DSH。'
     case 'installed':return '已安装 '+latest+'，请重新打开工作台。'
-    case 'error':return message
     case 'unavailable':return '当前环境不支持自动更新。'
   }
 }
@@ -85,9 +85,10 @@ export function PluginUpdates({send}:{send:UpdateClient}){
       }
     }catch(e){
       if(id!==sequence.current)return
-      if(installing){
-        // A dropped RPC does not imply that the native installer stopped.
-        set(prev=>({enabled:prev?.enabled??false,phase:'installing',latest:prev?.latest}))
+      if(installing||action.command==='status'){
+        // Losing a reply does not stop the download, background task or installer.
+        set(prev=>({enabled:prev?.enabled??false,latest:prev?.latest,
+          phase:installing?'installing':prev?.phase??'checking',message:'连接中断，正在重新获取更新状态…'}))
         timer.current=window.setTimeout(()=>void run({command:'status'}),1500)
       }else set(prev=>({enabled:prev?.enabled??false,phase:'error',
         message:e instanceof Error?e.message:'无法读取更新状态，请重试。'}))
