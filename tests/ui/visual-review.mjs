@@ -246,6 +246,7 @@ test('visual translation comparison and answer reread show evidence, updates and
   await label('选择 with-current').check()
   await label('选择 without-current').check()
   await click('生成修改提示词')
+  await u.button('读取本轮结果').waitFor()
   const waiting=send({kind:'open'}),round=waiting.current,directory=join(b.cwd,round.directory)
   const answer=proposal=>writeFileSync(join(directory,'图文答复.json'),JSON.stringify({request_id:round.requestId,items:[
     {id:'with-current',kind:'formula',syntax:'tex',expression:'x+1',reason:'核对变化',translation_proposal:proposal},
@@ -253,12 +254,12 @@ test('visual translation comparison and answer reread show evidence, updates and
   ]}))
   answer('第一轮改写建议')
   await click('读取本轮结果')
-  const compared=send({kind:'open'})
-  assert.equal(compared.rows[0].previous_translation,'之前译文')
-  assert.deepEqual(compared.current.items[0].candidate.translation,{current:'实际现成译文',previous:'之前译文',proposal:'第一轮改写建议'})
   await card('with-current').getByText('之前译文',{exact:true}).waitFor()
   await card('with-current').getByText('实际现成译文',{exact:true}).waitFor()
   await card('with-current').getByText('第一轮改写建议',{exact:true}).waitFor()
+  const compared=send({kind:'open'})
+  assert.equal(compared.rows[0].previous_translation,'之前译文')
+  assert.deepEqual(compared.current.items[0].candidate.translation,{current:'实际现成译文',previous:'之前译文',proposal:'第一轮改写建议'})
   assert.equal(await card('without-current').locator('.v-translation').count(),0)
   await click('重新读取本轮结果')
   await page.getByText('已重新读取，本轮结果没有变化。',{exact:true}).waitFor()
