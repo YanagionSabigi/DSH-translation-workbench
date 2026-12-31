@@ -50,7 +50,7 @@ function edit(home:Home,book:Inventory,state:RecordState,op:Action,library:Proje
         proposal.current===source.current_translation&&proposal.previous===source.previous_translation,
         'STALE','此项没有可独立复核的译文建议。')
       ensure(!translations?.[op.id],'INPUT','本项译文已有决定，请先撤销再选择。')
-      ensure(op.vote!=='approve'||!visualPlaceholder(proposal.proposal),'INPUT','旧建议含占位文字，请保留现成译文或打回重做。')
+      ensure(op.vote!=='approve'||!visualPlaceholder(proposal.proposal),'INPUT','旧建议含占位文字，请沿用现成译文或打回重做。')
       state.translations??={}
       state.translations[op.id]={...proposal,vote:op.vote,round:current.number}
     }
@@ -172,13 +172,13 @@ function edit(home:Home,book:Inventory,state:RecordState,op:Action,library:Proje
     }
     ensure(task?.candidate&&!task.vote,'STALE','此项不在本轮待复核范围内。')
     const issue=row(task.id).editIssue
-    if(issue&&op.vote!=='keep')throw new WorkbenchError('MATH',issue+'请保留原式并结束此项。')
+    if(issue&&op.vote!=='keep')throw new WorkbenchError('MATH',issue+'请沿用原式并结束此项。')
     if(op.vote==='approve'){
       const candidate=task.candidate
-      ensure(!placeholderCaption(candidate),'INPUT','旧候选的图注含占位文字，请打回重做或保留原图。')
+      ensure(!placeholderCaption(candidate),'INPUT','旧候选的图注含占位文字，请打回重做或沿用原图。')
       if(candidate.kind==='image'){
         try{candidateFile(home,candidate)}
-        catch{throw new WorkbenchError('STALE','本轮图片或源码已变化或缺失，无法通过。请打回重做，下一轮会保留原图。')}
+        catch{throw new WorkbenchError('STALE','本轮图片或源码已变化或缺失，无法接受。请打回重做，下一轮会沿用原图。')}
       }else if(candidate.kind==='formula')ensure(compileMath(candidate,row(task.id).display)===candidate.tex,'STALE',expired)
       choices[task.id]={mode:'accepted',candidate:graphicOnly(candidate),round:current.number}
       delete state.published

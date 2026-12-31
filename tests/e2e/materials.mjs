@@ -238,8 +238,8 @@ await withWeb({testId,port:17416},async page=>{
     assert.equal(await prompt.count(),0,'upload must not create or send a model prompt')
     assert.equal(uploadCount(),beforeBadSvg+1)
     assert.ok(readdirSync(uploadFolder).filter(name=>name.startsWith('替代图-'))[0].endsWith('.png'),'static SVG must be normalized to PNG')
-    await card('i2').getByRole('button',{name:'通过',exact:true}).click()
-    await card('i2').getByText('已通过',{exact:true}).waitFor()
+    await card('i2').getByRole('button',{name:'接受',exact:true}).click()
+    await card('i2').getByText('已接受',{exact:true}).waitFor()
     // A bad row rejects the whole checklist; after correction, decisions keep their original IDs.
     const partial=join(chat,'规则检查-20261222-142000-4dcf84')
     mkdirSync(partial)

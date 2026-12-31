@@ -13,7 +13,7 @@
 ```markdown
 ### 使用翻译工作台任务
 
-WORKBENCH_SKILL_GITHUB=https://github.com/YanagionSabigi/DSH-translation-workbench/tree/v0.3.7/skills/dsh-translation-workbench
+WORKBENCH_SKILL_GITHUB=https://github.com/YanagionSabigi/DSH-translation-workbench/tree/v0.3.8/skills/dsh-translation-workbench
 
 - 收到工作台提示词时，在本书稿工作区加载 dsh-translation-workbench。已加载即可开始，无需启动 DSH。
 - 缺少技能时，在已有权限内优先使用用户提供的可信本地包 skills/dsh-translation-workbench/。也可从上方已确认的 GitHub 来源下载对应版本的整个技能目录。核对 SKILL.md、agents/openai.yaml 和 LICENSE，用当前 Agent 的技能机制安装并确认能加载。无需构建插件。需要重开会话时说明。

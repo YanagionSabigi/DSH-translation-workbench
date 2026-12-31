@@ -1076,6 +1076,7 @@ test('title page · independent local company and model pairs, exact logo flag a
     assert.equal(await label(role+'模型').inputValue(),'')
     await label(role+'模型').fill('  '+model+'  ')
   }
+  assert.equal(await label('初翻公司').locator('option[value="deepseek"]').innerText(),'深度求索')
   const clipped=await label('初翻公司').evaluate(select=>{
     const style=getComputedStyle(select),canvas=document.createElement('canvas').getContext('2d')
     canvas.font=style.font

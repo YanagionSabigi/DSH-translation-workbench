@@ -14,8 +14,8 @@ import {visualStyles} from './visual-style.ts'
 
 type Props={library:Library,initial?:Material,basis?:Material,version:number,storageKey:string,select:(file:Material)=>void,prepare:(file?:Material)=>void,useBasis:(file:Material)=>void}
 const titles={structure:'全书结构稿',markdown:'Markdown 图文',all:'全书清单',suspects:'仅含可疑项',unknown:'清单范围未确认'}
-const labels={keep:'已接受',edit:'已手改',omit:'已排除',accepted:'已通过'}
-const modelLabels={keep:'模型保留',omit:'模型排除',restore:'模型还原'}
+const labels={keep:'已接受',edit:'已手改',omit:'已排除',accepted:'已接受修改'}
+const modelLabels={keep:'模型已接受',omit:'模型排除',restore:'模型还原'}
 const pageSize=12
 const name=(file:Material)=>editionName(file)+' / '+file.name+' · '+fileDate(file)
 const sourceOrder=(file:Material)=>file.name==='book.json'||file.name==='cache.json'||file.group==='issues'?0:1

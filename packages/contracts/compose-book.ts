@@ -52,7 +52,7 @@ export const titlePageRoles={initial:'初翻',polish:'校润',layout:'排版',co
 export type TitlePageRole=keyof typeof titlePageRoles
 const roles=Object.keys(titlePageRoles) as TitlePageRole[]
 export const titleCompanies={
-  openai:'OpenAI',anthropic:'Anthropic',google:'Google',alibaba:'阿里云',deepseek:'DeepSeek',moonshot:'月之暗面',
+  openai:'OpenAI',anthropic:'Anthropic',google:'Google',alibaba:'阿里云',deepseek:'深度求索',moonshot:'月之暗面',
   bytedance:'字节跳动',zhipu:'智谱',minimax:'MiniMax',baidu:'百度',tencent:'腾讯',xai:'xAI',meta:'Meta',mistral:'Mistral AI',other:'其他',
 } as const
 export type TitleCompany=keyof typeof titleCompanies

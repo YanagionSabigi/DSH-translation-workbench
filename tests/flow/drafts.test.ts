@@ -129,7 +129,7 @@ test('title page assigns each logo by explicit company and keeps independently t
 })
 
 test('title page uses the selected company for each role, including repeated DeepSeek and Gemini credits',()=>{
-  const titlePage:TitlePageChoice={enabled:true,initial:'V4',polish:'Gemini 4',layout:'Gemini 4',cover:'V4',
+  const titlePage:TitlePageChoice={enabled:true,initial:'DeepSeek-V4',polish:'Gemini 4',layout:'Gemini 4',cover:'V4',
     companies:{initial:'deepseek',polish:'google',layout:'google',cover:'deepseek'}}
   const logos='预设配置/输出模板/AI 模型标志（内置-0123456789）'
   for(const format of ['epub','pdf','tex'] as const){
@@ -137,6 +137,8 @@ test('title page uses the selected company for each role, including repeated Dee
     const bindings=[...prompt.matchAll(/(初翻|校润|排版|封面)模型 → `([^`]+)`/gu)].map(m=>[m[1],m[2]])
     assert.deepEqual(bindings,[['初翻',logos+'/deepseek.png'],['校润',logos+'/gemini.png'],
       ['排版',logos+'/gemini.png'],['封面',logos+'/deepseek.png']])
+    assert.match(prompt,/初翻模型「深度求索 · DeepSeek-V4」.*封面模型「深度求索 · V4」/)
+    assert.doesNotMatch(prompt,/模型「DeepSeek · /)
     assert.match(prompt,/等比.*不裁切/)
     assert.doesNotMatch(prompt,/\.svg/)
   }

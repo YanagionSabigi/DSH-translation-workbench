@@ -46,7 +46,7 @@ export function FirstPass({order,model,pending,disabled,filter,pick}:{
       <button type="button" disabled={disabled} aria-pressed={filter==='all'} onClick={()=>pick('all')}>查看全部</button>
       <button type="button" className="quiet" onClick={download}>下载初筛 JSON</button>
     </div>
-    {applied.length>0&&<small>模型保留 {total('keep')}　还原 {total('restore')}　排除 {total('omit')}</small>}
+    {applied.length>0&&<small>模型接受 {total('keep')}　还原 {total('restore')}　排除 {total('omit')}</small>}
   </div>
 }
 

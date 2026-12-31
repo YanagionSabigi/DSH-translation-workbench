@@ -161,14 +161,14 @@ export function Translation({row,candidate,decision,busy,needsVote,translate}:Tr
     {current&&<p><b>现成译文</b>　<span>{current}</span></p>}
     {proposal&&<p><b>{decision?'第 '+decision.round+' 轮建议':'本轮建议'}</b>　<span>{proposal}</span></p>}
     {invalid&&(needsVote||decision?.vote==='approve')&&<p className="v-warn">
-      {decision?'旧建议含占位文字，请撤销该决定后重新核对。':'旧建议含占位文字，请保留现成译文或打回重做。'}
+      {decision?'旧建议含占位文字，请撤销该决定后重新核对。':'旧建议含占位文字，请沿用现成译文或打回重做。'}
     </p>}
     {decision?<div className="v-actions">
-      <strong>{decision.vote==='approve'?'已采用译文建议':'已保留现成译文'}</strong>
+      <strong>{decision.vote==='approve'?'已接受译文建议':'已沿用现成译文'}</strong>
       <button type="button" disabled={busy} onClick={()=>translate(null)}>撤销译文决定</button>
     </div>:needsVote&&<div className="v-actions">
-      <button type="button" disabled={busy} onClick={()=>translate('keep')}>保留现成译文</button>
-      {proposal&&<button type="button" disabled={busy} onClick={()=>translate('approve')}>采用译文建议</button>}
+      <button type="button" disabled={busy} onClick={()=>translate('keep')}>沿用现成译文</button>
+      {proposal&&<button type="button" disabled={busy} onClick={()=>translate('approve')}>接受译文建议</button>}
     </div>}
   </div>
 }
@@ -183,18 +183,18 @@ export function Comparison({library,row,task,busy,decide,keep,editing,setEditing
   const visible=!key||rendered?.key===key&&rendered.visible
   const invalid=placeholderCaption(candidate)
   const done=task.vote==='approve'||task.vote==='keep'
-  const retained=row.kind==='image'?'保留原图':'保留原式'
+  const retained=row.kind==='image'?'沿用原图':'沿用原式'
   return <article className={'v-card v-compare'+(task.vote==='redo'?' is-redo':done&&!needsVote?' is-decided':'')} data-visual-id={row.id}>
     <div className="v-heading">
       <SourceLine row={row}/>
-      <span className={'v-badge '+(done?'v-done':task.vote?'v-suspect':'')}>{task.vote==='keep'?'已'+retained:task.vote==='approve'?'已通过':task.vote?'已打回':'待复核'}</span>
+      <span className={'v-badge '+(done?'v-done':task.vote?'v-suspect':'')}>{task.vote==='keep'?'已'+retained:task.vote==='approve'?'已接受':task.vote?'已打回':'待复核'}</span>
     </div>
     <div className="v-sides">
       <div className="v-panel"><h4>原始 OCR</h4><Proof library={library} row={row}/></div>
       <div className="v-panel v-proposed"><h4>{candidate.kind==='image'&&candidate.origin==='user_upload'?'用户上传':'本轮 AI'}</h4>
         <Proof library={library} row={row} candidate={candidate} onRendered={image=>key&&record({key,visible:hasInk(image)})}/>
         {candidate.kind==='image'&&candidate.origin==='user_upload'&&<small>用户上传替代图 · SHA-256 {candidate.sha}</small>}
-        {invalid&&!task.vote&&<p role="alert" className="v-warn">旧候选的图注含占位文字，请打回重做或保留原图。</p>}
+        {invalid&&!task.vote&&<p role="alert" className="v-warn">旧候选的图注含占位文字，请打回重做或沿用原图。</p>}
         {!visible&&rendered?.key===key&&<p role="alert" className="v-warn">成图为空或无法核验，请打回重做。</p>}
       </div>
     </div>
@@ -207,13 +207,13 @@ export function Comparison({library,row,task,busy,decide,keep,editing,setEditing
       </div>
       {row.editIssue&&task.vote!=='keep'&&<div>
         <p className="v-warn">{row.editIssue}</p>
-        <button type="button" disabled={busy} onClick={keep}>保留原式并结束此项</button>
+        <button type="button" disabled={busy} onClick={keep}>沿用原式并结束此项</button>
       </div>}
       {task.vote&&<button type="button" disabled={busy} onClick={()=>decide(null)}>撤销图文决定</button>}
       {!row.editIssue&&!task.vote&&!editing&&<div className="v-actions">
         <button type="button" disabled={busy} onClick={()=>decide('keep')}>{retained}</button>
         <button type="button" disabled={busy} onClick={()=>setEditing(true)}>打回重做</button>
-        <button type="button" className="primary" disabled={busy||!visible||invalid} onClick={()=>decide('approve')}>通过</button>
+        <button type="button" className="primary" disabled={busy||!visible||invalid} onClick={()=>decide('approve')}>接受</button>
       </div>}
     </div>
     {editing&&<div className="v-response">
