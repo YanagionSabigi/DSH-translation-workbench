@@ -391,7 +391,8 @@ function Contents({result,file,domain,select,library,open,continueWith}:Contents
       {!total&&<small>{category&&!terms.some(t=>t.scope.category_ids?.includes(category))?
         '这个领域暂未收录词条，可切换至其他领域。':'没有匹配的'+(focus?'分歧':'词条')+'。'}</small>}
     </div>
-    {at<0&&<Pager total={total} pageSize={termPageSize} index={current} go={p=>{go(p);pick('')}}/>}
+    {at<0&&<Pager label={focus?'重点分歧页码':'术语表页码'} total={total} pageSize={termPageSize}
+      index={current} disabled={ctx.locked} go={p=>{go(p);pick('')}}/>}
   </>
 }
 

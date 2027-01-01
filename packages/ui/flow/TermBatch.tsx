@@ -89,7 +89,7 @@ function ConfirmTerms({batch,busy,dismiss,approve}:{
       <span>{t.source}{r.source!==t.source&&<small> · {r.source}</small>}</span>
       <span aria-hidden="true">→</span><b>{r.proposal}</b>
     </li>)}</ul>
-    <Pager total={rows.length} index={part} pageSize={termPageSize} go={turn}/>
+    <Pager label="批量通过页码" total={rows.length} index={part} pageSize={termPageSize} disabled={busy} go={turn}/>
     <p>选择将保存在本轮，修订词表需另存。</p>
     <div className="row end wrapRow">
       <button type="button" disabled={busy} onClick={dismiss}>取消</button>

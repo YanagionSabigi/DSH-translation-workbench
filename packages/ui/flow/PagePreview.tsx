@@ -45,7 +45,7 @@ function Sheet({value:v,template,epub,white,article,notes}:Style){
   return <div className="q-proof">
     <div className="q-leaf" style={style} aria-label="模板样张">
       {!epub&&(v.header!=='none'||top)&&<div className="q-running" style={{fontSize:v.headerSize,
-        borderBottom:design?.rule===false||v.header==='none'?'none':undefined}}>
+        borderBottom:magic||design?.rule===false||v.header==='none'?'none':undefined}}>
         {v.header!=='none'&&v.header!=='chapter'&&<span>{title}</span>}
         {v.header!=='none'&&v.header!=='title'&&<span>{chapter}</span>}
         {top&&<span style={{fontSize:v.footerSize,marginLeft:'auto',whiteSpace:'nowrap'}}>{number}</span>}
@@ -118,6 +118,8 @@ function QuoteControls({template,value:v,edit}:{template:Template,value:Typograp
 }
 function PageOptions(props:PreviewProps){
   const {value:v,template,change}=props,print=!props.epub,design=studioDesign(template)
+  const allowTop=!!design||template==='mathemagic'
+  const positionLabel=allowTop?'页码位置':'页脚'
   const [resetKey,reset]=useState(0)
   const [local,expand]=useState(!!v.localFont||!!v.latinFont||!!v.fallbackFonts?.length)
   const edit=(patch:Partial<Typography>)=>change({...v,...patch})
@@ -147,8 +149,8 @@ function PageOptions(props:PreviewProps){
           <label>页眉<select aria-label="页眉" value={v.header} onChange={e=>edit({header:e.target.value as Typography['header']})}>
             {Object.entries(headers).filter(([k])=>k!=='custom').map(([k,n])=><option key={k} value={k}>{n}</option>)}
           </select></label>
-          <label>{design?'页码位置':'页脚'}<select aria-label={design?'页码位置':'页脚'} value={v.folio} onChange={e=>edit({folio:e.target.value as Typography['folio']})}>
-            {Object.entries(folios).filter(([k])=>design||k!=='top').map(([k,n])=><option key={k} value={k}>{n}</option>)}
+          <label>{positionLabel}<select aria-label={positionLabel} value={v.folio} onChange={e=>edit({folio:e.target.value as Typography['folio']})}>
+            {Object.entries(folios).filter(([k])=>allowTop||k!=='top').map(([k,n])=><option key={k} value={k}>{n}</option>)}
           </select></label>
           <div>{v.header!=='none'&&<Scale title="页眉字号" min={6} max={16} value={v.headerSize} onChange={headerSize=>edit({headerSize})}/>}</div>
           <div>{v.folio!=='none'&&<Scale title={v.folio==='top'?'页码字号':'页脚字号'} min={6} max={16} value={v.footerSize} onChange={footerSize=>edit({footerSize})}/>}</div>
