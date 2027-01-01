@@ -164,6 +164,7 @@ test('quick selection is separate from opening a term, survives paging and saves
   await click('确认通过 2 项')
   await page.getByRole('status').filter({hasText:/已通过 2 项/}).waitFor()
   assert.deepEqual(choices(),{t1:{mode:'accept'},t22:{mode:'accept'}})
+  assert.doesNotMatch(await page.locator('.q-glossary').innerText(),/只把路径加入提示词|有未另存决定|引用的是原文件/)
   assert.ok(await first.isDisabled())
   assert.ok(await button('批量通过').isDisabled())
   await checkLayout(u,1280)

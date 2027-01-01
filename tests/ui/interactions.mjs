@@ -2205,7 +2205,7 @@ test('reply · a newly arrived glossary does not switch the edition under a pend
   await u.button('载入第 2 轮答复').waitFor()
 })
 
-test('glossary · reference and extraction controls explain their distinct behavior',async t=>{
+test('glossary · reference and extraction controls work without a separate explanatory row',async t=>{
   const u=await start(t)
   const {b,page,click,button}=u
   await click('术语表')
@@ -2213,7 +2213,7 @@ test('glossary · reference and extraction controls explain their distinct behav
   for(const old of ['作为任务参考','引用原文件','为本书提取术语','采用其余 5 项'])assert.equal(await button(old).count(),0)
   await button('采取余下全部条目（5 项）').waitFor()
   assert.equal(await page.locator('.q-round-status small').innerText(),'','do not repeat a how-to hint beside the round number')
-  assert.match(await page.locator('.q-term-reference-note').innerText(),/只把路径加入提示词，不采用译名/)
+  assert.doesNotMatch(await page.locator('.q-glossary').innerText(),/只把路径加入提示词|不采用译名/)
   await click('选作任务参考词表')
   await page.locator('.q-chip').filter({hasText:b.term.name}).waitFor()
   await click('术语表')

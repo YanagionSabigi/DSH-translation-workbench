@@ -350,7 +350,6 @@ function Contents({result,file,domain,select,library,open,continueWith}:Contents
       {at<0&&!disputes&&file&&!!terms.length&&<button className="quiet q-term-reference" disabled={ctx.locked} onClick={()=>select(file)}>选作任务参考词表<Mini name="arrow"/></button>}
       {choosing&&batch.controls}
     </div>
-    {at<0&&!disputes&&file&&!!terms.length&&<small className="q-term-reference-note">只把路径加入提示词，不采用译名{ctx.decided&&!ctx.state?.published?'；有未另存决定，引用的是原文件':''}。</small>}
     <div ref={list} className={'q-term-list'+(focus?'':' q-pairs')+(at>=0?' q-inspect':'')} key={JSON.stringify([focus,filter,q,at>=0?'detail':current,ctx.filter])}>
       {focus?issues.slice(start,start+termPageSize).map((d,i)=>
         <Issue key={start+i} item={d} indices={groups.get(d)??[]} ctx={ctx} expanded={chosen===String(i)}
