@@ -2,7 +2,7 @@ import {test,type TestContext} from 'node:test'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {createHash,randomUUID} from 'node:crypto'
-import {existsSync,readFileSync,mkdirSync,mkdtempSync,readdirSync,writeFileSync,symlinkSync} from 'node:fs'
+import {existsSync,readFileSync,mkdirSync,mkdtempSync,readdirSync,writeFileSync,symlinkSync,linkSync,unlinkSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 import {previewPage} from '../../packages/core/flow/bundled.ts'
 import {PublicationService} from '../../packages/core/publication.ts'
@@ -98,6 +98,17 @@ test('template previews are an exact allowlist of offline reference pages',()=>{
     assert.throws(()=>previewPage(key),/未找到/)
 })
 
+test('a pnpm hard link to a verified bundled reference page is readable',()=>{
+  const root=resolve('.local/tmp')
+  mkdirSync(root,{recursive:true})
+  const link=join(root,randomUUID()+'.webp')
+  linkSync(resolve('packages/core/flow/templates/preview/epub.webp'),link)
+  try{
+    const page=Buffer.from(previewPage('epub.webp').split(',')[1],'base64')
+    assert.equal(sha(page),files.preview['epub.webp'])
+  }finally{unlinkSync(link)}
+})
+
 test('note shapes and superscripting round-trip independently through layout, checking and quick output',()=>{
   for(const [noteMarker,example] of [['number','1'],['bracket','[1]'],['circle','①'],['han','（一）']]){
     for(const noteSuperscript of [true,false]){
@@ -134,6 +145,7 @@ test('native presets keep the reference typography, direct and custom outputs se
     assert.ok(text.includes((article?'article/':'book/')+(white?'violet.tex':'violet-warm.tex')))
     assert.ok(text.includes(article?'单栏目录':'双栏目录'))
     assert.match(text,/紫色题签/)
+    assert.match(text,/LICENSE.*NOTICE/)
     assert.doesNotMatch(text,/Legacy|引文字号|#614698/)
     const adjusted=composeBookPrompt({...print,style:{...style,preset:false,variant:'violet'}},paths)
     assert.ok(adjusted.includes(white?'white.tex':'main.tex'))

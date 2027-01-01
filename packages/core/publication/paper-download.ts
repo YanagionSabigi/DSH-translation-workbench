@@ -6,7 +6,7 @@ import {paperId,type PaperId,type PaperState} from '../../contracts/paper.ts'
 import {publicGet,requestUrl} from './paper-http.ts'
 
 export type Getter=typeof publicGet
-export type SourceFiles={bytes:Buffer,extension:'.tar.gz'|'.tar'|'.tex'|'.tex.gz',texts:{name:string,data:Uint8Array}[]}
+export type SourceFiles={bytes:Buffer,partial?:boolean,extension:'.tar.gz'|'.tar'|'.tex'|'.tex.gz',texts:{name:string,data:Uint8Array}[]}
 export type PaperFiles={pdf:Buffer,source?:SourceFiles,notice?:string}
 type Progress=(stage:PaperState['state'])=>void
 const offline='下载失败，请检查网络或稍后重试。也可以直接导入本地 PDF。'
@@ -46,20 +46,24 @@ async function sourceFiles(bytes:Buffer):Promise<SourceFiles>{
     return {bytes,extension:gz?'.tex.gz':'.tex',texts:gz?[{name:'main.tex',data}]:[]}
   }
   const seen=new Set<string>()
-  let count=0,characters=0
+  let count=0,characters=0,skipped=false
   const entries=await unpackTar(data,{strict:true,filter:header=>{
     ensure(++count<=4096,'PAPER_TEX','TeX 源文件包的条目过多。')
     const name=header.name.replace(/^(\.\/)+/,'')
-    if(header.type!=='file'||!safeTextPath(name)||seen.has(name.toLowerCase()))return false
+    if(header.type!=='file'||!header.size||!/\.tex$/i.test(name))return false
+    // The original archive and its optional readable copies have separate limits.
+    if(!safeTextPath(name)||seen.has(name.toLowerCase())||seen.size>=512||characters+header.size>24*1024**2){
+      skipped=true
+      return false
+    }
     seen.add(name.toLowerCase())
     characters+=header.size
-    ensure(seen.size<=512&&characters<=24*1024**2,'PAPER_TEX','TeX 源文件过大。')
     return true
   }})
   const texts=entries.flatMap(({header,data})=>data?.length&&!data.includes(0)
     ?[{name:header.name.replace(/^(\.\/)+/,''),data}]:[])
-  ensure(texts.length,'PAPER_TEX',noTex)
-  return {bytes,extension:gz?'.tar.gz':'.tar',texts}
+  ensure(texts.length||skipped,'PAPER_TEX',noTex)
+  return {bytes,extension:gz?'.tar.gz':'.tar',texts,partial:skipped||texts.length!==seen.size}
 }
 
 function openLocations(bytes:Buffer,code:string){
@@ -91,7 +95,8 @@ export async function downloadPaper(ref:PaperId,signal:AbortSignal,progress:Prog
       try{
         const reply=await get('https://arxiv.org/src/'+code,'source',signal,'arxiv')
         if([401,403,404,410,451].includes(reply.status))return {pdf,notice:'TeX 源文件未开放下载，已保留 PDF。'}
-        return {pdf,source:await sourceFiles(checked(reply))}
+        const source=await sourceFiles(checked(reply))
+        return source.partial?{pdf,source,notice:'已保留 PDF 和原始 TeX 源码包，部分文件未单独展开。'}:{pdf,source}
       }catch(error){
         if(signal.aborted){
           if(signal.reason?.name==='TimeoutError')return {pdf,notice:'TeX 下载超时，已保留 PDF。'}

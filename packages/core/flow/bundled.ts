@@ -23,7 +23,8 @@ export function previewPage(key:unknown){
   ensure(typeof key==='string'&&Object.hasOwn(pages,key),'TEMPLATE','未找到对应的模板参考页。')
   const path=join(archive,'preview',key)
   const stat=lstatSync(path,{throwIfNoEntry:false})
-  ensure(stat?.isFile()&&stat.nlink===1&&stat.size<=180*1024,'TEMPLATE','模板参考页不可用。')
+  // pnpm may hard-link bundled assets. Verify the bytes against the shipped digest.
+  ensure(stat?.isFile()&&stat.size<=180*1024,'TEMPLATE','模板参考页不可用。')
   const bytes=readFileSync(path)
   ensure(sha(bytes)===pages[key],'TEMPLATE','模板参考页校验失败。')
   return 'data:image/webp;base64,'+bytes.toString('base64')

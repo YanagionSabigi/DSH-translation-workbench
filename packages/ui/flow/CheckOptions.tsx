@@ -16,6 +16,7 @@ function ModeSelect({choices,label,value,disabled,change}:{
   </select>
 }
 
+const layoutMarkers:Choices={template:['跟随模板',''],...policies.noteMarker}
 export function LayoutSettings({value,change}:{value:Options,change:(value:Options)=>void}){
   return <details className="q-fold q-layout-specs">
     <summary>规格设置</summary>
@@ -28,10 +29,15 @@ export function LayoutSettings({value,change}:{value:Options,change:(value:Optio
         </label>
       })}
       <label>注释符号
-        <ModeSelect choices={policies.noteMarker} label="注释符号"
-          value={value.fields.notes.includes('noteMarker')?value.modes.noteMarker:'source'}
-          change={mode=>change({...value,modes:{...value.modes,noteMarker:mode},
-            fields:{...value.fields,notes:[...value.fields.notes.filter(k=>k!=='noteMarker'),...(mode==='source'?[]:['noteMarker'])]}})}/>
+        <ModeSelect choices={layoutMarkers} label="注释符号"
+          value={value.fields.notes.includes('noteMarker')?value.modes.noteMarker:'template'}
+          change={mode=>{
+            const notes=value.fields.notes.filter(k=>k!=='noteMarker')
+            if(mode!=='template')notes.push('noteMarker')
+            const noteMarker=mode==='template'?'source':mode
+            change({...value,modes:{...value.modes,noteMarker},fields:{...value.fields,notes},
+              noteSuperscript:noteMarker==='source'?undefined:value.noteSuperscript})
+          }}/>
       </label>
       <MarkerPosition value={value} change={change}/>
     </div>

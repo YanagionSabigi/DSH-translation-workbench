@@ -2,10 +2,10 @@ import type {PaperId,PaperInfo} from '../../contracts/paper.ts'
 import type {PaperFiles} from './paper-download.ts'
 import {createHash} from 'node:crypto'
 import type {ProjectShelf} from '../flow/shelf.ts'
-import {constants,copyFileSync,lstatSync,mkdirSync,writeFileSync} from 'node:fs'
+import {constants,closeSync,copyFileSync,fstatSync,lstatSync,mkdirSync,openSync,rmdirSync,unlinkSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {regular,digest,readPart} from '../files.ts'
-import {ensure,id as editionId} from '../../contracts/index.ts'
+import {ensure,WorkbenchError,id as editionId} from '../../contracts/index.ts'
 import {blockBytes,type Edition,type PublicationRequest} from '../../contracts/publication.ts'
 import type {EditionStore} from './store.ts'
 
@@ -52,25 +52,49 @@ export class EditionTransfers {
       'DOI-'+ref.code.replace(/[^A-Za-z0-9_.-]/g,'-').slice(0,56)+'-'+sha(Buffer.from(ref.code)).slice(0,8)
     const name=stem+'.pdf',size=files.pdf.length
     const dir=join(this.root,editionId.parse(id)),path=join(dir,'input.pdf')
-    mkdirSync(dir)
-    writeFileSync(path,files.pdf,{flag:'wx'})
-    this.shelf.reserve(id,name)
-    this.shelf.original(id,path,name)
-    const paper:PaperInfo={...ref,notice:files.notice}
-    if(files.source){
-      const filename=stem+files.source.extension
+    const db=this.store.db
+    // A failed registration must not hide a copied original from the shelf's index.
+    // Only clean up the internal staging file created here, never the user's project.
+    db.exec('BEGIN IMMEDIATE')
+    let created=false,staging:{dev:bigint,ino:bigint}|undefined
+    try{
+      mkdirSync(dir)
+      created=true
+      const fd=openSync(path,'wx')
       try{
-        this.shelf.originalTex(id,filename,files.source.bytes)
-        paper.source=filename
-        paper.sourceHash=sha(files.source.bytes)
-        paper.sourceSize=files.source.bytes.length
-        if(files.source.texts.length)this.shelf.readableTex(id,files.source.texts)
-        paper.texCount=files.source.texts.length||1
-      }catch{
-        paper.notice=paper.source?'已下载 PDF 和原始 TeX，部分 TeX 文本未能展开。':'已下载 PDF，TeX 源文件保存失败。请检查目录及剩余空间。'
+        staging=fstatSync(fd,{bigint:true})
+        writeFileSync(fd,files.pdf)
+      }finally{closeSync(fd)}
+      this.shelf.reserve(id,name)
+      this.shelf.original(id,path,name)
+      const paper:PaperInfo={...ref,notice:files.notice}
+      if(files.source){
+        const filename=stem+files.source.extension
+        try{
+          this.shelf.originalTex(id,filename,files.source.bytes)
+          paper.source=filename
+          paper.sourceHash=sha(files.source.bytes)
+          paper.sourceSize=files.source.bytes.length
+          if(files.source.texts.length)this.shelf.readableTex(id,files.source.texts)
+          paper.texCount=files.source.extension==='.tex'?1:files.source.texts.length
+        }catch{
+          paper.notice=paper.source?'已下载 PDF 和原始 TeX，部分 TeX 文本未能展开。':'已下载 PDF，TeX 源文件保存失败。请检查目录及剩余空间。'
+        }
       }
+      const job=this.store.save({id,name,paper,intent:'quick',size,received:size,sha256:sha(files.pdf),updated:0,state:'uploading'})
+      db.exec('COMMIT')
+      return job
+    }catch{
+      if(db.isTransaction)db.exec('ROLLBACK')
+      try{
+        if(created&&lstatSync(dir,{throwIfNoEntry:false})?.isDirectory()){
+          const file=lstatSync(path,{bigint:true,throwIfNoEntry:false})
+          if(staging&&file?.isFile()&&file.nlink===1n&&file.dev===staging.dev&&file.ino===staging.ino)unlinkSync(path)
+          rmdirSync(dir)
+        }
+      }catch{/* Leave locked files and unexpected contents untouched. */}
+      throw new WorkbenchError('PAPER_SAVE','论文保存失败，请检查目录权限和剩余空间后重试。')
     }
-    return this.store.save({id,name,paper,intent:'quick',size,received:size,sha256:sha(files.pdf),updated:0,state:'uploading'})
   }
 
   indexed(req:Extract<PublicationRequest,{command:'indexed'}>){

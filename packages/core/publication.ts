@@ -102,10 +102,10 @@ export class PublicationService {
     })
   }
 
-  paper(raw:unknown){
+  paper(raw:unknown,binding:string){
     ensure(!this.closing&&this.shelf,'SESSION','请先打开当前工作区。')
     this.shelf.workspace()
-    return this.papers.dispatch(raw)
+    return this.papers.dispatch(raw,binding)
   }
 
   workshop(raw:unknown){

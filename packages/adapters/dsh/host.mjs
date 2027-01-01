@@ -162,7 +162,7 @@ export default class WorkbenchHost extends TypertRemoteService {
     return this.route.run({path,session,target,reasoningEffort},()=>{
       if(req.type==='workspace.v1')return {...workspace,live:this.engine.live,...target,books:publisher.index()}
       if(req?.type==='book-material.v1')return publisher.materials(req)
-      if(req?.type==='paper.v1')return publisher.paper(req)
+      if(req?.type==='paper.v1')return publisher.paper(req,workspace.binding)
       if(req?.type==='workshop.v1')return publisher.workshop(req)
       if(req?.type==='book-draft.v1')return publisher.prepareDraft(req)
       if(req?.type==='flow.v1')return publisher.books.dispatch(req)

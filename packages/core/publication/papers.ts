@@ -4,7 +4,7 @@ import {downloadPaper,type PaperFiles,type Getter} from './paper-download.ts'
 import type {EditionStore} from './store.ts'
 import type {EditionTransfers} from './transfers.ts'
 
-type Pending={id:string,ref:PaperId,controller:AbortController,expires:NodeJS.Timeout,
+type Pending={id:string,binding:string,ref:PaperId,controller:AbortController,expires:NodeJS.Timeout,
   state:PaperState['state'],result?:PaperFiles,error?:WorkbenchError}
 
 // Keep at most one bounded download in memory in this workspace. The final save is
@@ -27,9 +27,9 @@ export class Papers{
     previous.controller.abort()
     this.current=undefined
   }
-  private start(id:string,ref:PaperId){
+  private start(id:string,ref:PaperId,binding:string){
     const controller=new AbortController()
-    const pending:Pending={id,ref,controller,state:'metadata',
+    const pending:Pending={id,ref,binding,controller,state:'metadata',
       expires:setTimeout(()=>{if(this.current===pending)this.close()},180_000).unref()}
     this.current=pending
     const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(120_000)])
@@ -43,7 +43,8 @@ export class Papers{
     })
     return pending
   }
-  dispatch(raw:unknown):PaperState{
+  dispatch(raw:unknown,binding:string):PaperState{
+    ensure(typeof binding==='string'&&binding,'SESSION','请重新确认当前会话。')
     const req=paperRequest.parse(raw)
     const {id,command}=req
     const ref=req.command==='begin'?paperId(req.identifier):undefined
@@ -54,6 +55,7 @@ export class Papers{
       return {state:'saved'}
     }
     let current=this.current
+    if(current?.id===id)ensure(current.binding===binding,'SESSION','请回到发起下载的会话继续。')
     if(command==='cancel'){
       if(current?.id===id)this.close()
       return {state:'cancelled'}
@@ -61,7 +63,7 @@ export class Papers{
     if(command==='begin'&&ref){
       if(current?.error&&current.id!==id){this.close();current=undefined}
       ensure(!current||current.id===id,'BUSY','当前项目区已有一篇论文正在导入，请稍后重试。')
-      current??=this.start(id,ref)
+      current??=this.start(id,ref,binding)
       ensure(matches(current.ref),'REUSED','这个任务号已绑定另一篇论文。')
     }
     ensure(current?.id===id,'PAPER_EXPIRED','下载任务已取消或过期，请重新导入。')

@@ -5,6 +5,8 @@ import {mkdirSync,mkdtempSync,existsSync,readdirSync,readFileSync,writeFileSync}
 import {resolve,join} from 'node:path'
 import {gzipSync} from 'node:zlib'
 import {setTimeout as delay} from 'node:timers/promises'
+import {EditionStore} from '../../packages/core/publication/store.ts'
+import {ProjectShelf} from '../../packages/core/flow/shelf.ts'
 import {PublicationService} from '../../packages/core/publication.ts'
 import {composeBookPrompt} from '../../packages/contracts/compose-book.ts'
 import type {Getter} from '../../packages/core/publication/paper-download.ts'
@@ -19,7 +21,7 @@ function fixture(t:TestContext,load:Getter){
   const service=new PublicationService(join(dir,'store'),resolve('workers/pdf_epub.py'),{live:false},undefined,cwd,load)
   t.after(()=>service.close())
   const id=randomUUID()
-  const send=(command:string,patch={})=>service.paper({type:'paper.v1',command,id,...patch})
+  const send=(command:string,patch={})=>service.paper({type:'paper.v1',command,id,...patch},'session-A')
   const request={identifier:'arXiv:2201.00012v2'}
   const begin=()=>send('begin',request)
   async function ready(){
@@ -31,6 +33,18 @@ function fixture(t:TestContext,load:Getter){
   }
   return {root,cwd,service,request,send,begin,ready,id}
 }
+test('a second session in the same workspace cannot drive or cancel a pending paper',async t=>{
+  const {root,service,request,begin,ready,id,send}=fixture(t,async(_,kind)=>({status:200,body:kind==='pdf'?pdf:tex}))
+  begin()
+  await ready()
+  for(const command of ['begin','poll','save','cancel']){
+    const req={type:'paper.v1',command,id,...(command==='begin'?request:{})}
+    assert.throws(()=>service.paper(req,'session-B'),/会话/)
+  }
+  assert.equal(send('poll').state,'ready')
+  assert.ok(!existsSync(root)||readdirSync(root).length===0)
+  assert.equal(send('save').state,'saved')
+})
 test('downloads stay out of the workspace until the bound tab saves, originals are immutable and import is idempotent',async t=>{
   let count=0
   const zip=gzipSync(tex)
@@ -68,6 +82,23 @@ test('downloads stay out of the workspace until the bound tab saves, originals a
   assert.doesNotMatch(text,/documentclass/)
   writeFileSync(join(cwd,target.originalTex),'changed')
   assert.equal(service.prepareDraft(req).originalTex,undefined)
+})
+test('an interrupted PDF copy or database save rolls back registration and can be retried',async t=>{
+  for(const failure of ['copy','register']){
+    const {root,begin,ready,send,service}=fixture(t,async(_,kind)=>({status:200,body:kind==='pdf'?pdf:tex}))
+    begin()
+    await ready()
+    const fail=()=>{throw Object.assign(new Error('out of space'),{code:'ENOSPC'})}
+    const fault=failure==='copy'?t.mock.method(ProjectShelf.prototype,'original',fail):
+      t.mock.method(EditionStore.prototype,'save',fail)
+    assert.throws(()=>send('save'),/out of space|空间|保存失败/)
+    fault.mock.restore()
+    const kept=service.index()
+    assert.equal(kept.length,failure==='copy'?0:1)
+    assert.equal(send('save').state,'saved')
+    assert.ok(readdirSync(root).some(name=>existsSync(join(root,name,'源文件','arXiv-2201.00012v2.pdf'))))
+    if(kept.length)assert.equal(service.index()[0].key,kept[0].key)
+  }
 })
 test('interrupted transfers never reserve a project or commit after cancellation',async t=>{
   const gate=Promise.withResolvers<void>()

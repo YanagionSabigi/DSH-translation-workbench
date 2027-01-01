@@ -36,6 +36,16 @@ test('a single arXiv import keeps both versioned originals and readable TeX sour
   }
 })
 
+test('the untouched TeX archive survives unusual names and bounded readable copies',async()=>{
+  for(const files of [['paper,final.tex','paper@revision.tex'],Array.from({length:513},(_,i)=>i+'.tex')]){
+    const src=gzipSync(await packTar(files.map(name=>({header:{name,size:tex.length},body:tex}))))
+    const data=await get(async(_,kind)=>({status:200,body:kind==='pdf'?pdf:src}))
+    assert.ok(data.source)
+    assert.deepEqual(data.source.bytes,src)
+    assert.equal(data.source.texts.length,files.length===2?0:512)
+    assert.match(data.notice!,/原始.*未.*展开/)
+  }
+})
 test('valid PDF survives unavailable, malformed and PDF-only submissions without treating them as TeX',async()=>{
   for(const [status,raw] of [[403,html],[404,html],[200,pdf],[200,html],[200,gzipSync(pdf)],[200,Buffer.from([31,139,0])]] as const){
     const answer=await get(async(_,kind)=>kind==='pdf'?{status:200,body:pdf}:{status,body:raw})
