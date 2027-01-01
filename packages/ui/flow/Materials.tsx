@@ -52,14 +52,11 @@ export function AddFile({library:l,type,done}:{library:Library,type:UploadType,d
 export function Thumbnail({library,item,alt,onRendered}:{library:Library,item:Material,alt:string,
   onRendered?:(image:HTMLImageElement)=>void}){
   const [url,set]=useState(''),[error,warn]=useState('')
-  const [level,zoom]=useState(0),[width,size]=useState(0)
-  const viewport=useRef<HTMLDivElement>(null),fit=useRef(1)
-  const center=useRef<{x:number,y:number}>()
   const box=useRef<HTMLDivElement>(null)
   useEffect(()=>{
     const ctl=new AbortController()
     let link=''
-    set('');warn('');zoom(0);size(0);center.current=undefined
+    set('');warn('')
     const observer=new IntersectionObserver(entries=>{
       if(!entries.some(e=>e.isIntersecting)||ctl.signal.aborted)return
       observer.disconnect()
@@ -70,6 +67,20 @@ export function Thumbnail({library,item,alt,onRendered}:{library:Library,item:Ma
     if(box.current)observer.observe(box.current)
     return ()=>{observer.disconnect();ctl.abort();if(link)URL.revokeObjectURL(link)}
   },[library.preview,item.key])
+  const fail=()=>{warn('图片无法显示');set('')}
+  return <div className="q-thumb" ref={box}>
+    {!url?<small title={error}>{error?'无法预览':'载入中…'}</small>:item.group==='proof'?
+      <ZoomImage key={url} {...{url,alt,onRendered}} onError={fail}/>:
+      <img src={url} alt={alt} onLoad={e=>onRendered?.(e.currentTarget)} onError={fail}/>}
+  </div>
+}
+
+// Use the same center-preserving steps for proof images and typeset formulas.
+export function ZoomImage({url,alt,displayWidth,onRendered,onError}:{url:string,alt:string,displayWidth?:number,
+  onRendered?:(image:HTMLImageElement)=>void,onError?:()=>void}){
+  const [level,zoom]=useState(0),[width,size]=useState(0)
+  const viewport=useRef<HTMLSpanElement>(null),fit=useRef(1)
+  const center=useRef<{x:number,y:number}>()
   function resize(action:'in'|'out'){
     const view=viewport.current,img=view?.querySelector('img')
     if(!view||!img||!width)return
@@ -85,22 +96,18 @@ export function Thumbnail({library,item,alt,onRendered}:{library:Library,item:Ma
     view.scrollLeft=point.x*view.scrollWidth-view.clientWidth/2
     view.scrollTop=point.y*view.scrollHeight-view.clientHeight/2
   },[level])
-  const image=url&&<img src={url} alt={alt} style={level&&width?{width:width*level}:undefined}
-    onLoad={e=>{size(e.currentTarget.naturalWidth);onRendered?.(e.currentTarget)}}
-    onError={()=>{warn('图片无法显示');set('')}}/>
-  return <div className="q-thumb" ref={box}>
-    {image?item.group==='proof'?<>
-      <div className="q-zoom-tools" role="group" aria-label={'图片缩放 '+alt}>
-        <button className="quiet" type="button" title="缩小" aria-label={'缩小'+alt} disabled={!level}
-          onClick={()=>resize('out')}><Mini name="zoomOut"/></button>
-        <button className="quiet" type="button" aria-label={'适应窗口'+alt} disabled={!level} onClick={()=>zoom(0)}>适应窗口</button>
-        <button className="quiet" type="button" title="放大" aria-label={'放大'+alt} disabled={!width||level===3}
-          onClick={()=>resize('in')}><Mini name="zoomIn"/></button>
-      </div>
-      <div ref={viewport} className={'q-zoom'+(level?' is-zoomed':'')}>{image}</div>
-    </>:image:
-      <small title={error}>{error?'无法预览':'载入中…'}</small>}
-  </div>
+  const image=<img src={url} alt={alt} style={{width:level&&width?width*level:displayWidth}}
+    onLoad={e=>{size(displayWidth??e.currentTarget.naturalWidth);onRendered?.(e.currentTarget)}} onError={onError}/>
+  return <>
+    <span className="q-zoom-tools" role="group" aria-label={(displayWidth?'公式缩放 ':'图片缩放 ')+alt}>
+      <button className="quiet" type="button" title="缩小" aria-label={'缩小'+alt} disabled={!level}
+        onClick={()=>resize('out')}><Mini name="zoomOut"/></button>
+      <button className="quiet" type="button" aria-label={'适应窗口'+alt} disabled={!level} onClick={()=>zoom(0)}>适应窗口</button>
+      <button className="quiet" type="button" title="放大" aria-label={'放大'+alt} disabled={!width||level===3}
+        onClick={()=>resize('in')}><Mini name="zoomIn"/></button>
+    </span>
+    <span ref={viewport} className={'q-zoom'+(level?' is-zoomed':'')}>{image}</span>
+  </>
 }
 
 type PageProps={total:number,index:number,pageSize:number,go:(i:number)=>void,disabled?:boolean}

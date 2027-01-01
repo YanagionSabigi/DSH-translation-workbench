@@ -1,5 +1,6 @@
 import React,{useEffect,useState} from 'react'
 import type {Note,Unit} from '../../contracts/flow.ts'
+import {ReviewSnippet,ReviewText} from './ReviewMarkup.tsx'
 import {Locate} from './Manuscript.tsx'
 import {Diff,useBook,usePage,Pager,useOffset,useDirectory} from './shell.tsx'
 
@@ -27,18 +28,20 @@ function NoteCard({n}:{n:Note}){
   }
   return <article className="flow-note">
     <div className="row spread wrapRow"><b>{n.reader}</b><small>{n.chapter}　{style}</small></div>
-    <blockquote className={n.source==='weread'?'wave':''}>{n.quote}</blockquote>
-    <p className="copy">{n.body}</p>
-    {n.uncertain&&<small>蓝色候选 · 接口未返回线型</small>}
-    {n.suggestion&&<p>读者建议　{n.suggestion}</p>}
-    {n.reason&&<small>{n.reason}</small>}
+    <div className="q-chat-group"><div className="q-speech">
+      <blockquote className={n.source==='weread'?'wave':''}><ReviewText text={n.quote}/></blockquote>
+      {n.body&&<p className="copy"><ReviewText text={n.body}/></p>}
+      {n.uncertain&&<small>蓝色候选 · 接口未返回线型</small>}
+      {n.suggestion&&<p>读者建议　<ReviewText text={n.suggestion}/></p>}
+      {n.reason&&<small><ReviewText text={n.reason}/></small>}
+    </div></div>
     <div className="flow-actions">
       <button disabled={editing} onClick={()=>expand(!show)}>{show?'收起对照':waiting?'核对位置':'对照原文和译稿'}</button>
       {!closed&&!editing&&<button disabled={busy} onClick={()=>void commit({command:'resolve',note:n.id,action:'keep'})}>保留当前稿</button>}
     </div>
     {show&&<>
       {waiting&&<>
-        {n.before.length>0&&<blockquote>阅读时的文字　{n.before.join('\n')}</blockquote>}
+        {n.before.length>0&&<blockquote>阅读时的文字　<ReviewText text={n.before.join('\n')}/></blockquote>}
         <form className="row" onSubmit={e=>{e.preventDefault();turn(0);look(q.trim())}}>
           <input aria-label="定位关键词" value={q} maxLength={96} onChange={e=>search(e.target.value)} placeholder="输入片段查找位置"/>
           <button>查找对应段</button>
@@ -46,8 +49,8 @@ function NoteCard({n}:{n:Note}){
       </>}
       {rows&&rows.count>rows.rows.length&&<Pager count={rows.count} offset={offset} size={rows.rows.length} turn={turn}/>}
       {rows?.rows.map(u=><section className="flow-box stack" key={u.id}>
-        <div><small>第 {u.no} 段　·　原文提示</small><p className="copy">{u.source}</p></div>
-        <div><small>当前稿</small><p className="copy">{u.target}</p></div>
+        <div><small>第 {u.no} 段　·　原文提示</small><p className="copy"><ReviewText text={u.source}/></p></div>
+        <div><small>当前稿</small><p className="copy"><ReviewText text={u.target}/></p></div>
         {waiting&&<button disabled={busy} onClick={()=>void commit({command:'resolve',note:n.id,action:'bind',unit:u.id})}>确认关联第 {u.no} 段</button>}
       </section>)}
       {!closed&&!waiting&&single?.keep&&<Locate unit={single.id} page={single.page} formula={single.kind==='formula'}/>}
@@ -92,7 +95,7 @@ export function Notes(){
           {page.rows.map((n,i)=><button key={n.id} className="q-item" disabled={busy} aria-pressed={n.id===id}
             aria-label={'查看第 '+(offset+i+1)+' 条意见'} onClick={()=>show(n.id)}>
             <small>{n.reader} · {n.state==='superseded'?'历史意见':filters[n.state]}</small>
-            <b>{n.body||n.quote}</b>{n.body&&<span>{n.quote}</span>}
+            <b><ReviewSnippet text={n.body||n.quote}/></b>{n.body&&<span><ReviewSnippet text={n.quote}/></span>}
           </button>)}
         </div>
       </>}

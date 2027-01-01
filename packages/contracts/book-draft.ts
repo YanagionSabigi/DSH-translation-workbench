@@ -1,5 +1,6 @@
 import {z} from 'zod'
 import {id,sha,version} from './index.ts'
+import type {Reference} from './workshop.ts'
 import {trialPages} from './flow.ts'
 
 export const domains={general:'通用',math:'数学',economics:'经济学',marxism:'马克思主义'} as const
@@ -32,7 +33,8 @@ export const draftRequest=z.strictObject({
   stage:z.enum(Object.keys(taskNames) as Stage[]).optional(),
   basis:sha.optional(),lexicon:sha.optional(),attachment:sha.optional(),cover:sha.optional(),
   pages:trialPages.optional(),
-  domain:domainId.optional(),
+  domain:domainId.optional(),customModule:sha.optional(),
+  memories:z.array(sha).min(1).max(16).refine(v=>new Set(v).size===v.length).optional(),
   template:z.enum(Object.keys(templates) as Template[]).optional(),
   logos:z.boolean().optional(),
 })
@@ -43,5 +45,6 @@ export type DraftFiles={
   guide?:string, edition?:string, basis?:string, lexicon?:string, attachment?:string, cover?:string,
   reviewedGlossary?:string,reviewedVectors?:true,reviewedVectorManifest?:string,
   attachmentKind?:'pdf'|'weread'|'zotero'|'issues',
+  customModule?:Reference,memories?:Reference[],
   domain?:string, template?:string, logos?:string, extractedPages?:string, external?:boolean,
 }

@@ -1,8 +1,8 @@
 const splitter=new Intl.Segmenter('zh',{granularity:'grapheme'})
-const split=(s:string)=>Array.from(splitter.segment(s),x=>x.segment)
+export const graphemes=(s:string)=>Array.from(splitter.segment(s),x=>x.segment)
 
 export function difference(before: string, after: string) {
-  return changedMiddle(split(before),split(after))
+  return changedMiddle(graphemes(before),graphemes(after))
 }
 
 function changedMiddle(a:string[],b:string[]) {
@@ -51,9 +51,9 @@ function longEdits(a:string[],b:string[]):Chunk[]|undefined {
 }
 
 /** LCS for short passages. Retain whole graphemes, even in the large rewrite fallback. */
-export function compare(before:string,after:string):Chunk[] {
+export function compare(before:string,after:string,units=graphemes):Chunk[] {
   if(before===after) return [{kind:'equal',text:before}]
-  const a = split(before), b = split(after)
+  const a = units(before), b = units(after)
   const out:Chunk[] = []
   function append(kind:Chunk['kind'],text:string) {
     if(!text) return

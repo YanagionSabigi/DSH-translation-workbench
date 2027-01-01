@@ -6,6 +6,7 @@ import {needsTranslation,type ScreenChoice,type ScreenFinding,type VisualOperati
 import {DraftResult,useFillDraft,type Receipt} from './Draft.tsx'
 import {AddFile,PagePicker,Pager} from './Materials.tsx'
 import {editionName,fileDate,message,type Library} from './library.ts'
+import {ReviewText,Speech} from './ReviewMarkup.tsx'
 import {Comparison,evidenceText,FormulaEditor,Proof,SourceLine,Translation} from './VisualContent.tsx'
 import {FirstPass,ScreenLabel,ScreenPanel,screenGroup} from './VisualScreen.tsx'
 import {startView,useReadingPosition,useVisualProgress,useVisualReply,type Selection} from './visual-progress.ts'
@@ -127,15 +128,15 @@ function Item({library,row,model,task,issue,finding,decision,undoTranslation,val
       </span>
     </div>
     <Proof library={library} row={row} manual={value?.mode==='edit'?value:undefined} candidate={value?.mode==='accepted'?value.candidate:model?.mode==='restore'?model.candidate:undefined}/>
-    {model?<div className="v-screen-label"><span>{evidenceText(model.reason)}</span></div>:
+    {model?<div className="v-screen-label"><span><ReviewText text={evidenceText(model.reason)??''}/></span></div>:
       !value&&finding&&<ScreenLabel finding={finding}/>}
     {!value&&issue&&<p className="v-warn">{issue}</p>}
     <Translation {...{row,decision,busy}} translate={undoTranslation}/>
     {changed&&<details><summary>查看原始 OCR</summary><Proof library={library} row={row}/></details>}
     {value?.mode==='omit'?<p className="v-warn">已标记从副本删除。原图和清单编号保留，请复核图号与正文引用。</p>:
-      !model&&(reason||suggestion)&&<div className={row.suspect&&!changed?'v-reason':'v-detail'}>
-        {reason&&<p>{reason}</p>}
-        {suggestion&&<small>{suggestion}</small>}
+      !model&&(reason||suggestion)&&<div className="q-chat-group">
+        {reason&&<Speech label="核对依据" text={reason}/>}
+        {suggestion&&<Speech label="AI 建议" text={suggestion} reply/>}
       </div>}
     <div className="v-foot">
       {!value&&!model&&<label className="q-tick" title={row.editIssue??(!available?'缺少原图或公式，暂不能请求修改':undefined)}>

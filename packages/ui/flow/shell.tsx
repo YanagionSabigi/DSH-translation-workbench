@@ -1,7 +1,7 @@
 import React,{createContext,useContext,useEffect,useLayoutEffect,useMemo,useRef,useState,type DependencyList} from 'react'
 import type {Flow,FlowView,FlowAction} from '../../contracts/flow.ts'
 import type {Studio} from '../../contracts/studio.ts'
-import {compare} from '../reading.ts'
+import {TextDiff} from './ReviewMarkup.tsx'
 
 export const labels={overview:'项目概览',source:'书稿',rules:'规则',terms:'术语与人名',translate:'初翻',read:'阅读批注',review:'反馈审校',layout:'排版',publish:'检查与导出',history:'记录'}
 export type Stage=keyof typeof labels
@@ -65,13 +65,7 @@ export function Pager({count,offset,size,turn}:{count:number,offset:number,size:
     </div>}</div>
 }
 export function Diff({before,after}:{before:string,after:string}){
-  const chunks=compare(before,after)
-  return <div className="diff">
-    <div><small>{before?'修改前':'尚无译稿'}</small><p className="copy">
-      {chunks.map((c,i)=>c.kind==='remove'?<del key={i}>{c.text}</del>:c.kind==='equal'?c.text:null)}</p></div>
-    <div><small>{before?'修改后':'初翻候选'}</small><p className="copy">
-      {chunks.map((c,i)=>c.kind==='add'?<ins key={i}>{c.text}</ins>:c.kind==='equal'?c.text:null)}</p></div>
-  </div>
+  return <TextDiff before={before} after={after} first={before?'修改前':'尚无译稿'} last={before?'修改后':'初翻候选'}/>
 }
 export function PageTitle({children,action}:{children:React.ReactNode,action?:React.ReactNode}){
   return <div className="row spread wrapRow flow-title"><h2>{children}</h2>{action}</div>

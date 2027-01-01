@@ -315,7 +315,7 @@ test('detail edits retire a check, filters and source changes clear checks, whol
   await click('保存译名')
   await click('撤销选择')
   await page.locator('.q-choice-note').waitFor({state:'hidden'})
-  await click('收起')
+  await click('返回列表')
   assert.ok(!await first.isChecked()&&await second.isChecked())
   await label('按审阅状态筛选').selectOption('pending')
   assert.ok(await button('批量通过').isDisabled())
@@ -382,7 +382,10 @@ test('round replies have a distinct source quote, personal question and AI respo
   const quote=page.locator('.q-excerpts blockquote'),reply=page.locator('.q-reply')
   assert.equal(await quote.locator('p').textContent(),'The gulls returned to Grey Cape.')
   assert.equal(await quote.locator('mark').textContent(),'Grey Cape')
-  assert.match(await reply.innerText(),/🤖.*AI 答复与理由/)
+  assert.match(await reply.innerText(),/AI 答复与理由/)
+  assert.equal(await page.locator('.q-term-discussion.q-chat-group').evaluate(el=>getComputedStyle(el).borderLeftWidth),'2px')
+  assert.equal(await page.locator('.q-detail-head button').count(),1)
+  assert.equal(await page.getByRole('progressbar',{name:'本轮审校进度'}).getAttribute('aria-valuenow'),'0')
   assert.match(await reply.locator('p').textContent(),/已命名的地标/)
   assert.equal(await page.locator('.q-term-discussion').getByText('我的意见',{exact:true}).count(),1)
   assert.equal(await page.locator('.q-compare del').textContent(),'色海')
@@ -392,7 +395,7 @@ test('round replies have a distinct source quote, personal question and AI respo
   await page.locator('.q-choice-note').waitFor()
   assert.equal(await u.rows.locator('i').textContent(),'已选')
   for(const w of [320,375,800,960,1280,1920])await checkLayout(u,w)
-  await u.click('收起')
+  await u.click('返回列表')
   await checkLayout(u,1280)
 })
 
@@ -417,7 +420,7 @@ test('long pairs are bounded in the list, readable on expansion and clear of sta
     assert.equal(await word.textContent(),selector.endsWith('source')?source:target)
     assert.ok(await word.evaluate(el=>el.scrollHeight<=el.clientHeight+1))
   }
-  await u.click('收起')
+  await u.click('返回列表')
   assert.equal(await rows.first().locator('i').textContent(),'待答')
   for(const w of [320,375,570,600,685,780,960,1280]){
     await checkLayout(u,w)

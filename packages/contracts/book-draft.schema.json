@@ -151,6 +151,17 @@
         "marxism"
       ]
     },
+    "customModule": {
+      "$ref": "#/$defs/__schema1"
+    },
+    "memories": {
+      "minItems": 1,
+      "maxItems": 16,
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/__schema1"
+      }
+    },
     "template": {
       "type": "string",
       "enum": [

@@ -5,6 +5,7 @@ import {Diff,PageTitle,Pager,useBook,useOffset,usePage,useDirectory} from './she
 import {BookComposer} from './BookComposer.tsx'
 import {Plan,RunStatus} from './Plan.tsx'
 import {UnitRow} from './Manuscript.tsx'
+import {Discussion,ReviewText,ReviewSnippet} from './ReviewMarkup.tsx'
 import {Notes} from './Notes.tsx'
 import {Sheet} from './Sheet.tsx'
 
@@ -100,14 +101,12 @@ function Detail({item,close}:{item:ReviewItem,close:()=>void}){
     </div>
     {row&&data?.live?<UnitRow key={item.proposal} unit={{...data.live,comments:row.comments}} source={false}/>:
       row?<article className="stack">
-        <div><small>原文 · 第 {row.no} 段</small><p className="copy">{row.source}</p></div>
-        {row.current.initial&&<div><small>初译</small><p className="copy">{row.current.initial}</p></div>}
+        <div><small>原文 · 第 {row.no} 段</small><p className="copy"><ReviewText text={row.source}/></p></div>
+        {row.current.initial&&<div><small>初译</small><p className="copy"><ReviewText text={row.current.initial}/></p></div>}
         <Diff before={row.suggestion.before} after={row.suggestion.after}/>
-        <p>{row.suggestion.reason}</p>
-        {row.comments.map(n=><div key={n.id}><small>{n.reader}</small><blockquote>{n.quote}</blockquote>
-          <p>{n.body}</p>{n.suggestion&&<p>{n.suggestion}</p>}</div>)}
-        {row.decision?.manual&&<p>手改稿　{row.decision.after}</p>}
-        <div><small>当前稿</small><p className="copy">{row.current.target}</p></div>
+        <Discussion comments={row.comments} reason={row.suggestion.reason}/>
+        {row.decision?.manual&&<p>手改稿　<ReviewText text={row.decision.after}/></p>}
+        <div><small>当前稿</small><p className="copy"><ReviewText text={row.current.target}/></p></div>
       </article>:<small>正在读取…</small>}
   </aside>
 }
@@ -153,11 +152,11 @@ function Suggestions(){
         {page&&<>
           <Pager count={page.count} size={page.rows.length} offset={offset} turn={turn}/>
           <div className="q-rows" {...list}>
-            {page.rows.map(row=><button key={row.proposal} className="q-item" disabled={busy}
+            {page.rows.map(row=><button key={row.proposal} className={'q-item'+(row.manual?' is-selected':row.state==='applied'?' is-decided':row.state==='rejected'?' is-declined':'')} disabled={busy}
               aria-label={'查看第 '+row.no+' 段建议'} aria-pressed={chosen?.proposal===row.proposal} onClick={()=>select(row)}>
               <small>第 {row.no} 段　·　{categories[row.category]}　·　{row.manual||
                 (row.state==='proposed'?row.changed?'建议改动':'建议不改':states[row.state])}</small>
-              <b>{row.excerpt}</b>
+              <b><ReviewSnippet text={row.excerpt}/></b>
             </button>)}
           </div>
         </>}

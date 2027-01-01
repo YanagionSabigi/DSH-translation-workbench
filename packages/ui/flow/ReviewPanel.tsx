@@ -9,6 +9,7 @@ import {PdfPreview,SavedZotero,ZoteroPicker} from './ReaderNotes.tsx'
 export type ReviewDraft={source:Exclude<ReviewSource,'issues'>,pdf?:Material,weread?:Material,zotero?:Material,
   reading:string,allNotes:boolean,wereadScope?:WereadScope}
 type Props={library:Library,value:ReviewDraft,change:(v:ReviewDraft)=>void}
+export const fileFeedback=(v:ReviewDraft)=>v.source==='pdf'||v.source==='weread'||v.source==='zotero'
 export const emptyReview:ReviewDraft={source:'pdf',reading:'',allNotes:false,wereadScope:{kinds:['wave'],colors:['blue']}}
 const previewColors:Record<WereadColor,string>={blue:'#3978a8',yellow:'#c28a00',red:'#bd4040',green:'#32845c',purple:'#8156a3'}
 function StylePreview({kind,color}:{kind:WereadKind,color:WereadColor}){
@@ -53,7 +54,7 @@ export function ReviewPanel({library:l,value:v,change}:Props){
   const scopeErrors=wereadScopeErrors(scope)
   // Checked items append in click order. Only the last pair is previewed, the draft keeps the full scope.
   const previewKind=selectedKinds.at(-1),previewColor=selectedColors.at(-1)
-  const picked=source==='account'?undefined:v[source]
+  const picked=source==='pdf'||source==='weread'||source==='zotero'?v[source]:undefined
   const items=l.items.filter(item=>item.group==='feedback'&&(source==='zotero'?zoteroSnapshot(item.name):
     source==='pdf'?/\.pdf$/i.test(item.name):!zoteroSnapshot(item.name)&&/\.(?:json|md|txt)$/i.test(item.name)))
   const stale=picked&&!items.some(i=>i.key===picked.key)&&!l.loading
@@ -71,12 +72,13 @@ export function ReviewPanel({library:l,value:v,change}:Props){
     <label>审校来源<select aria-label="审校来源" value={reading?'weread':source}
       onChange={e=>{setShowPreview(false);change({...v,source:e.target.value as ReviewDraft['source']})}}>
       <option value="pdf">批注 PDF</option><option value="weread">微信读书</option><option value="zotero">Zotero</option>
+      <option value="assets">全书素材与引用</option><option value="terminology">按词表复审全书</option>
     </select></label>
     {reading&&<div className="row wrapRow" role="group" aria-label="微信读书读取方式">
       <button type="button" aria-pressed={source==='weread'} onClick={()=>change({...v,source:'weread'})}>导出文件</button>
       <button type="button" aria-pressed={source==='account'} onClick={()=>change({...v,source:'account'})}>让会话读取</button>
     </div>}
-    {source==='account'?<label>书名或书籍编号（可选）
+    {source==='assets'?<small>核对引文、图注、插图、公式、注释和书内跳转。</small>:source==='terminology'?null:source==='account'?<label>书名或书籍编号（可选）
       <input aria-label="微信读书书名或编号" maxLength={160} value={v.reading} placeholder="留空时由会话匹配本书"
         onChange={e=>change({...v,reading:e.target.value})}/>
       <small>使用当前会话已授权的微信读书工具。只读取所选书的划线与想法。</small>

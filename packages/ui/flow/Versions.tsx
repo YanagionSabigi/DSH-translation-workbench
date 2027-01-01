@@ -7,6 +7,9 @@ import {kindNames,stateNames,levels,preferredTerms,vocabulary,type Entry,type Di
 import {termSheet} from '../../contracts/round-sheet.ts'
 import {wording,type ReviewRow} from '../../contracts/review-round.ts'
 import {RoundBar,ChoiceFields,Move,Comparison,useRound,type Round} from './Rounds.tsx'
+import {ReviewProgress,ReviewText,ReviewSnippet,Speech} from './ReviewMarkup.tsx'
+import {reviewColor} from './StructuralEdits.tsx'
+import {notation} from '../../math/notation.ts'
 import {lexiconStyles} from './lexicon-style.ts'
 import {termPageSize,useTermBatch} from './TermBatch.tsx'
 import {Mini,Pager} from './Materials.tsx'
@@ -177,7 +180,7 @@ function Excerpt({label,text,source}:{label:string,text:string,source:string}){
     at=text.indexOf(source,at+1)
   }
   return <blockquote><b>{label}</b>
-    <p>{at<0?text:<>{text.slice(0,at)}<mark>{source}</mark>{text.slice(at+source.length)}</>}</p>
+    <p>{at<0||notation(text).some(part=>'expression' in part)?<ReviewText text={text}/>:<>{text.slice(0,at)}<mark>{source}</mark>{text.slice(at+source.length)}</>}</p>
   </blockquote>
 }
 function TermNotes({term:t,row:r}:{term:Entry,row:ReviewRow}){
@@ -191,15 +194,10 @@ function TermNotes({term:t,row:r}:{term:Entry,row:ReviewRow}){
       {t.context&&<Excerpt label="原文摘录" text={t.context} source={r.source}/>}
       {evidence&&<Excerpt label="原文依据" text={evidence} source={r.source}/>}
     </div>}
-    {(note||r.question)&&<div className="q-term-discussion">
-      {note&&<div><b>译名说明</b><p>{note}</p></div>}
-      {r.question&&<>
-        <div><b>我的意见</b><p>{r.question}</p></div>
-        {r.rationale&&<div className="q-reply">
-          <b><span aria-hidden="true">🤖</span> AI 答复与理由</b>
-          <p>{r.rationale}</p>
-        </div>}
-      </>}
+    {(note||r.question)&&<div className="q-term-discussion q-chat-group">
+      {note&&<Speech label="译名说明" text={note}/>}
+      {r.question&&<Speech label="我的意见" text={r.question}/>}
+      {r.question&&r.rationale&&<Speech label="AI 答复与理由" text={r.rationale} reply/>}
     </div>}
   </div>
 }
@@ -343,17 +341,16 @@ function Contents({result,file,domain,select,library,open,continueWith}:Contents
     {disputes&&ctx.error&&<small role="alert">{ctx.error}</small>}
     <div className={'q-term-count '+(at>=0?'q-detail-head':'row spread wrapRow')}>
       {at>=0&&<button type="button" className="quiet q-back-list" disabled={ctx.busy} onClick={()=>ctx.guard(closeDetail)}>
-        <Mini name="back"/>{linked===undefined?'回列表（'+(at+1)+' / '+total+'）':'返回重点分歧'}
+        <Mini name="back"/>{linked===undefined?'返回列表':'返回重点分歧'}
       </button>}
       {linked===undefined&&(at<0||!file||total<terms.length||!!result.skipped)&&<small>
         {at>=0&&total<terms.length?'筛选结果　':''}{total} / {focus?divergences.length:terms.length} 项{!file?' · 仅供参考':''}
         {!!result.skipped&&' · 未识别 '+result.skipped+' 项'}</small>}
-      {at>=0&&<span className="q-detail-source" title={file?.path}>{sourceLabel}</span>}
-      {!disputes&&file&&!!terms.length&&<button className="quiet q-term-reference" disabled={ctx.locked} onClick={()=>select(file)}>选作任务参考词表<Mini name="arrow"/></button>}
+      {at>=0&&(file?<ReviewProgress decided={ctx.decided} total={ctx.sheet.rows.length}/>:<span className="q-detail-source">{sourceLabel}</span>)}
+      {at<0&&!disputes&&file&&!!terms.length&&<button className="quiet q-term-reference" disabled={ctx.locked} onClick={()=>select(file)}>选作任务参考词表<Mini name="arrow"/></button>}
       {choosing&&batch.controls}
-      {linked===undefined&&at>=0&&<button type="button" className="quiet" disabled={ctx.busy} onClick={()=>ctx.guard(()=>pick(''))}>收起</button>}
     </div>
-    {!disputes&&file&&!!terms.length&&<small className="q-term-reference-note">只把路径加入提示词，不采用译名{ctx.decided&&!ctx.state?.published?'；有未另存决定，引用的是原文件':''}。</small>}
+    {at<0&&!disputes&&file&&!!terms.length&&<small className="q-term-reference-note">只把路径加入提示词，不采用译名{ctx.decided&&!ctx.state?.published?'；有未另存决定，引用的是原文件':''}。</small>}
     <div ref={list} className={'q-term-list'+(focus?'':' q-pairs')+(at>=0?' q-inspect':'')} key={JSON.stringify([focus,filter,q,at>=0?'detail':current,ctx.filter])}>
       {focus?issues.slice(start,start+termPageSize).map((d,i)=>
         <Issue key={start+i} item={d} indices={groups.get(d)??[]} ctx={ctx} expanded={chosen===String(i)}
@@ -377,16 +374,16 @@ function Contents({result,file,domain,select,library,open,continueWith}:Contents
                 disabled={ctx.locked||!batch.eligible(r)} checked={batch.checked.has(r.id)&&batch.eligible(r)}
                 onChange={e=>batch.toggle([r.id],e.target.checked)}/>
             </label>}
-            <button className="q-row-toggle" disabled={ctx.busy} aria-expanded={chosen===r.id} onClick={()=>toggle(r.id)}>
+            <button className={'q-row-toggle'+reviewColor(vote)} disabled={ctx.busy} aria-expanded={chosen===r.id} onClick={()=>toggle(r.id)}>
               {at<0&&<small aria-hidden="true" className="q-term-number">{String(start+index+1).padStart(2,'0')}</small>}
-              <span className="q-term-source" title={at<0?t.source:undefined}>{t.source}{at<0&&r.source!==t.source&&<small> · {r.source}</small>}</span>
+              <span className="q-term-source" title={at<0?t.source:undefined}><ReviewSnippet text={t.source}/>{at<0&&r.source!==t.source&&<small> · {r.source}</small>}</span>
               <svg className="q-term-arrow" aria-hidden="true" width="24" height="16" viewBox="0 0 24 16" fill="none"
                 stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M2 8h19m-6-6 6 6-6 6"/></svg>
-              <b className="q-term-target" title={at<0?target:undefined}>{target}</b>
+              <b className="q-term-target" title={at<0?target:undefined}><ReviewSnippet text={target}/></b>
               <span className="q-term-state">{vote&&<i>{vote.mode==='ask'?'待答':'已选'}</i>}<Mini name="arrow"/></span>
             </button>
             {chosen===r.id&&<><TermDetails term={t} row={r} ctx={ctx} onNext={nextId||ctx.autoNext&&sheet.profile!=='terms'?advance:undefined}/>
-              {linked===undefined?<Move busy={ctx.busy} guard={ctx.guard} at={at} total={total} go={move} close={closeDetail}/>:
+              {linked===undefined?<Move jumpLabel="跳至术语条目" busy={ctx.busy} guard={ctx.guard} at={at} total={total} go={move}/>:
                 <button type="button" className="quiet q-issue-return" disabled={ctx.busy} onClick={()=>ctx.guard(closeDetail)}><Mini name="back"/>回到分歧</button>}</>}
           </div>
         })}

@@ -47,7 +47,7 @@ await withWeb({port:17378,testId},async page=>{
   await button('翻译').waitFor()
   page.setDefaultTimeout(9000)
   try{
-    assert.equal(await app.locator('.flow-mode').count(),2)
+    assert.equal(await app.locator('.flow-mode').count(),3)
     assert.equal(await app.getByText('微信读书',{exact:true}).isVisible(),false)
     await shot('home')
     assert.equal(await button('专业模式').count(),0)

@@ -8,7 +8,7 @@ let preview
 before(async()=>{preview=await renderer()})
 after(async()=>{await preview?.close()})
 
-test('reading feedback exposes only PDF, WeRead and Zotero and preserves the chat draft',async t=>{
+test('reading feedback and full-book review sources preserve the chat draft',async t=>{
   const b=await sample()
   t.after(()=>b.pub.close())
   const inbox=join(b.project,'工作文件','审校反馈')
@@ -32,7 +32,7 @@ test('reading feedback exposes only PDF, WeRead and Zotero and preserves the cha
   await u.openBook()
   await click('审校')
   const source=label('审校来源')
-  assert.deepEqual(await source.locator('option').allTextContents(),['批注 PDF','微信读书','Zotero'])
+  assert.deepEqual(await source.locator('option').allTextContents(),['批注 PDF','微信读书','Zotero','全书素材与引用','按词表复审全书'])
   await label('上传批注 PDF').waitFor({state:'attached'})
   await source.selectOption('weread')
   await label('审校文件').selectOption({index:1})

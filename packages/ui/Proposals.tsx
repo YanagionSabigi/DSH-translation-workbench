@@ -5,29 +5,28 @@ import {saveAs} from './studio/transfer.ts'
 import {board,location,reader,reviewPackage,reviewPage,reviewStates,selection,type ReviewItem} from './agents/board.ts'
 import type {Patch, Proposal, View} from '../contracts/model.ts'
 import type {Write} from './Reader.tsx'
-import {compare, states, jobNotice} from './reading.ts'
+import {ReviewText,Speech,TextDiff} from './flow/ReviewMarkup.tsx'
+import {notation} from '../math/notation.ts'
+import {states, jobNotice} from './reading.ts'
 
 export function Diff({patch,title='修改后'}: {patch:Pick<Patch,'before'|'after'>,title?:string}) {
-  const diff = useMemo(()=>compare(patch.before,patch.after),[patch.before,patch.after])
-  return <div className="diff">
-    <div><small>修改前</small><p className="copy">{diff.map((c,i)=>c.kind==='remove'?<del key={i}>{c.text}</del>:c.kind==='equal'?c.text:null)}</p></div>
-    <div><small>{title}</small><p className="copy">{diff.map((c,i)=>c.kind==='add'?<ins key={i}>{c.text}</ins>:c.kind==='equal'?c.text:null)}</p></div>
-  </div>
+  return <TextDiff before={patch.before} after={patch.after} last={title}/>
 }
 
 type Props = {p:View, write:Write, busy:boolean}
 function Source({text,hint}:{text:string,hint?:string}){
+  if(notation(text).some(p=>'expression' in p))return <p lang="en" className="copy"><ReviewText text={text}/></p>
   const pieces=hint?text.split(hint):[text]
   return <p lang="en" className="copy">{pieces.map((s,i)=><React.Fragment key={i}>{i>0&&<mark>{hint}</mark>}{s}</React.Fragment>)}</p>
 }
 
 function Evidence({item:r}:{item:ReviewItem}){
   return <>
-    {r.notes.map(a=><div className="review-notes" key={a.annotation_id}>
+    {r.notes.map(a=><div className="review-notes q-chat-group" key={a.annotation_id}>
       <div><b>阅读选区</b><span>{a.spans[0].text_layer==='target'?'译文':'原文'}</span>
-        <p>{selection(a)}</p></div>
-      <div><b>阅读想法</b><span>{reader(a)}</span><p>{a.body}</p>
-        {suggestionOf(a)&&<p>读者建议　{suggestionOf(a)}</p>}</div>
+        <p><ReviewText text={selection(a)}/></p></div>
+      <div><b>阅读想法</b><span>{reader(a)}</span><p><ReviewText text={a.body}/></p>
+        {suggestionOf(a)&&<p>读者建议　<ReviewText text={suggestionOf(a)!}/></p>}</div>
     </div>)}
     {r.parts.map(({base,current,number,after,original,finding})=>
       <div className="review-material" key={base.segment_id}>
@@ -41,14 +40,14 @@ function Evidence({item:r}:{item:ReviewItem}){
           </>}
         </div>
         {base.target_text===after&&!r.proposal?
-          <div className="kept"><small>现译 · 无改动</small><p className="copy">{after}</p></div>:
+          <div className="kept"><small>现译 · 无改动</small><p className="copy"><ReviewText text={after}/></p></div>:
           <Diff patch={{before:base.target_text,after}}
             title={r.manual?'修改后 · 人工定稿':!r.proposal?'返回文字 · 未成提案':'修改后'}/>}
-        {r.manual&&<details><summary>查看原提案文字</summary><p className="copy">{original}</p></details>}
+        {r.manual&&<details><summary>查看原提案文字</summary><p className="copy"><ReviewText text={original}/></p></details>}
         {current.version!==base.version&&
-          <div className="current-draft"><small>当前译稿 v{current.target_version}</small><p className="copy">{current.target_text}</p></div>}
+          <div className="current-draft"><small>当前译稿 v{current.target_version}</small><p className="copy"><ReviewText text={current.target_text}/></p></div>}
       </div>)}
-    <p className="reason"><strong>{r.proposal?'修改理由':'审校理由'}</strong>　{r.reason}</p>
+    <div className="reason q-chat-group"><Speech label={r.proposal?'修改理由':'审校理由'} text={r.reason} reply/></div>
     <details className="prompt-receipt"><summary>查看生成提示词与输入</summary>
       <small>{r.job.plan.executor==='fixture'?'本地演示':r.job.plan.model_id} · {labels[r.job.plan.request.operation]}
         {r.job.plan.agent&&' · '+(r.job.plan.agent.from==='once'?'临时设置':r.job.plan.agent.version?'项目 v'+r.job.plan.agent.version:'内置默认')}</small>

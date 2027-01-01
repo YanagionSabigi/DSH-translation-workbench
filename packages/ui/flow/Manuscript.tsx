@@ -9,6 +9,8 @@ import {FormulaText} from '../studio/Formula.tsx'
 import {verifiedBlob} from '../verified-blob.ts'
 import {saveAs} from '../studio/transfer.ts'
 import {Diff,PageTitle,Pager,useOffset,useBook,usePage} from './shell.tsx'
+import {Discussion,ReviewText} from './ReviewMarkup.tsx'
+import {ZoomImage} from './Materials.tsx'
 import {RunStatus,Plan} from './Plan.tsx'
 
 export function ProofImage({page,save=false,unit}:{page:number,save?:boolean,unit?:string}){
@@ -25,7 +27,7 @@ export function ProofImage({page,save=false,unit}:{page:number,save?:boolean,uni
   }
   return <div>
     <button onClick={()=>src?show(''):void task(load)}>{save?'保存原书首页作参考':src?'收起原图':unit?'查看公式原图':'查看原页 '+page}</button>
-    {src&&<img src={src} className="flow-proof" alt={unit?'扫描公式原图':'第 '+page+' 页原图'}/>}
+    {src&&<span className="flow-proof"><ZoomImage key={src} url={src} alt={unit?'扫描公式原图':'第 '+page+' 页原图'}/></span>}
   </div>
 }
 const kinds:Record<string,string>={title:'章名',heading:'标题',formula:'公式',paragraph:'正文',table:'表格',quote:'引文',
@@ -78,7 +80,7 @@ export function UnitRow({unit:u,source}:{unit:Unit,source:boolean}){
         <button className="quiet" disabled={busy} onClick={()=>start(true)}>修正源文</button>}
     </div>
     <div className="flow-passage"><small>{s?'原文提示':'原文'}</small>
-      <p className="copy">{u.kind==='verse'?u.source:<FormulaText text={u.source}/>}</p>
+      <p className="copy">{u.kind==='verse'?u.source:s?<ReviewText text={u.source}/>:<FormulaText text={u.source}/>}</p>
     </div>
     {source&&u.sourceChanged&&<p className="warn">已保留缓存译文，请对照修正后的原文核对。</p>}
     {u.priorDraft&&<div className="translation">
@@ -101,14 +103,10 @@ export function UnitRow({unit:u,source}:{unit:Unit,source:boolean}){
         onClick={async()=>{if(await commit({command:'annotate',unit:u.id,body})){annotate(false);comment('')}}}>保存批注</button>
         <button onClick={()=>{annotate(false);dirty(false)}}>取消</button></div></div>}
     {s&&actions&&<>
-      {s.quote!==u.source&&<div><small>原文提示</small><blockquote>{s.quote}</blockquote></div>}
-      {u.initial&&u.initial!==s.before&&<div><small>初译</small><p className="copy">{u.initial}</p></div>}
-      {u.comments?.map(n=><div key={n.id} className="flow-hint stack">
-        <small>{n.reader}的批注{n.layer==='source'?' · 原文':''}</small><blockquote className={n.reader==='微信读书'?'wave':''}>{n.quote}</blockquote>
-        <p className="copy">{n.body}</p>{n.suggestion&&<p className="copy">建议　{n.suggestion}</p>}
-      </div>)}
+      {s.quote!==u.source&&<div><small>原文提示</small><blockquote><ReviewText text={s.quote}/></blockquote></div>}
+      {u.initial&&u.initial!==s.before&&<div><small>初译</small><p className="copy"><ReviewText text={u.initial}/></p></div>}
       <Diff before={s.before} after={editing?value:s.after}/>
-      <p className="reason">{s.reason}</p>
+      <Discussion comments={u.comments} reason={s.reason}/>
       {!editing&&<div className="flow-actions">
         <button className="primary" disabled={busy} onClick={()=>void commit({...actions,action:'accept'})}>
           {s.role==='translate'?'采纳本段':s.before===s.after?'接受':'批准并应用'}</button>

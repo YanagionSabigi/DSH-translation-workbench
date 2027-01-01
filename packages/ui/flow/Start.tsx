@@ -1,4 +1,5 @@
 import {Bookplate,Editions} from '../BookArt.tsx'
+import {ModuleWorkshop,WorkshopEntry} from './Workshop.tsx'
 import {Session} from './Session.tsx'
 import {BookComposer,type ComposerContext} from './BookComposer.tsx'
 import type {DraftSelection} from '../../contracts/book-draft.ts'
@@ -79,6 +80,7 @@ function ImportMode({mode,open}:{mode:'quick'|'reflow',open:(entry:Entry)=>void}
 export function ModePicker({send,publish,open:choose,session}:{send:Flow,publish:Publisher,session?:SessionAccess,open:(e:Entry)=>void}){
   const [rows,list]=useState<Item[]>([])
   const [info,set]=useState<SessionInfo>()
+  const [building,build]=useState(false)
   const [source,pick]=useState<IndexedBook>()
   const [archived,showArchived]=useState(false),[saving,save]=useState(false)
   const [reload,refreshList]=useState(0),[archiveError,report]=useState('')
@@ -129,6 +131,7 @@ export function ModePicker({send,publish,open:choose,session}:{send:Flow,publish
     {row.share&&<ShareLink/>}
   </div>
   const recent=(items:Item[])=><div className="flow-recents">{items.map(row=>projectRow(row))}</div>
+  if(building&&session?.workshop)return <ModuleWorkshop session={session} close={()=>build(false)}/>
   if(source)return <>
     <HomeButton onClick={()=>pick(undefined)}/>
     <h1>{source.title}</h1>
@@ -142,6 +145,7 @@ export function ModePicker({send,publish,open:choose,session}:{send:Flow,publish
     {error&&<small role="alert">{error}</small>}
     <section className="flow-modes" aria-label="工作模式">
       {(['quick','reflow'] as const).map(mode=><ImportMode key={mode} mode={mode} open={open}/>)}
+      {session?.workshop&&<WorkshopEntry open={()=>build(true)}/>}
     </section>
     {(all.length>0||!!info?.books.length)&&<section className="stack q-projects">
       <div className="row spread">

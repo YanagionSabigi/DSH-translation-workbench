@@ -160,6 +160,7 @@ export default class WorkbenchHost extends TypertRemoteService {
     return this.route.run({path,session,target,reasoningEffort},()=>{
       if(req.type==='workspace.v1')return {...workspace,live:this.engine.live,...target,books:publisher.index()}
       if(req?.type==='book-material.v1')return publisher.materials(req)
+      if(req?.type==='workshop.v1')return publisher.workshop(req)
       if(req?.type==='book-draft.v1')return publisher.prepareDraft(req)
       if(req?.type==='flow.v1')return publisher.books.dispatch(req)
       return req?.type==='studio.v1'?publisher.studio(req):publisher.dispatch(req)
@@ -174,7 +175,7 @@ export default class WorkbenchHost extends TypertRemoteService {
       const raw=JSON.parse(body)
       const envelope=raw?.type==='session.v1'?raw:undefined
       const req=envelope?envelope.body:raw
-      const book=['workspace.v1','workspace-check.v1','book-draft.v1','book-material.v1','visual-part.v1','publication.v1','studio.v1','flow.v1'].includes(req?.type)
+      const book=['workspace.v1','workspace-check.v1','workshop.v1','book-draft.v1','book-material.v1','visual-part.v1','publication.v1','studio.v1','flow.v1'].includes(req?.type)
       if(req?.type==='update.v1'){
         this.updates??=new PluginUpdater(this.updateHost())
         return JSON.stringify({ok:true,data:this.updates.dispatch(req)})

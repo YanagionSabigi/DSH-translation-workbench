@@ -1038,12 +1038,13 @@ test('AI proof typesets mixed math and table cells and drops empty evidence thro
   assert.deepEqual(await progress.locator('b').allTextContents(),['2','0'])
   assert.doesNotMatch(await page.locator('.q-visual').innerText(),/仅显示上轮要求修改|已自动读取本轮结果|提示词已填入当前会话/)
   assert.match(await page.locator('.v-review-head').innerText(),/第 1 轮/)
+  assert.equal(await card('img-0001').locator('.q-chat-group').evaluate(el=>getComputedStyle(el).borderLeftWidth),'2px')
   const table=card('img-0001').locator('.v-proposed')
   const item=card('img-0003'),proof=item.locator('.v-proposed')
   assert.equal(await proof.locator('img').count(),3)
   assert.equal(await table.locator('th img').count(),1)
   assert.equal(await table.locator('td img').count(),1)
-  assert.equal(await card('img-0001').locator('.v-decision code.warn').innerText(),'$\\unknownMacro{x}$')
+  assert.equal(await card('img-0001').locator('.q-chat-group .q-reply code.warn').innerText(),'$\\unknownMacro{x}$')
   for(const image of await page.locator('.v-proposed img').all()){
     await image.evaluate(el=>el.decode())
     assert.ok((await image.getAttribute('src')).startsWith('data:image/svg+xml'))
@@ -1056,7 +1057,7 @@ test('AI proof typesets mixed math and table cells and drops empty evidence thro
     assert.equal(await item.locator('.v-translation,.v-caption,.v-text-caption').count(),0)
     assert.doesNotMatch(await item.innerText(),/未提供现成译文|未提供图注|未找到图注|无此版本|之前版本/)
     assert.match(await item.innerText(),/已核对下标/)
-    assert.equal(await item.locator('.v-decision img').count(),1)
+    assert.equal(await item.locator('.q-chat-group .q-reply img').count(),1)
   }
   await clean()
   await item.getByRole('button',{name:'接受',exact:true}).click()

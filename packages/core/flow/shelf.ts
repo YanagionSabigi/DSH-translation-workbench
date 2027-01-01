@@ -90,9 +90,12 @@ export class ProjectShelf{
     db.exec('CREATE TABLE IF NOT EXISTS workspace_books(kind TEXT,id TEXT,name TEXT,sub TEXT,PRIMARY KEY(kind,id));'+
       'CREATE TABLE IF NOT EXISTS workspace_outputs(id TEXT,part TEXT,sha TEXT,PRIMARY KEY(id,part))')
   }
-  private base(create=false){
+  workspace(){
     ensure(realpathSync.native(this.root)===this.root&&lstatSync(this.root).isDirectory(),'PATH','会话目录已变化，请重新打开。')
-    return child(this.root,'翻译项目',create)
+    return this.root
+  }
+  private base(create=false){
+    return child(this.workspace(),'翻译项目',create)
   }
   private binding(kind:string,id:string){
     return this.db.prepare('SELECT name,sub FROM workspace_books WHERE kind=? AND id=?').get(kind,id) as Binding|undefined

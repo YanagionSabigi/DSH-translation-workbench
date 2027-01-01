@@ -28,7 +28,7 @@ type Scope=Pick<SessionAccess,'draft'|'weReadSkill'|'creator'>&{
   }
 }
 export function createClient(run: Remote,scope?:Scope): Workbench {
-  type BookRequest=FlowRequest | PublicationRequest | StudioRequest | DraftRequest | MaterialRequest | {type:'workspace.v1'|'workspace-check.v1'}
+  type BookRequest=import('../../contracts/workshop.ts').WorkshopRequest | FlowRequest | PublicationRequest | StudioRequest | DraftRequest | MaterialRequest | {type:'workspace.v1'|'workspace-check.v1'}
   type Workspace=SessionInfo&WorkspaceBinding
   let workspace:WorkspaceBinding|undefined,opening:Promise<Workspace>|undefined
   let bookRootKey:string|undefined
@@ -143,6 +143,7 @@ export function createClient(run: Remote,scope?:Scope): Workbench {
   return {
     session:scope?{get bookRootKey(){return bookRootKey},
       info:()=>book({type:'workspace.v1'}),prepare:selection=>book({...selection,type:'book-draft.v1'}),
+      workshop:request=>book(request),
       materials:(source,action)=>book({type:'book-material.v1',source,action}),draft,
       weReadSkill:scope.weReadSkill,creator:creator&&{
         route:creator.route,

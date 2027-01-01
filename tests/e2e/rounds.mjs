@@ -110,7 +110,7 @@ await withWeb({testId,port:17432},async page=>{
   for(const action of ['刷新','返回任务','采取余下全部条目（303 项）'])assert.ok(await button(action).isDisabled())
   await inspect('term-edit')
   // Verify top return-to-list header in 320px narrow view and dirty guard on accidental move
-  await button(/回列表（1 \/ 1）/).click()
+  await button('返回列表').click()
   await expectText('当前输入尚未保存。')
   assert.equal(await label('我的译名').inputValue(),'灰岬')
   await click('保存并继续')

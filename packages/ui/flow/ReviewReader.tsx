@@ -1,7 +1,10 @@
 import React,{useEffect,useMemo,useState} from 'react'
 import type {Material} from '../../contracts/book-material.ts'
 import {readSheet,type Sheet} from '../../contracts/round-sheet.ts'
-import {reviewDecisionLabel,wording,type RoundState} from '../../contracts/review-round.ts'
+import {actionLabels} from '../../contracts/review-actions.ts'
+import {ReviewProgress,ReviewSnippet} from './ReviewMarkup.tsx'
+import {ReviewPicture,reviewColor} from './StructuralEdits.tsx'
+import {approvedActions,canAccept,reviewDecisionLabel,wording,type RoundState} from '../../contracts/review-round.ts'
 import {code,reviewGuide,sanitizeInline} from '../../contracts/round-instructions.ts'
 import {fileDate,shortName,versionLabel,editionName,message,type Library} from './library.ts'
 import {Mini,Pager} from './Materials.tsx'
@@ -108,6 +111,7 @@ function Rows({library:l,file,sheet,open,state,useBasis}:{
   const rows=sheet.rows.filter(r=>{
     const vote=ctx.choices[r.id]
     return ctx.match(r)&&(!query||[r.location,r.before,r.context,r.proposal,r.rationale,r.question,r.comment,r.evidence,
+      ...[...r.actions??[],...approvedActions(r,vote)??[]].flatMap(a=>[a.instruction,actionLabels[a.kind]]),
       wording(r,vote),vote?.mode==='ask'?vote.comment:''].some(s=>s?.toLowerCase().includes(query)))
   })
   const current=Math.min(page,Math.max(0,Math.ceil(rows.length/12)-1))
@@ -131,31 +135,33 @@ function Rows({library:l,file,sheet,open,state,useBasis}:{
   }:undefined
   return <>
     <RoundBar ctx={ctx} reset={reset}/>
-    {ctx.state?.published&&<RevisionAuditPanel ctx={ctx} useBasis={useBasis}/>}
+    {!ctx.distilling&&<>
+    {ctx.state?.published&&!ctx.structured&&<RevisionAuditPanel ctx={ctx} useBasis={useBasis}/>}
     <input type="search" disabled={ctx.locked} aria-label="搜索审校建议" value={q} placeholder="搜索原句、位置、意见或答复"
       onChange={e=>{search(e.target.value);reset()}}/>
-    {row?<section className="q-review-detail q-focus" key={row.id}>
+    {row?<section className={'q-review-detail q-focus'+reviewColor(ctx.choices[row.id])} key={row.id}>
       <div className="q-detail-head">
         <button type="button" className="quiet q-back-list" disabled={ctx.busy} onClick={()=>ctx.guard(closeDetail)}>
           <Mini name="back"/>返回列表
         </button>
-        <span className="q-detail-source" title={file.path}>{versionLabel(file)?.title??editionName(file)}</span>
-        <button type="button" className="quiet" disabled={ctx.busy} onClick={()=>ctx.guard(closeDetail)}>收起</button>
+        <ReviewProgress decided={ctx.decided} total={sheet.rows.length}/>
       </div>
       <b>{row.location}</b>
-      <Comparison before={row.before} after={row.proposal}/>
+      <Comparison before={row.before} after={row.proposal} actions={row.actions}
+        left={<ReviewPicture library={l} owner={file.path} refPath={row.proofs?.before} alt="上一版证据图"/>}
+        right={<ReviewPicture library={l} owner={file.path} refPath={row.proofs?.proposal} alt="本轮建议图"/>}/>
       <Dialogue row={row} includeContext/>
       <ChoiceFields ctx={ctx} row={row} onNext={nextId||ctx.autoNext?advance:undefined}/>
-      <Move jumpLabel="跳至审校条目" busy={ctx.busy} guard={ctx.guard} at={at} total={rows.length} go={move} close={closeDetail}/>
+      <Move jumpLabel="跳至审校条目" busy={ctx.busy} guard={ctx.guard} at={at} total={rows.length} go={move}/>
     </section>:<>
       <small>{rows.length} / {sheet.rows.length} 项{sheet.basis?' · '+sheet.basis:''}{!sheet.basis||!sheet.basis_sha256?' · 应用前需确认底稿':''}</small>
       <div className="q-editions q-notes">
         {rows.slice(current*12,current*12+12).map(r=>{
           const vote=ctx.choices[r.id]
-          return <div key={r.id}><button className="q-row-toggle q-note" onClick={()=>choose(r.id)}>
-            <span><small>{r.location}</small><b>{r.question||r.comment||r.before}</b>
-              {(r.question||r.comment)&&<span>{r.before}</span>}</span>
-            <small>{vote?reviewDecisionLabel[vote.mode]:r.proposal===null?'待商议':'待选择'}</small><Mini name="arrow"/>
+          return <div key={r.id}><button className={'q-row-toggle q-note'+reviewColor(vote)} onClick={()=>choose(r.id)}>
+            <span><small>{r.location}</small><b><ReviewSnippet text={r.question||r.comment||r.before}/></b>
+              {(r.question||r.comment)&&<span><ReviewSnippet text={r.before}/></span>}</span>
+            <small>{vote?reviewDecisionLabel[vote.mode]:r.actions?.length?'待审结构':canAccept(r)?'待选择':'待商议'}</small><Mini name="arrow"/>
           </button></div>
         })}
       </div>
@@ -163,6 +169,7 @@ function Rows({library:l,file,sheet,open,state,useBasis}:{
       <Pager label="审校页码" total={rows.length} index={current} pageSize={12} disabled={ctx.busy} go={n=>{
         go(n);ctx.region.current?.closest('.q-reviews')?.querySelector('.q-notes')?.scrollIntoView({block:'start'})
       }}/>
+    </>}
     </>}
   </>
 }

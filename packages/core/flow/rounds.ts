@@ -3,13 +3,15 @@ import {writeFileSync} from 'node:fs'
 import {basename,extname,join} from 'node:path'
 import {ensure,WorkbenchError} from '../../contracts/index.ts'
 import {textLimit,type Material} from '../../contracts/book-material.ts'
-import {answerContent,answerItem,canAccept,reviewRowLimit,unwrapJsonText,wording,type AuditSummary,type Decisions,type Profile,type RoundOperation,type RoundState} from '../../contracts/review-round.ts'
+import {anchoredProofs,localProofs} from '../../contracts/review-actions.ts'
+import {answerContent,answerItem,bulkEligible,canAccept,hasStructure,type AnswerItem,reviewRowLimit,unwrapJsonText,wording,type AuditSummary,type Decisions,type Profile,type RoundOperation,type RoundState} from '../../contracts/review-round.ts'
 import {applyPrompt,repairReplyPrompt,requestPrompt} from '../../contracts/round-instructions.ts'
 import {readSheet,type Sheet} from '../../contracts/round-sheet.ts'
 import {fingerprint,hash} from '../state.ts'
 import {child} from './shelf.ts'
 import {describe,checkedText,reviewSource,reviewManuscripts,stamp,type ProjectMaterials,type Home,type Local} from './materials.ts'
-import {issue,nextEdition,publish,reply,type Artifact,type Ticket} from './round-files.ts'
+import {saveMemory} from './workshop.ts'
+import {glossaryUpdate,issue,nextEdition,publish,reply,type Artifact,type Ticket} from './round-files.ts'
 import {applyDecisionsLocally,auditAppliedRevision,type PublishedDecisionFile} from './apply-audit.ts'
 
 type AuditProof={basisSha:string,candidateSha:string,decisionKey:string,decisionSha:string}
@@ -20,7 +22,7 @@ const keyOf=(home:Home,item:Pick<Material,'key'>)=>fingerprint([home.dir,home.sc
 
 type ReplyDiagnosis={
   ok:true
-  answers:Map<string,{id:string,proposal:string|null,rationale:string,evidence:string}>
+  answers:Map<string,AnswerItem>
 }|{
   ok:false
   code:'INPUT'|'STALE'
@@ -38,7 +40,7 @@ function formatIds(ids:string[]):string{
   return ids.length>8?head+' 等 '+ids.length+' 项':head
 }
 
-export function diagnoseReply(rawText:string,expectedRequestId:string,choices:Decisions):ReplyDiagnosis{
+export function diagnoseReply(rawText:string,expectedRequestId:string,choices:Decisions,profile:Profile='review'):ReplyDiagnosis{
   const requested=Object.keys(choices).filter(k=>choices[k].mode==='ask')
   const requestedSet=new Set(requested)
   let content:unknown
@@ -92,7 +94,7 @@ export function diagnoseReply(rawText:string,expectedRequestId:string,choices:De
   // invalid-input diagnostics must never change which two answers compare equal.
   const seen=new Set<string>(),duplicates=new Set<string>(),invalid=new Set<string>()
   const invalidFields=new Set<string>()
-  const validAnswers=new Map<string,{id:string,proposal:string|null,rationale:string,evidence:string}>()
+  const validAnswers=new Map<string,AnswerItem>()
   for(const [idx,rawItem] of obj.items.entries()){
     const parsed=answerItem.safeParse(rawItem)
     const rawId=rawItem&&typeof rawItem==='object'?(rawItem as {id?:unknown}).id:undefined
@@ -107,6 +109,11 @@ export function diagnoseReply(rawText:string,expectedRequestId:string,choices:De
     if(!parsed.success){
       invalid.add(id)
       for(const issue of parsed.error.issues)if(issue.path[0])invalidFields.add(String(issue.path[0]))
+      continue
+    }
+    if(profile==='terms'&&(parsed.data.actions||parsed.data.proofs)){
+      invalid.add(id)
+      invalidFields.add('术语答复不含结构修改 actions 或 proofs')
       continue
     }
     validAnswers.set(id,parsed.data)
@@ -183,7 +190,7 @@ export class Rounds{
     try{
       const result=reply(home,request)
       if(result){
-        const diag=diagnoseReply(result.text,request.id,choices)
+        const diag=diagnoseReply(result.text,request.id,choices,profile)
         if(diag.ok)waiting.answer=result.sha
         else waiting.problem=diag.message
         if(!diag.ok&&diag.canDifferentialRepair){
@@ -262,9 +269,10 @@ export class Rounds{
     catch(e){throw new WorkbenchError('INPUT',e instanceof Error?e.message:'无法核对该版本。')}
     const long=sheet.terms?.terms.findIndex(t=>t.truncated)??-1
     ensure(long===-1,'SIZE','第 '+(long+1)+' 个词条的文字、编号或领域信息超过 4000 字符。这里只显示预览，请缩短该条并另存后刷新。')
-    if(sheet.profile==='review'&&sheet.rows.some(row=>row.baseline!==row.before)){
+    const externalProof=sheet.profile==='review'&&sheet.rows.some(row=>!localProofs(row.proofs))
+    if(externalProof||sheet.profile==='review'&&sheet.rows.some(row=>row.baseline!==row.before)){
       const local=this.db.prepare('SELECT sha FROM round_editions WHERE file=?').get(file.key)
-      ensure(local?.sha===sha,'STALE','无法核实这份审校文件的最初底稿。请让会话对照原句重建第一轮建议。')
+      ensure(local?.sha===sha,'STALE',externalProof?'请使用本轮「证据」目录下的相对路径。':'无法核实这份审校文件的最初底稿。请让会话对照原句重建第一轮建议。')
     }
     if(op.kind==='open'){
       if(out.request&&!out.next){
@@ -282,11 +290,13 @@ export class Rounds{
       if(op.kind==='choose'){
         const row=sheet.rows.find(v=>v.id===op.id)
         ensure(row,'STALE',changed)
+        if(op.choice?.mode==='edit'&&op.choice.actions)ensure(sheet.profile==='review','INPUT','术语表不支持结构修改。')
         if(op.choice?.mode==='keep')ensure(row.before,'EMPTY','上一版没有可保留的内容。')
         if(op.choice?.mode==='accept')ensure(canAccept(row),'EMPTY','本项没有可采用的建议。')
         const previous=choices[op.id]
         const prior=previous?.mode==='ask'?previous.prior:previous
         if(op.choice?.mode==='ask'&&prior)choices[op.id]={...op.choice,prior}
+        else if(op.choice?.mode==='accept'&&row.actions)choices[op.id]={mode:'accept',structure:true}
         else if(op.choice)choices[op.id]=op.choice
         else if(previous?.mode==='ask'&&prior)choices[op.id]=prior
         else delete choices[op.id]
@@ -299,7 +309,7 @@ export class Rounds{
         ensure(selected.every(row=>!choices[row.id]&&canAccept(row)),'INPUT','只能批量通过尚未处理且有译名的词条。')
         for(const row of selected)choices[row.id]={mode:'accept'}
       }else{
-        for(const r of sheet.rows)if(!choices[r.id]&&canAccept(r))choices[r.id]={mode:'accept'}
+        for(const r of sheet.rows)if(!choices[r.id]&&bulkEligible(r))choices[r.id]={mode:'accept'}
       }
       const data=JSON.stringify(choices)
       if(data===(draft?.choices??'{}'))return this.run(home,key,{kind:'open'})
@@ -342,16 +352,20 @@ export class Rounds{
       ensure(request,'STALE','这份答复已过期，请按当前意见生成下一轮。')
       const sourceReply=reply(home,request)
       ensure(sourceReply&&op.answer===sourceReply.sha,'STALE','答复已更新，请刷新后再打开。')
-      const answers=parseReply(sourceReply.text,request.id,choices)
+      const answers=parseReply(sourceReply.text,request.id,choices,sheet.profile)
       const carry:Decisions={}
       const rows=sheet.rows.map(r=>{
         const vote=choices[r.id]
         if(vote?.mode!=='ask'){
           if(vote)carry[r.id]=vote
-          return r
+          return r.proofs?{...r,proofs:anchoredProofs(file.path,r.proofs)}:r
         }
         const answer=answers.get(r.id)!
-        return {...r,before:wording(r,vote),proposal:answer.proposal,question:vote.comment,
+        const proof=anchoredProofs(file.path,r.proofs)
+        const nextProof=anchoredProofs(request.output,answer.proofs)
+        const before=nextProof?.before??(vote.prior?.mode==='keep'?proof?.before:proof?.proposal??proof?.before)
+        return {...r,before:wording(r,vote),proposal:answer.proposal,actions:answer.actions,question:vote.comment,
+          proofs:before||nextProof?.proposal?{before,proposal:nextProof?.proposal}:undefined,
           rationale:answer.rationale,evidence:answer.evidence.trim()?answer.evidence:r.evidence,turn:sheet.round+1}
       })
       const created=nextEdition(home,file,sheet,rows,carry)
@@ -360,8 +374,32 @@ export class Rounds{
       return {...state,next:created.item}
     }
 
+    if(op.kind==='distill'){
+      ensure(sheet.profile==='review'&&sheet.rows.every(r=>choices[r.id]&&choices[r.id].mode!=='ask'),
+        'INPUT','请先完成本轮审校，处理完未审条目和提问。')
+      ensure(op.memory||op.glossary,'INPUT','请选择保存工作记忆或更新术语表。')
+      let update:{glossary:string,prompt:string}|undefined
+      if(op.glossary){
+        let from:{path:string,sha:string}|undefined
+        if(op.glossary!=='new'){
+          const term=reviewSource(home,op.glossary,this.library)
+          ensure(term.item.group==='terms','INPUT','请选择本书的术语表。')
+          from={path:term.item.path,sha:checkedText(home,term).sha}
+        }
+        if(!out.published){
+          out.published=publish(home,file,sha,sheet,choices)
+          saveEdition(out.published,{})
+        }
+        ensure(safeCurrent(out.published),'STALE',expiredDecision)
+        update=glossaryUpdate(home,out.published,from)
+      }
+      const memory=op.memory?saveMemory(home.root,op.memory):undefined
+      return {...state,...publication(),distilled:{memory,glossary:update?.glossary},prompt:update?.prompt}
+    }
+
     if(op.kind==='audit'||op.kind==='apply_local'){
       ensure(sheet.profile==='review','INPUT','仅审校决定支持修订稿回读核验。')
+      ensure(!hasStructure(sheet.rows,choices),'INPUT','本轮包含结构修改，请用应用提示词交给会话处理和核验。')
       if(op.kind==='apply_local'&&!out.published){
         out.published=publish(home,file,sha,sheet,choices)
         saveEdition(out.published,{})
@@ -455,12 +493,12 @@ export class Rounds{
     const output=published.path.slice(0,published.path.lastIndexOf('/'))+'/修订稿/'
     const updated=out.request?this.run(home,key,{kind:'open'}):state
     return {...updated,published,applied:safeCurrent(out.applied),...restoreAudit(),prompt:sheet.profile==='review'?
-      applyPrompt(published.path,output,out.published.sha,!!sheet.basis&&!!sheet.basis_sha256):undefined}
+      applyPrompt(published.path,output,out.published.sha,!!sheet.basis&&!!sheet.basis_sha256,hasStructure(sheet.rows,choices)):undefined}
   }
 }
 
-function parseReply(text:string,id:string,choices:Decisions){
-  const diag=diagnoseReply(text,id,choices)
+function parseReply(text:string,id:string,choices:Decisions,profile:Profile){
+  const diag=diagnoseReply(text,id,choices,profile)
   if(!diag.ok)throw new WorkbenchError(diag.code,diag.message)
   return diag.answers
 }

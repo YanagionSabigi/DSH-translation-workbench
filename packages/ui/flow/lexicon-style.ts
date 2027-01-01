@@ -159,11 +159,10 @@ export const lexiconStyles=`
 }
 .dwt .q-glossary .q-excerpts blockquote p{font:18px/1.6 Georgia,"Songti SC",SimSun,serif;white-space:pre-wrap}
 .dwt .q-glossary .q-excerpts mark{color:inherit;font-weight:600}
-.dwt .q-glossary .q-term-discussion>div{padding-inline:16px}
-.dwt .q-glossary .q-term-discussion>div:only-child{padding:16px;background:var(--soft);border-radius:var(--round)}
-.dwt .q-glossary .q-term-discussion .q-reply{background:var(--paperwash);color:var(--term-ink);border-radius:var(--round);padding:16px}
-.dwt .q-glossary :is(.q-reply,.q-excerpts) b{font-size:15px}
-.dwt .q-glossary .q-reply b span{font-size:18px;vertical-align:middle;line-height:1}
+.dwt .q-glossary .q-excerpts b{font-size:15px}
+.dwt .q-glossary .q-pairs .is-selected .q-term-state i{color:color-mix(in srgb,#f97316 48%,var(--ink));background:color-mix(in srgb,#f97316 12%,var(--paper))}
+.dwt .q-glossary .q-pairs .is-declined .q-term-state i{color:var(--warn);background:color-mix(in srgb,#dc2626 10%,var(--paper))}
+.dwt .q-glossary .q-term-count.q-detail-head{flex-wrap:wrap}
 .dwt .q-glossary .q-term-detail .q-options{gap:12px}
 .dwt .q-glossary .q-term-detail .q-options button{font-size:14px;min-height:40px;border-style:solid}
 .dwt .q-glossary .q-term-detail .q-options button.q-opt-accept:not(:disabled){

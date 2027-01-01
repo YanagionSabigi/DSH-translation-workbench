@@ -88,14 +88,12 @@ export const visualStyles=`
 .dwt .q-visual .v-done{color:var(--paper);background:var(--v-strong)}
 .dwt .q-visual .v-proof,.dwt .q-visual .v-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-content:start}
 .dwt .q-visual :is(.q-thumb,.v-equation,.v-empty-proof){display:grid;place-items:center;min-height:158px;overflow:auto;border-radius:8px;padding:10px;background:white;border:1px solid var(--line)}
-.dwt .q-visual .v-equation img{display:block;max-width:100%;object-fit:contain;max-height:238px}
+.dwt .q-visual :is(.q-thumb,.v-equation){grid-template-columns:minmax(0,1fr);gap:6px;color:#253337}
+.dwt .q-visual .q-chat-group{font-size:14px;line-height:1.7;overflow-wrap:anywhere}
+.dwt .q-visual .q-chat-group small{color:var(--mute)}
+.dwt .q-visual .q-chat-group .q-reply small{color:var(--pine);font-weight:600}
+.dwt .q-visual .q-chat-group p{margin:2px 0 0;white-space:pre-wrap}
 .dwt .q-visual .v-empty-proof{background:var(--soft);border:1px dashed var(--edge);color:var(--mute);align-content:center}
-.dwt .q-visual .q-zoom{display:block;width:100%;padding:0;border:0;background:white;overflow:auto;max-height:55vh}
-.dwt .q-visual .q-zoom-tools{display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap}
-.dwt .q-visual .q-zoom-tools button{padding:3px 7px;min-width:36px;min-height:36px;font-size:13px}
-.dwt .q-visual .q-zoom-tools svg{width:19px;height:19px}
-.dwt .q-visual .q-zoom img{max-width:100%;max-height:202px;object-fit:contain;margin:auto}
-.dwt .q-visual .q-zoom.is-zoomed img{max-width:none;max-height:none}
 .dwt .q-visual .v-mode{display:flex;gap:6px;flex-wrap:wrap}
 .dwt .q-visual .v-mode button{flex:1 1 140px;border:1px solid var(--line);background:var(--paper);color:var(--ink)}
 .dwt .q-visual button.v-accept{color:var(--v-strong);border-color:var(--pine);background:var(--paperwash)}
@@ -143,7 +141,7 @@ export const visualStyles=`
 .dwt .q-visual .v-editor .v-decision>small{flex:1 1 300px}
 .dwt .q-visual .v-editor .v-panel textarea{font:16px/1.7 Consolas,monospace;margin-top:4px}
 .dwt .q-visual .v-editor .v-actions,.dwt .q-visual .v-response .v-actions{justify-content:flex-end}
-.dwt .q-visual .v-compare .v-panel{padding:14px;background:var(--soft);border-radius:9px}
+.dwt .q-visual .v-compare .v-panel{padding:12px;background:var(--paper);border-radius:9px}
 .dwt .q-visual .v-compare .v-proposed{background:var(--paperwash)}
 .dwt .q-visual .v-proposed h4{color:var(--v-strong)}
 .dwt .q-visual .v-compare .v-equation{min-height:132px}

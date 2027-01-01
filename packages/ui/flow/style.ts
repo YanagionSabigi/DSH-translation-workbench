@@ -24,6 +24,41 @@ export const flowStyles=`
 .dwt .flow-modes button.flow-mode{padding:14px 20px;gap:8px}
 .dwt .flow-mode strong b{margin-left:8px}
 @container dwt (min-width:640px){.dwt .flow-modes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.dwt .flow-modes .q-workshop-entry{--tone:#68578e}
+@container dwt (min-width:640px){
+  .dwt .flow-modes:has(.q-workshop-entry){grid-template-columns:repeat(3,minmax(0,1fr))}
+  .dwt .flow-modes:has(.q-workshop-entry) button.flow-mode{padding:12px 14px}
+  .dwt .flow-modes:has(.q-workshop-entry) .flow-mode>svg{width:clamp(48px,9cqi,98px)}
+}
+@container dwt (min-width:640px) and (max-width:860px){
+  .dwt .flow-modes:has(.q-workshop-entry) .flow-mode>svg{width:clamp(36px,6cqi,54px)}
+  .dwt .flow-modes:has(.q-workshop-entry) .flow-mode strong{font-size:18px;white-space:nowrap}
+  .dwt .flow-modes:has(.q-workshop-entry) .flow-mode b{margin-left:2px;font-size:18px}
+  .dwt .flow-modes:has(.q-workshop-entry) .flow-mode small{font-size:12px}
+}
+.dwt .flow-modes .q-workshop-entry strong{white-space:nowrap}
+.dwt .q-workshop{max-width:760px;width:100%;margin-inline:auto}
+.dwt :is(.q-workshop fieldset,.q-distill){padding:0;border:0;margin:0;min-width:0}
+.dwt .q-workshop fieldset{gap:18px}
+.dwt .q-workshop h2,.dwt .q-workshop label{margin:0}
+.dwt .q-workshop label{display:grid;gap:6px}
+.dwt .q-workshop :is(input,textarea){margin:0}
+.dwt .q-library-checks{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,176px),1fr))}
+.dwt .q-library-checks>div{background:var(--paper);border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere;min-width:0}
+.dwt .q-library-checks>div.is-picked{background:var(--paperwash);border-color:var(--pine)}
+.dwt .q-library-checks>div label{cursor:pointer;display:flex;align-items:center;gap:9px;color:var(--ink);padding:9px 12px}
+.dwt .q-library-checks>div label input[type=checkbox]{margin:0;flex:none;width:16px;height:16px;accent-color:var(--pine)}
+.dwt .q-library-checks>div small{display:block;padding:0 12px 10px;color:var(--mute);white-space:pre-wrap}
+.dwt .q-module-picker>.row>button{min-height:28px;padding:3px 8px;gap:6px;color:var(--pine)}
+.dwt .q-module-picker button[aria-expanded=true] svg{transform:rotate(90deg)}
+.dwt .q-module-picker label{color:var(--mute)}
+.dwt .q-compose .q-module-picker>select{margin:0;width:100%;min-width:0}
+.dwt .q-workshop button.primary{min-height:44px;background:var(--pine);border-color:var(--pine)}
+.dwt .q-compose :is(.q-memory-body,.q-distill){background:var(--soft);padding:12px;border:1px solid var(--line);border-radius:10px;margin-top:8px;gap:10px}
+.dwt .q-distill legend{padding:0 6px;color:var(--pine);font-weight:600}
+.dwt .q-compose :is(.q-distill,.q-memory-body) .q-tick{display:flex;gap:8px;align-items:center}
+.dwt .q-round-bottom .q-distill-open{border-color:var(--pine);color:var(--pine)}
+
 @container dwt (max-width:370px){.dwt .flow-modes button.flow-mode{padding:12px}.dwt .flow-mode>svg{width:72px}}
 .dwt .flow-mode>span{display:grid;flex:1;gap:6px;min-width:0}
 .dwt .flow-mode strong,.dwt .flow-sample b{font:700 21px/1.38 "Songti SC","SimSun",serif;color:var(--ink)}
@@ -126,7 +161,8 @@ export const flowStyles=`
 .dwt .flow :is(.flow-note,.flow-box) blockquote{max-height:220px;overflow:auto}
 .dwt .wave{text-decoration-line:underline;text-decoration-color:#60b8eb;text-decoration-style:wavy;text-underline-offset:4px}
 .dwt .flow-note blockquote{color:var(--ink);font-size:15px;line-height:2;border-left-color:#60b8eb}
-.dwt .flow-proof{display:block;margin-top:10px;width:100%;max-height:680px;object-fit:contain;background:white}
+.dwt .flow-proof{display:block;margin-top:10px;width:100%;min-width:0;background:white}
+.dwt .flow-proof .q-zoom:not(.is-zoomed) img{max-height:54vh}
 .dwt .flow .s-equation{display:block;padding:10px 0;text-align:center}
 .dwt .flow .s-equation img{display:inline-block;max-width:100%;height:auto}
 .dwt .flow .flow-formula-kind{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center}

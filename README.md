@@ -6,9 +6,9 @@
 
 **工作台只把整书任务填进当前会话的草稿框。** 核对底稿、页码和另存位置后，由你决定是否发送。也可以点「复制给其他 Agent」，让能访问同一书稿目录的 AI 接手，完成后回到侧栏刷新。
 
-[使用指南](docs/FLOW-01.md) · [安装与卸载](docs/INSTALL.md) · [书稿工作区约定](docs/WORKSPACE.md) · [下载 v0.3.9](https://github.com/YanagionSabigi/DSH-translation-workbench/releases/tag/v0.3.9) · [发行说明](docs/RELEASE-0.3.9.md)
+[使用指南](docs/FLOW-01.md) · [安装与卸载](docs/INSTALL.md) · [书稿工作区约定](docs/WORKSPACE.md) · [下载 v0.3.10](https://github.com/YanagionSabigi/DSH-translation-workbench/releases/tag/v0.3.10) · [发行说明](docs/RELEASE-0.3.10.md)
 
-**v0.3.9**　项目可以归档和恢复，首次出成品就能看到分享入口。重点分歧会标出改过的译名，改完可回到原处。模型使用声明只印填写了型号的角色。
+**v0.3.10**　审校可以改引文、图注和注释，补图补式，给页码与图号加书内跳转。图片和公式可放大对照。审完可把经验存为工作记忆，为下本书创建翻译模组。模型使用声明也支持人工署名。
 
 **插件更新**　从 0.3.6 起，可在工作台主页的「设置与接口」中检查更新或开启自动更新。更早版本请先[手动安装](docs/INSTALL.md)。
 
@@ -34,19 +34,19 @@
 请从源码安装 https://github.com/YanagionSabigi/DSH-translation-workbench 并启动隔离演示。
 ```
 
-安装时请按 [v0.3.9 安装说明](docs/INSTALL.md) 选择对应步骤，核对版本与校验值，保留已有配置。验证到草稿可见即可，不发送消息。
+安装时请按 [v0.3.10 安装说明](docs/INSTALL.md) 选择对应步骤，核对版本与校验值，保留已有配置。验证到草稿可见即可，不发送消息。
 
 ## 手动安装插件
 
-DSH Web **0.4.1-alpha.1** 和 **0.4.0-rc.2** 搭配 Better Sidebar **0.37.0**，Web **0.4.0-rc.1** 和 **0.3.0-rc.5** 搭配 **0.36.0**，Web **0.2.2-rc.5** 搭配 **0.32.1**。在 Web 的插件管理器中先装匹配的侧栏，再添加[插件包](https://github.com/YanagionSabigi/DSH-translation-workbench/releases/download/v0.3.9/dsh-translation-workbench-0.3.9.tgz)。请核对[校验文件](https://github.com/YanagionSabigi/DSH-translation-workbench/releases/download/v0.3.9/SHA256SUMS)，详见[安装说明](docs/INSTALL.md)。
+DSH Web **0.4.1-alpha.1** 和 **0.4.0-rc.2** 搭配 Better Sidebar **0.37.0**，Web **0.4.0-rc.1** 和 **0.3.0-rc.5** 搭配 **0.36.0**，Web **0.2.2-rc.5** 搭配 **0.32.1**。在 Web 的插件管理器中先装匹配的侧栏，再添加[插件包](https://github.com/YanagionSabigi/DSH-translation-workbench/releases/download/v0.3.10/dsh-translation-workbench-0.3.10.tgz)。请核对[校验文件](https://github.com/YanagionSabigi/DSH-translation-workbench/releases/download/v0.3.10/SHA256SUMS)，详见[安装说明](docs/INSTALL.md)。
 
 在已配置好对应侧栏的 Web 环境，也可以直接运行下面的命令。完成后重启相应的 DSH。桌面版使用独立配置，原生拖放和桌面会话仍待验证。
 
 ```sh
-dsh plugin --profile web add https://github.com/YanagionSabigi/DSH-translation-workbench/releases/download/v0.3.9/dsh-translation-workbench-0.3.9.tgz
+dsh plugin --profile web add https://github.com/YanagionSabigi/DSH-translation-workbench/releases/download/v0.3.10/dsh-translation-workbench-0.3.10.tgz
 ```
 
-仓库根目录是开发工程。DSH 加载发行页的 `.tgz` 或自己构建的插件包。只接收工作台任务的 Agent 可以仅下载[技能 ZIP](https://github.com/YanagionSabigi/DSH-translation-workbench/releases/download/v0.3.9/dsh-translation-workbench-skill-0.3.9.zip)。
+仓库根目录是开发工程。DSH 加载发行页的 `.tgz` 或自己构建的插件包。只接收工作台任务的 Agent 可以仅下载[技能 ZIP](https://github.com/YanagionSabigi/DSH-translation-workbench/releases/download/v0.3.10/dsh-translation-workbench-skill-0.3.10.zip)。
 
 ## 第一本书
 
@@ -58,6 +58,7 @@ dsh plugin --profile web add https://github.com/YanagionSabigi/DSH-translation-w
 | 要处理的内容 | 工作台入口 |
 | --- | --- |
 | 通用、数学、经济学或马克思主义文献 | [翻译模组](docs/MODULE-01.md)与[多义词检索](docs/MODULE-03.md) |
+| 复用审校经验、更新词表、创建模组 | [沉淀与复用](docs/FLOW-01.md#沉淀与复用) |
 | 图注、公式、重绘和读者反馈 | [图片与公式、PDF 批注、微信读书和 Zotero](docs/REVIEW-02.md) |
 | 姓名、数字、标点、注释和不同阅读器的目录 | [规格检查](docs/FLOW-01.md#规格检查)与[规则说明](docs/specifications/术语表文档.md) |
 | 从扫描件提取文字，或只转换原文 | [识别器设置](docs/ENGINE-01.md)与[独立 PDF 转 EPUB](workers/README.md) |

@@ -1,4 +1,6 @@
 import {z} from 'zod'
+import {actions,proofs,localProofs,type ReviewProofs,type EditorialAction} from './review-actions.ts'
+import {memoryInput,type Distilled} from './workshop.ts'
 import {sha} from './index.ts'
 import type {Material} from './book-material.ts'
 
@@ -9,7 +11,7 @@ const rowId=z.string().regex(/^[a-zA-Z0-9._-]{1,96}$/).refine(k=>!Object.hasOwn(
 const choice=z.discriminatedUnion('mode',[
   z.strictObject({mode:z.literal('keep')}),
   z.strictObject({mode:z.literal('accept')}),
-  z.strictObject({mode:z.literal('edit'),text:line}),
+  z.strictObject({mode:z.literal('edit'),text:line,actions:actions.optional()}),
   z.strictObject({mode:z.literal('ask'),comment:line}),
 ])
 const operation=z.discriminatedUnion('kind',[
@@ -23,13 +25,17 @@ const operation=z.discriminatedUnion('kind',[
   z.strictObject({kind:z.literal('publish'),token:sha,renew:sha.optional()}),
   z.strictObject({kind:z.literal('audit'),token:sha,candidate:sha}),
   z.strictObject({kind:z.literal('apply_local'),token:sha}),
+  z.strictObject({kind:z.literal('distill'),token:sha,memory:memoryInput.optional(),
+    glossary:z.union([sha,z.literal('new')]).optional()}),
 ])
 export const roundRequest=z.strictObject({command:z.literal('round'),key:sha,operation})
 export type RoundOperation=z.infer<typeof operation>
 export type Decision=z.infer<typeof choice>
 // A question can refer back to a saved human choice. That choice is
 // recovered by the host, never accepted from a UI request or model file.
-type Picked=Exclude<Decision,{mode:'ask'}>
+// Pre-0.3.10 votes covered text only, even if the model supplied extra fields.
+// Only the host can mark a vote as including this edition’s structural changes.
+type Picked=Exclude<Decision,{mode:'ask'|'accept'}>|{mode:'accept',structure?:true}
 export type SavedDecision=Picked|{mode:'ask',comment:string,prior?:Picked}
 export type Decisions=Record<string,SavedDecision>
 
@@ -72,6 +78,7 @@ export type RoundState={
   next?:Material
   published?:Material
   expiredDecision?:string
+  distilled?:Distilled
   applied?:Material
   audit?:AuditSummary
   auditExpired?:boolean
@@ -83,7 +90,7 @@ export type Profile='terms'|'review'
 const text=z.string().max(4000)
 export const revisionLine=z.object({
   id:rowId, target_id:rowId.optional(), location:line,
-  before:line,proposal:line.nullable(),context:line,comment:text.default(''),
+  before:line,proposal:line.nullable(),actions:actions.optional(),proofs:proofs.optional(),context:line,comment:text.default(''),
   evidence:text.default(''),rationale:line,baseline:line.optional(),question:text.default(''),
   turn:z.int().positive().optional(),
 })
@@ -94,20 +101,21 @@ export const reviewContent=z.object({
   basis_sha256:z.string().trim().toLowerCase().regex(/^[0-9a-f]{64}$/).optional().catch(undefined),
 })
 export const answerItem=z.object({
-  id:rowId,proposal:line.nullable(),rationale:line,evidence:text.default(''),
+  id:rowId,proposal:line.nullable(),actions:actions.optional(),proofs:proofs.refine(localProofs).optional(),rationale:line,evidence:text.default(''),
 })
 export const answerContent=z.object({
   request_id:z.string().min(1).max(100),
   items:z.array(answerItem).max(reviewRowLimit),
 })
+export type AnswerItem=z.infer<typeof answerItem>
 export type ReviewRow={
   id:string,target_id:string,source:string,location:string,
-  baseline:string,before:string,proposal:string|null,
+  baseline:string,before:string,proposal:string|null,actions?:EditorialAction[],proofs?:ReviewProofs,
   context:string,comment:string,evidence:string,rationale:string,question:string,turn:number,
 }
 export function resolved(row:ReviewRow,decision?:Decision){
   switch(decision?.mode){
-    case 'accept':return row.proposal
+    case 'accept':return row.proposal??(row.actions?.length?row.before:null)
     case 'keep':return row.before
     case 'edit':return decision.text
     default:return null
@@ -119,8 +127,13 @@ export function wording(row:ReviewRow,decision?:SavedDecision){
 export const decisionLabel={keep:'保留上版',accept:'采用本轮',edit:'手动修改',ask:'待答复'}
 export const reviewDecisionLabel={...decisionLabel,keep:'沿用上一版',accept:'已接受'}
 export function canAccept(row:ReviewRow){
-  return !!row.proposal?.trim()
+  return !!row.proposal?.trim()||!!row.actions?.length
 }
+export const bulkEligible=(row:ReviewRow)=>canAccept(row)&&!row.actions?.length
+export function approvedActions(row:ReviewRow,decision?:SavedDecision){
+  return decision?.mode==='accept'&&decision.structure?row.actions:decision?.mode==='edit'?decision.actions:undefined
+}
+export const hasStructure=(rows:ReviewRow[],choices:Decisions)=>rows.some(r=>approvedActions(r,choices[r.id])?.length)
 
 /** Safely strip leading UTF-8 BOM and an outer single Markdown fenced code block without relaxing inner schema checks. */
 export function unwrapJsonText(raw:string):string{

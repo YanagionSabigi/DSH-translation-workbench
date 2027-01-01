@@ -1,6 +1,7 @@
 import React,{useRef,useState} from 'react'
 import {screenRecord,type ScreenChoice,type ScreenFinding,type VisualRow,type VisualScreen,type VisualState} from '../../contracts/visual-review.ts'
 import {saveAs} from '../studio/transfer.ts'
+import {ReviewText} from './ReviewMarkup.tsx'
 import {evidenceText} from './VisualContent.tsx'
 import type {Selection} from './visual-progress.ts'
 
@@ -24,7 +25,7 @@ export function screenGroup(finding?:ScreenFinding){
 
 export function ScreenLabel({finding}:{finding:ScreenFinding}){
   const reason=evidenceText(finding.reason)
-  return <div className="v-screen-label"><b>{finding.action==='redraw'?'建议重绘':finding.action==='review'?'请复核':names[finding.kind]}</b>{reason&&<span>{reason}</span>}</div>
+  return <div className="v-screen-label"><b>{finding.action==='redraw'?'建议重绘':finding.action==='review'?'请复核':names[finding.kind]}</b>{reason&&<span><ReviewText text={reason}/></span>}</div>
 }
 
 type PassFilter='screenPending'|'model'|'all'

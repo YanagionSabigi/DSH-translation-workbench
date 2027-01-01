@@ -165,6 +165,7 @@ export async function renderer(){
     })
     async function dispatch(q){
       if(q.type==='catalog')return {projects:[],capabilities:{executor:'offline',translation:'unavailable'}}
+      if(q.type==='workshop.v1')return pub.workshop(q)
       if(q.type==='workspace.v1')return {path:'样例书房',name:'样例书房',model:'离线预览',provider:'fixture',live:false,books:indexed?[cache]:[]}
       if(q.type==='tools.v1'&&q.command==='scan')return {items:[],canSave:false}
       if(q.type==='update.v1')return {enabled:false,phase:'idle'}

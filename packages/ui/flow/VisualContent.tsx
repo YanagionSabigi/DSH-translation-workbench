@@ -1,22 +1,16 @@
 import React,{useMemo,useState} from 'react'
 import {placeholderCaption,visualPlaceholder,type VisualRow,type VisualChoice,type VisualCandidate,type VisualTask,type VisualTranslationDecision} from '../../contracts/visual-review.ts'
-import {formulaInput,type FormulaInput} from '../../math/formula-input.ts'
+import type {FormulaInput} from '../../math/formula-input.ts'
 import {notation} from '../../math/notation.ts'
-import {FormulaText} from '../studio/Formula.tsx'
-import {message,type Library} from './library.ts'
+import {FormulaFigure,formulaPreview,ReviewText,Speech} from './ReviewMarkup.tsx'
+import type {Library} from './library.ts'
 import {Thumbnail} from './Materials.tsx'
 
-const formulaPreview=(input:FormulaInput,display:boolean)=>{
-  try{
-    const {tex,graphic}=formulaInput(input,display)
-    return {tex,url:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(graphic.svg),height:graphic.height}
-  }catch(e){return {error:message(e)}}
-}
 function MathProof({input,display,alt,fold=false}:{input:FormulaInput,display:boolean,alt:string,fold?:boolean}){
   const result=useMemo(()=>formulaPreview(input,display),[input.syntax,input.expression,display])
   const source=input.expression&&<code className="v-code">{input.expression}</code>
   return <>
-    {result.url?<div className="v-equation"><img alt={alt} src={result.url} style={{height:Math.max(32,result.height*27)+'px'}}/></div>:
+    {result.url?<FormulaFigure url={result.url} width={result.width} alt={alt}/>:
       <div className="v-empty-proof">{input.expression?'暂时无法排版，请核对源码':'原稿没有可编辑的源码'}</div>}
     {fold&&result.url?<details><summary>公式源码</summary>{source}</details>:source}
   </>
@@ -37,7 +31,7 @@ function RestoredText({value,id}:{value:string,id:string}){
   const only=parts[0]
   if(parts.length===1&&'expression' in only)
     return <MathProof input={{syntax:'tex',expression:only.expression}} display={only.display} alt={'还原公式 '+id} fold/>
-  return <div className="v-text-content"><FormulaText text={value} proof/></div>
+  return <div className="v-text-content"><ReviewText text={value}/></div>
 }
 
 type ProofProps={library:Library,row:VisualRow,candidate?:VisualCandidate,manual?:FormulaInput,
@@ -45,12 +39,12 @@ type ProofProps={library:Library,row:VisualRow,candidate?:VisualCandidate,manual
 export function Proof({library,row,candidate,manual,onRendered}:ProofProps){
   if(candidate?.kind==='text')return <div className="v-proof v-text-proof">
     {candidate.rows?<table className="v-text-table">
-      {candidate.header&&<thead><tr>{candidate.rows[0].map((cell,i)=><th scope="col" key={i}><FormulaText text={cell} proof/></th>)}</tr></thead>}
+      {candidate.header&&<thead><tr>{candidate.rows[0].map((cell,i)=><th scope="col" key={i}><ReviewText text={cell}/></th>)}</tr></thead>}
       <tbody>{(candidate.header?candidate.rows.slice(1):candidate.rows).map((cells,r)=><tr key={r}>
-        {cells.map((cell,i)=><td key={i}><FormulaText text={cell} proof/></td>)}
+        {cells.map((cell,i)=><td key={i}><ReviewText text={cell}/></td>)}
       </tr>)}</tbody>
     </table>:<RestoredText value={candidate.content} id={row.id}/>}
-    {present(candidate.caption)&&<p className="v-text-caption"><FormulaText text={candidate.caption} proof/></p>}
+    {present(candidate.caption)&&<p className="v-text-caption"><ReviewText text={candidate.caption}/></p>}
   </div>
   const image=candidate?.kind==='image'?candidate.image:manual||candidate?undefined:row.original
   const caption=present(candidate?.kind==='image'?candidate.caption:row.caption)
@@ -59,14 +53,14 @@ export function Proof({library,row,candidate,manual,onRendered}:ProofProps){
   const math=candidate?.kind==='formula'?candidate:manual??{syntax:row.syntax??'tex',expression:row.quote}
   return <div className="v-proof">
     {image&&<Thumbnail library={library} item={image} alt={alt} onRendered={onRendered}/>}
-    {row.kind==='image'?<>
+    {row.kind==='image'&&candidate?.kind!=='formula'?<>
       {!image&&<div className="v-empty-proof">未找到原图{row.quote&&<small>{row.quote}</small>}</div>}
-      {caption&&<div className="v-caption"><b>图注</b><span><FormulaText text={caption} proof/></span></div>}
+      {caption&&<div className="v-caption"><b>图注</b><span><ReviewText text={caption}/></span></div>}
       {candidate?.kind==='image'&&candidate.drawing&&<small title={candidate.drawing.source.path}>
         SVG 矢量图 · {candidate.drawing.kind==='tex'?'TeX / TikZ':'HTML'} 源码　{candidate.drawing.source.name}
       </small>}
     </>:<>
-      {(!image||math.expression)&&<MathProof input={math} display={row.display} alt={alt} fold={!!candidate}/>}
+      {(!image||math.expression)&&<MathProof input={math} display={row.display} alt={image?'公式预览 '+alt:alt} fold={!!candidate}/>}
       {image&&!math.expression&&<small>目前只有公式截图</small>}
     </>}
   </div>
@@ -92,7 +86,7 @@ export function FormulaEditor({library,row,choice,close,save,busy}:{library:Libr
     <div className="row spread wrapRow">
       <h3>编辑公式</h3><SourceLine row={row}/>
     </div>
-    <div className="v-sides">
+    <div className="v-sides q-compare">
       <div className="v-panel">
         <div className="v-editor-head"><h4>原始 OCR</h4></div>
         <Proof library={library} row={row}/>
@@ -105,7 +99,7 @@ export function FormulaEditor({library,row,choice,close,save,busy}:{library:Libr
             <option value="tex">TeX</option><option value="typst">Typst 数学子集</option>
           </select>
         </div>
-        {result.url?<><div className="v-equation"><img alt="编辑效果" src={result.url} style={{height:Math.max(36,result.height*28)+'px'}}/></div>
+        {result.url?<><FormulaFigure url={result.url} width={result.width} alt="编辑效果"/>
           {syntax==='typst'&&<code className="v-code">{result.tex}</code>}</>:
           <div className="v-empty-proof">{expression?<small role="alert">{result.error}</small>:'输入后预览排版效果'}</div>}
       </div>
@@ -157,9 +151,9 @@ export function Translation({row,candidate,decision,busy,needsVote,translate}:Tr
   if(!current&&!previous&&!proposal&&!decision&&!needsVote)return null
   return <div className="v-detail v-translation">
     <b>译文对照</b>
-    {previous&&<p><b>之前版本</b>　<span>{previous}</span></p>}
-    {current&&<p><b>现成译文</b>　<span>{current}</span></p>}
-    {proposal&&<p><b>{decision?'第 '+decision.round+' 轮建议':'本轮建议'}</b>　<span>{proposal}</span></p>}
+    {previous&&<p><b>之前版本</b>　<span><ReviewText text={previous}/></span></p>}
+    {current&&<p><b>现成译文</b>　<span><ReviewText text={current}/></span></p>}
+    {proposal&&<p><b>{decision?'第 '+decision.round+' 轮建议':'本轮建议'}</b>　<span><ReviewText text={proposal}/></span></p>}
     {invalid&&(needsVote||decision?.vote==='approve')&&<p className="v-warn">
       {decision?'旧建议含占位文字，请撤销该决定后重新核对。':'旧建议含占位文字，请沿用现成译文或打回重做。'}
     </p>}
@@ -177,7 +171,8 @@ export function Comparison({library,row,task,busy,decide,keep,editing,setEditing
   library:Library,keep:()=>void,task:VisualTask,decide:(vote:'approve'|'redo'|'keep'|null,note?:string)=>void,
   editing:boolean,setEditing:(v:boolean)=>void}){
   const [note,write]=useState('')
-  const candidate=task.candidate!,reason=evidenceText(candidate.reason)
+  const candidate=task.candidate!,uploaded=candidate.kind==='image'&&candidate.origin==='user_upload'
+  const reason=uploaded?undefined:evidenceText(candidate.reason)
   const [rendered,record]=useState<{key:string,visible:boolean}>()
   const key=candidate.kind==='image'?candidate.image.key:undefined
   const visible=!key||rendered?.key===key&&rendered.visible
@@ -189,22 +184,22 @@ export function Comparison({library,row,task,busy,decide,keep,editing,setEditing
       <SourceLine row={row}/>
       <span className={'v-badge '+(done?'v-done':task.vote?'v-suspect':'')}>{task.vote==='keep'?'已'+retained:task.vote==='approve'?'已接受':task.vote?'已打回':'待复核'}</span>
     </div>
-    <div className="v-sides">
+    <div className="v-sides q-compare">
       <div className="v-panel"><h4>原始 OCR</h4><Proof library={library} row={row}/></div>
-      <div className="v-panel v-proposed"><h4>{candidate.kind==='image'&&candidate.origin==='user_upload'?'用户上传':'本轮 AI'}</h4>
+      <div className="v-panel v-proposed"><h4>{uploaded?'用户上传':'本轮 AI'}</h4>
         <Proof library={library} row={row} candidate={candidate} onRendered={image=>key&&record({key,visible:hasInk(image)})}/>
-        {candidate.kind==='image'&&candidate.origin==='user_upload'&&<small>用户上传替代图 · SHA-256 {candidate.sha}</small>}
+        {uploaded&&<small>用户上传替代图 · SHA-256 {candidate.sha}</small>}
         {invalid&&!task.vote&&<p role="alert" className="v-warn">旧候选的图注含占位文字，请打回重做或沿用原图。</p>}
         {!visible&&rendered?.key===key&&<p role="alert" className="v-warn">成图为空或无法核验，请打回重做。</p>}
       </div>
     </div>
     <Translation {...{row,candidate,decision,needsVote,translate}} busy={busy||editing}/>
+    {(task.note||reason||task.feedback)&&<div className="q-chat-group">
+      {task.note&&<Speech label="修改说明" text={task.note}/>}
+      {reason&&<Speech label="AI 答复与理由" text={reason} reply/>}
+      {task.feedback&&<Speech label="打回意见" text={task.feedback}/>}
+    </div>}
     <div className="v-decision">
-      <div>
-        {task.note&&<p className="v-instructions"><b>修改说明</b>　{task.note}</p>}
-        {reason&&<p><b>本轮说明</b>　<FormulaText text={reason} proof/></p>}
-        {task.feedback&&<p className="v-warn"><b>打回意见</b>　{task.feedback}</p>}
-      </div>
       {row.editIssue&&task.vote!=='keep'&&<div>
         <p className="v-warn">{row.editIssue}</p>
         <button type="button" disabled={busy} onClick={keep}>沿用原式并结束此项</button>

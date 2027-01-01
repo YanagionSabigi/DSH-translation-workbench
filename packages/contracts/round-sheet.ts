@@ -28,13 +28,13 @@ export function readSheet(profile:Profile,text:string,name:string):Sheet{
   if(!parsed.success){
     const problem=parsed.error.issues[0],index=problem.path[1]
     const label:Record<string,string>={id:'唯一编号',location:'位置',before:'上一版文字',proposal:'本轮建议（无建议填 null）',
-      rationale:'AI 答复与理由',context:'一句或一个自然段的上下文',target_id:'目标编号',comment:'读者意见'}
-    const field=String(problem.path.at(-1))
+      rationale:'AI 答复与理由',context:'一句或一个自然段的上下文',target_id:'目标编号',comment:'读者意见',proofs:'本轮证据图路径'}
+    const field=problem.path.includes('proofs')?'proofs':problem.path.includes('actions')?'结构修改 actions（请核对 kind 和非空 instruction）':String(problem.path.at(-1))
     const rawItems=normalized&&typeof normalized==='object'&&Array.isArray((normalized as {items?:unknown[]}).items)?(normalized as {items:unknown[]}).items:undefined
     const rawId=typeof index==='number'&&rawItems?.[index]&&typeof (rawItems[index] as {id?:unknown}).id==='string'?
       sanitizeInline(String((rawItems[index] as {id:string}).id)).slice(0,96):''
     const where=typeof index==='number'?'第 '+(index+1)+' 项'+(rawId?'（id '+rawId+'）':'')+'的':''
-    throw Error('请让会话核对'+where+(Object.hasOwn(label,field)?label[field]:'审校建议格式')+'，另存后刷新。')
+    throw Error('请让会话核对'+where+(Object.hasOwn(label,field)?label[field]:problem.path.includes('actions')?field:'审校建议格式')+'，另存后刷新。')
   }
   const ids=new Set<string>(),targets=new Set<string>()
   const dupIds:string[]=[]

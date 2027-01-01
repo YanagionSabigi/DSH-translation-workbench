@@ -60,7 +60,7 @@ async function scenario(t:TestContext,review=false,reviewJSON=sourceJSON){
   }
   const resume=async()=>{await pub.close();pub=start()}
   const prepare=(m:Material)=>pub.prepareDraft({type:'book-draft.v1',source,stage:'resume',domain:'math',template:'epub',lexicon:m.key})
-  return {run,open,mark,read,request,resume,bind,prepare,send,project,cwd,path,file,index:()=>pub.index()}
+  return {run,open,mark,read,request,resume,bind,prepare,send,project,cwd,path,file,source,service:()=>pub,index:()=>pub.index()}
 }
 
 test('term feedback, direct edits, duplicate source words, reversed replies and checked reference survive reopen',async t=>{
@@ -195,6 +195,133 @@ test('a format control in a module reference keeps its term but blocks approval'
   assert.equal(readSheet('terms',original,file.name).terms!.terms[0].state,'candidate')
   assert.throws(()=>open(file),/4000/)
   assert.equal(read(file),original)
+})
+
+test('distill stores only curated rules, targets one immutable glossary and reloads across books',async t=>{
+  const {open,mark,run,cwd,project,source,send,resume,bind,service,read}=await scenario(t,true)
+  const memory={name:'自然随笔',rules:'引用原话时保留独立引文。'}
+  const folder=join(project,'本项目术语表')
+  mkdirSync(folder,{recursive:true})
+  for(const name of ['甲','乙'])writeFileSync(join(folder,name+'.json'),glossary)
+  const chosen=send({command:'list'}).items.find(m=>m.name==='乙.json')!
+  let state=mark(open(),'r1',{mode:'accept'})
+  assert.throws(()=>run({kind:'distill',token:state.token,memory}),/完成/)
+  state=mark(state,'r2',{mode:'ask',comment:'还需核查。'})
+  assert.throws(()=>run({kind:'distill',token:state.token,memory}),/完成/)
+  state=mark(state,'r2',{mode:'keep'})
+  assert.throws(()=>run({kind:'distill',token:state.token,memory,glossary:'0'.repeat(64)}),/变化|词表/)
+  assert.equal(existsSync(join(cwd,'预设配置','工作记忆')),false)
+  const saved=run({kind:'distill',token:state.token,memory,glossary:chosen.key})
+  assert.match(saved.prompt!,/乙\.json/)
+  assert.doesNotMatch(saved.prompt!,/甲\.json|潮水|还需核查/)
+  assert.match(saved.prompt!,/另存/)
+  assert.ok(saved.prompt!.includes(saved.published!.path))
+  assert.ok(saved.prompt!.includes(saved.distilled!.glossary!))
+  assert.equal(read(chosen),glossary)
+  const text=readFileSync(join(cwd,saved.distilled!.memory!.path),'utf8')
+  assert.deepEqual(JSON.parse(text),{type:'work-memory.v1',...memory})
+  assert.doesNotMatch(text,/潮水|灯塔|The tide|还需核查/)
+  await resume()
+  const listed=service().workshop({type:'workshop.v1',command:'list'})
+  assert.equal(listed.memories.length,1)
+  const key=listed.memories[0].key
+  assert.equal(saved.distilled!.memory!.key,key)
+  const other=await bind('灯船')
+  const selected=service().prepareDraft({type:'book-draft.v1',stage:'terms',source:other,domain:'math',memories:[key]})
+  assert.equal(selected.memories?.[0].path,saved.distilled!.memory!.path)
+  assert.ok(!service().prepareDraft({type:'book-draft.v1',stage:'terms',source,domain:'general'}).memories)
+  const once=run({kind:'distill',token:open().token,memory})
+  assert.equal(once.prompt,undefined)
+  assert.equal(once.distilled!.memory!.key,key)
+  const changed=mark(open(),'r1',{mode:'keep'})
+  assert.throws(()=>run({kind:'distill',token:state.token,memory}),/变化/)
+  const fresh=run({kind:'distill',token:changed.token,glossary:'new'})
+  assert.ok(!fresh.distilled?.memory)
+  assert.match(fresh.prompt!,/新建/)
+  writeFileSync(join(cwd,saved.distilled!.memory!.path),text+' ')
+  assert.throws(()=>service().prepareDraft({type:'book-draft.v1',source:other,stage:'quick',domain:'general',memories:[key]}),/变化/)
+})
+
+test('structure-only proposals require explicit decisions, survive restart and never pass a text-only audit',async t=>{
+  const actions=[{kind:'quote',instruction:'转为独立引文，字号缩小一级。'},{kind:'figure_link',instruction:'见图 2 指向第二章图 2。'}]
+  const edition={...sourceJSON,items:sourceJSON.items.map(row=>({...row,proposal:null,actions}))}
+  const {run,open,mark,read,resume}=await scenario(t,true,edition)
+  let state=run({kind:'rest',token:open().token})
+  assert.deepEqual(state.choices,{})
+  state=mark(state,'r1',{mode:'accept'})
+  state=mark(state,'r2',{mode:'keep'})
+  await resume()
+  state=open()
+  assert.throws(()=>run({kind:'apply_local',token:state.token}),/结构/)
+  const published=run({kind:'publish',token:state.token})
+  const {items}=JSON.parse(read(published.published!))
+  assert.deepEqual(items[0].actions,actions)
+  assert.equal(items[0].final,pdfNote.before)
+  assert.equal(items[1].actions,undefined)
+  assert.match(published.prompt!,/actions/)
+  assert.match(published.prompt!,/锚点/)
+  assert.doesNotMatch(published.prompt!,/见图 2 指向/)
+  assert.throws(()=>run({kind:'audit',candidate:'0'.repeat(64),token:state.token}),/结构/)
+})
+
+test('manual structural corrections work on legacy null rows, can be questioned and are replaced only after a fresh approval',async t=>{
+  const {open,mark,request,run,read}=await scenario(t,true)
+  const actions=[{kind:'translator_note' as const,instruction:'译者注说明计时方式。'}]
+  let state=mark(open(),'r2',{mode:'edit',text:'天空暗了。',actions})
+  const manual=run({kind:'publish',token:state.token})
+  assert.deepEqual(JSON.parse(read(manual.published!)).items[0].actions,actions)
+  state=mark(state,'r2',{mode:'ask',comment:'再核对原页并改注。'})
+  const q=request(state)
+  assert.deepEqual(q.value.items[0].previous_actions,actions)
+  assert.match(q.prepared.prompt!,/translator_note/)
+  const revised=[{kind:'note',instruction:'原页脚注移回注释区。'}]
+  q.write([{id:'r2',proposal:null,rationale:'原页有注号。',actions:revised}])
+  const next=q.receive().next!
+  const row=readSheet('review',read(next),next.name).rows[1]
+  assert.deepEqual(row.actions,revised)
+  assert.equal(open(next).choices.r2,undefined)
+  const ok=mark(open(next),'r2',{mode:'accept'},next)
+  const saved=run({kind:'publish',token:ok.token},next)
+  assert.deepEqual(JSON.parse(read(saved.published!)).items[0].actions,revised)
+  const again=request(mark(ok,'r2',{mode:'ask',comment:'是否只改译文？'},next),next)
+  again.write([{id:'r2',proposal:'天黑了。',rationale:'只改译文。'}])
+  const third=again.receive().next!
+  assert.equal(readSheet('review',read(third),third.name).rows[1].actions,undefined)
+})
+
+test('review evidence stays with its original round, reply pictures stay with the reply, and other books are excluded',async t=>{
+  const proofs={before:'证据/旧.png',proposal:'证据/改.png'}
+  const edition={...sourceJSON,items:sourceJSON.items.map(r=>({...r,proofs}))}
+  const {open,mark,request,read,file}=await scenario(t,true,edition)
+  const q=request(mark(open(),'r1',{mode:'ask',comment:'重新核对图号。'}))
+  const source=file.path.slice(0,file.path.lastIndexOf('/')+1)
+  assert.deepEqual(q.value.items[0].proofs,{before:source+proofs.before,proposal:source+proofs.proposal})
+  const reply=q.prepared.waiting!.output.replace(/AI答复\.json$/,'')
+  const note={id:'r1',proposal:null,rationale:'已经核对。',actions:[{kind:'redraw_image',instruction:'重绘图 2。'}]}
+  for(const path of ['https://example.org/证据/a.png','证据/../a.png','证据/a.svg','翻译项目/别本/证据/图.png']){
+    q.write([{...note,proofs:{proposal:path}}])
+    assert.throws(()=>q.receive(),/答复|证据/)
+  }
+  q.write([{...note,proofs:{proposal:'证据/新.png'}}])
+  const next=q.receive().next!
+  const [asked,carried]=readSheet('review',read(next),next.name).rows
+  assert.equal(asked.proofs?.before,source+proofs.proposal)
+  assert.equal(asked.proofs?.proposal,reply+'证据/新.png')
+  assert.equal(carried.proofs?.before,source+proofs.before)
+  assert.equal(carried.proofs?.proposal,source+proofs.proposal)
+})
+
+test('invalid actions fail closed and cannot become terminology edits',async t=>{
+  const bad=(actions:unknown[])=>readSheet('review',JSON.stringify([{...pdfNote,actions}]),'a.json')
+  assert.throws(()=>bad([{kind:'run',instruction:'no'}]),/结构/)
+  assert.throws(()=>bad([{kind:'redraw_image',instruction:'  '}]),/结构/)
+  assert.throws(()=>bad([{kind:'page_link',instruction:'下一页',href:'file:secret'}]),/结构/)
+  const {open,mark,request}=await scenario(t)
+  const actions=[{kind:'quote' as const,instruction:'改为引文'}]
+  assert.throws(()=>mark(open(),'t1',{mode:'edit',text:'堤岸',actions}),/术语/)
+  const q=request(mark(open(),'t1',{mode:'ask',comment:'这里是河岸吗？'}))
+  q.write([{id:'t1',proposal:'堤岸',rationale:'是',actions}])
+  assert.throws(()=>q.receive(),/答复|术语/)
 })
 
 test('review preserves original, previous wording, comment, context and question until round three',async t=>{
@@ -396,7 +523,7 @@ test('translation review, reader notes and polishing drafts set a bounded contex
   }
   for(const stage of ['review','polish'] as const){
     const text=guideFor(stage)
-    for(const key of ['target_id','before','proposal','context','comment','evidence','rationale','baseline','一个自然段'])assert.ok(text.includes(key))
+    for(const key of ['target_id','before','proposal','context','comment','evidence','rationale','baseline','一个自然段','actions','proofs','证据/','translator_note','restore_image','image_to_formula','figure_link','page_link','formula_link','quote'])assert.ok(text.includes(key))
     assert.match(text,/相对.*(?:上一版|既有)|(?:上一版|既有).*变化/)
   }
 })

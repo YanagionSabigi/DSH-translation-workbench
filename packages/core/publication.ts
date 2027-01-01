@@ -1,4 +1,5 @@
 import {materialRequest} from '../contracts/book-material.ts'
+import {selectedResources,workshop} from './flow/workshop.ts'
 import {Rounds} from './flow/rounds.ts'
 import {VisualReviews} from './flow/visual-reviews.ts'
 import {ProjectMaterials} from './flow/materials.ts'
@@ -97,9 +98,15 @@ export class PublicationService {
     })
   }
 
+  workshop(raw:unknown){
+    ensure(this.shelf&&!this.closing,'SESSION','请先打开当前工作区。')
+    return workshop(this.shelf.workspace(),raw)
+  }
+
   prepareDraft(raw:unknown){
     const selection=draftRequest.parse(raw)
     ensure(this.shelf&&!this.closing,'SESSION','请先打开当前工作区。')
+    const picked=selectedResources(this.shelf.workspace(),selection)
     const files=this.draftFiles(selection,this.shelf)
     const context=this.shelf.project(selection.source,true)!
     const selected=this.library.selected(context,selection)
@@ -112,7 +119,7 @@ export class PublicationService {
     }
     if(selection.lexicon)selected.reviewedGlossary=this.rounds.approved(context,selection.lexicon)
     const guide=selection.stage?composeGuide(context,selection.stage,!!selection.pages):undefined
-    return {...files,...selected,...guide}
+    return {...files,...selected,...guide,...picked}
   }
 
   private draftFiles(selection:DraftRequest,shelf:ProjectShelf){

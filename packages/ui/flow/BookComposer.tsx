@@ -1,5 +1,5 @@
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
-import {classics,domains,roseLabel,isClassic,type Classic,type DraftSelection,type Domain} from '../../contracts/book-draft.ts'
+import {classics,domains,roseLabel,isClassic,type Classic,type DraftSelection} from '../../contracts/book-draft.ts'
 import {canDelegate,defaultDelegation,composeBookPrompt,copyName,draftOutputs,matchDraftOutput,failureLocation,formats,needsDomain,needsOutput,usesGlossary,stages,wereadScopeErrors,
   defaultTitlePage,needsTitleLogos,restoreTitlePage,type Stage,type Choice,type Format,type TitlePageChoice} from '../../contracts/compose-book.ts'
 import type {Material} from '../../contracts/book-material.ts'
@@ -14,10 +14,11 @@ import {fileDate,shortName,useLibrary} from './library.ts'
 import {ReviewReader} from './ReviewReader.tsx'
 import {canSelectVersion,Lexicon,Versions} from './Versions.tsx'
 import {VisualReview} from './VisualReview.tsx'
-import {ReviewPanel,emptyReview,type ReviewDraft} from './ReviewPanel.tsx'
+import {ReviewPanel,emptyReview,fileFeedback,type ReviewDraft} from './ReviewPanel.tsx'
 import type {FlowView,Mode,TrialPages} from '../../contracts/flow.ts'
 import type {SessionAccess} from '../../contracts/session.ts'
 import {DraftResult,useFillDraft,type Receipt} from './Draft.tsx'
+import {ModulePicker,type ResourceChoice} from './Workshop.tsx'
 import {TitlePage} from './TitlePage.tsx'
 
 export type TaskGroup='quick'|'layout'|'checks'|'review'
@@ -132,6 +133,7 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
   })
   const [requested,choose]=useState<Stage>(initial??(failure?'repair':layoutOnly?'layout':'quick'))
   const stage=layoutOnly&&requested!=='checks'&&requested!=='repair'?'layout':requested
+  const [resources,pickResources]=useState<ResourceChoice>({})
   const [page,view]=useState<'tasks'|'versions'|'lexicon'|'readReview'|'visuals'>('tasks')
   const [visualFile,inspectVisual]=useState<Material>()
   const [visualVersion,rescan]=useState(0)
@@ -169,7 +171,7 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
   const [expectation,setExpectation]=useState<Expectation>()
   const checks=active(options)
   const withGlossary=usesGlossary({stage,checks,options,layoutOnly})
-  const attachment=review.source==='account'?undefined:review[review.source]
+  const attachment=review.source==='pdf'||review.source==='weread'||review.source==='zotero'?review[review.source]:undefined
   const [start,from]=useState(String(suggested?.first??range?.first??1))
   const [end,to]=useState(String(suggested?.last??Math.min((range?.first??1)+2,range?.last??3)))
   const [busy,wait]=useState(false)
@@ -180,7 +182,7 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
   useEffect(()=>{mounted.current=true;return ()=>{mounted.current=false}},[])
   const group:TaskGroup=stage==='review'?'review':stage==='checks'?'checks':stage==='layout'||stage==='repair'?'layout':'quick'
   const subpage=page!=='tasks'
-  const hasContext=Boolean(basis||(!layoutOnly&&lexicon)||cover||library.editing||(review.source!=='account'&&review[review.source]))
+  const hasContext=Boolean(basis||(!layoutOnly&&lexicon)||cover||library.editing||attachment)
   // The parent owns the exit controls. Lock them before painting an unsaved edit.
   useLayoutEffect(()=>{
     onContextChange?.({subpage,stage,group,hasContext,editing:library.editing})
@@ -244,7 +246,7 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
   const draftVersion=useRef(0)
   const bindings=[basis,withGlossary?lexicon:undefined,needsOutput(stage)?cover:undefined,
     stage==='review'?attachment:undefined].map(m=>!m?'':references.some(f=>f.key===m.key)?m.key:'stale').join('|')
-  const draftInputs=[bindings,verifiedSelection,scan?.engine,scan?.mode,translation]
+  const draftInputs=[resources,bindings,verifiedSelection,scan?.engine,scan?.mode,translation]
   const fillDraft=useFillDraft(session,...draftInputs)
   useLayoutEffect(()=>{
     draftVersion.current++
@@ -318,8 +320,8 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
     task('checks')
     inspectInventory({...options,fields:next.fields,inventory:'all'})
   }
-  const missingReview=stage==='review'&&review.source!=='account'&&
-    (!attachment||library.loading||!library.items.some(item=>item.key===attachment.key))
+  const missingReview=stage==='review'&&(review.source==='terminology'?!lexicon||library.loading:
+    fileFeedback(review)&&(!attachment||library.loading||!library.items.some(item=>item.key===attachment.key)))
   const missingLexicon=withGlossary&&!!savedRefs.lexicon&&
     (!lexicon||lexicon.key!==savedRefs.lexicon.key||!termFiles.some(f=>f.key===lexicon.key))
   const missingBasis=stage!=='repair'&&!!savedRefs.basis&&basis?.key!==savedRefs.basis.key
@@ -337,6 +339,7 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
     try{
       const pages=which==='trial'?{first,last}:which==='repair'?failure?.trial:undefined
       const files=await session.prepare({source,pages,stage:which,domain:needsDomain(which,layoutOnly)?prefs.domain:undefined,
+        ...(needsDomain(which,layoutOnly)?resources:{}),
         template:needsOutput(which)?template:undefined,basis:which==='repair'?undefined:basis?.key,
         lexicon:usesGlossary({stage:which,checks,options,layoutOnly})?lexicon?.key:undefined,attachment:which==='review'?attachment?.key:undefined,
         cover:needsOutput(which)?cover?.key:undefined,logos:needsOutput(which)&&needsTitleLogos(prefs.titlePage)?true:undefined})
@@ -403,7 +406,7 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
       archive={termArchive} continueWith={file=>{setRef('lexicon',file);task('resume')}}
       extract={(file,domain)=>{
         if(file)setRef('lexicon',file)
-        if(domain!==prefs.domain)update({domain})
+        if(domain!==prefs.domain){pickResources({...resources,customModule:undefined});update({domain})}
         task('terms')
       }}
       select={file=>{setRef('lexicon',file);task(needsDomain(stage)?stage:'quick')}}/>}
@@ -499,10 +502,8 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
         {(failure.trial||failure.copy!=='current')&&<button type="button" className="quiet" onClick={()=>task('layout')}>改排当前整稿</button>}
       </div>}
       {stage==='layout'&&failure&&!basis&&<button type="button" className="quiet" onClick={()=>task('repair')}>恢复上次排版范围</button>}
-      {needsDomain(stage,layoutOnly)&&<label>翻译模板<select aria-label="翻译模板" value={prefs.domain}
-        onChange={e=>update({domain:e.target.value as Domain})}>
-        {Object.entries(domains).map(([id,name])=><option key={id} value={id}>{name}</option>)}
-      </select></label>}
+      {needsDomain(stage,layoutOnly)&&<ModulePicker session={session} domain={prefs.domain} choice={resources}
+        update={(domain,selection)=>{pickResources(selection);update({domain})}}/>}
       {group==='quick'&&<TranslationSettings value={translation} persistent={persistent} change={changeTranslation}/>}
       {stage==='trial'&&!range&&<small role="alert">旧稿缺少可靠页码。请重新打开原 PDF 试译，或切换为整书翻译。</small>}
       {stage==='trial'&&range&&<div>
@@ -569,6 +570,14 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
           translation={layoutOnly||inventoryOnly?undefined:translation}/>
       </>}
       {stage==='review'&&<ReviewPanel library={library} value={review} change={v=>{status();feedback(v)}}/>}
+      {stage==='review'&&review.source==='terminology'&&<label>复审词表
+        <select aria-label="复审词表" value={lexicon?.key??''}
+          onChange={e=>{status();setRef('lexicon',termFiles.find(f=>f.key===e.target.value))}}>
+          <option value="">选择本书的术语表</option>
+          {termFiles.map(f=><option key={f.key} value={f.key}>{f.name} · {fileDate(f)}</option>)}
+        </select>
+        {!termFiles.length&&<small>请先从术语表导入或提取一份词表。</small>}
+      </label>}
       {canDelegate(stage)&&<div className="q-delegate">
         <label className="q-tick">
           <input type="checkbox" checked={useAgents(stage)} onChange={e=>{status();delegate({...delegated,[stage]:e.target.checked})}}/>

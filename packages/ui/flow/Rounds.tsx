@@ -1,8 +1,11 @@
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import type {Material} from '../../contracts/book-material.ts'
-import {canAccept,decisionLabel,reviewDecisionLabel,resolved,wording,type Decision,type ReviewRow,type RoundOperation,type RoundState,type SavedDecision} from '../../contracts/review-round.ts'
+import {actionLimit,type EditorialAction} from '../../contracts/review-actions.ts'
+import {Distill} from './Distill.tsx'
+import {ActionList,StructuralEdits} from './StructuralEdits.tsx'
+import {ReviewText,Speech,reviewChanges} from './ReviewMarkup.tsx'
+import {approvedActions,bulkEligible,canAccept,hasStructure,decisionLabel,reviewDecisionLabel,resolved,wording,type Decision,type ReviewRow,type RoundOperation,type RoundState,type SavedDecision} from '../../contracts/review-round.ts'
 import type {Sheet} from '../../contracts/round-sheet.ts'
-import {compare} from '../reading.ts'
 import {DraftResult,useFillDraft,type Receipt} from './Draft.tsx'
 import {message,type Library} from './library.ts'
 import {Mini,PagePicker} from './Materials.tsx'
@@ -10,7 +13,12 @@ import {Mini,PagePicker} from './Materials.tsx'
 export const filters={all:'全部',reply:'本轮答复',changed:'有改动',pending:'待选择',ask:'我的提问',done:'已选择'}
 export type Filter=keyof typeof filters
 type Op=Exclude<RoundOperation,{kind:'open'}>
-type Buffer={mode?:'edit'|'ask',edit?:string,ask?:string}
+type Buffer={mode?:'edit'|'ask',edit?:string,ask?:string,structure?:boolean,actions?:EditorialAction[]}
+
+function initialActions(row:ReviewRow,vote?:SavedDecision){
+  const picked=vote?.mode==='ask'?vote.prior:vote
+  return approvedActions(row,picked)??(!picked?row.actions:undefined)??[{kind:'quote' as const,instruction:''}]
+}
 
 const AUTO_NEXT_KEY='dwt:round:auto-next'
 function loadAutoNext(){
@@ -28,7 +36,8 @@ function defaultAskText(vote?:SavedDecision){
 }
 function isBufferDirty(row:ReviewRow|undefined,vote:SavedDecision|undefined,buf?:Buffer){
   if(!row||!buf?.mode)return false
-  if(buf.mode==='edit')return buf.edit!==undefined&&buf.edit!==wording(row,vote)
+  if(buf.mode==='edit')return buf.edit!==undefined&&buf.edit!==wording(row,vote)||
+    !!buf.actions&&JSON.stringify(buf.actions)!==JSON.stringify(initialActions(row,vote))
   return buf.ask!==undefined&&buf.ask!==defaultAskText(vote)
 }
 
@@ -47,7 +56,8 @@ export function useRound(l:Library,file:Material|undefined,sheet:Sheet,open:(ite
   const dirtyEntries=Object.entries(buffers).filter(([id,b])=>isBufferDirty(rowMap.get(id),choices[id],b))
   const dirty=dirtyEntries.length>0
   const dirtyId=dirtyEntries[0]?.[0]
-  const locked=dirty||busy
+  const [distilling,setDistilling]=useState(false)
+  const locked=dirty||busy||distilling
   useEffect(()=>{
     if(!dirty)setPendingGuard(undefined)
   },[dirty])
@@ -129,7 +139,7 @@ export function useRound(l:Library,file:Material|undefined,sheet:Sheet,open:(ite
         await l.refresh()
         return true
       }
-      if(op.kind==='publish'||op.kind==='apply_local'){
+      if(op.kind==='publish'||op.kind==='apply_local'||op.kind==='distill'){
         await l.refresh({silent:true,afterSave:true})
       }
       if(next.prompt)showDraft(next.prompt,op.kind==='request'?next.waiting?.ticket:undefined)
@@ -166,12 +176,13 @@ export function useRound(l:Library,file:Material|undefined,sheet:Sheet,open:(ite
 
   const asked=Object.values(choices).filter(x=>x.mode==='ask').length
   const decided=Object.keys(choices).length-asked
-  const remaining=sheet.rows.filter(r=>!choices[r.id]&&canAccept(r)).length
+  const remaining=sheet.rows.filter(r=>!choices[r.id]&&bulkEligible(r)).length
+  const structured=hasStructure(sheet.rows,choices)
   function match(row:ReviewRow){
     const choice=choices[row.id]
     switch(filter){
       case 'reply':return !!row.question&&row.turn===sheet.round
-      case 'changed':return wording(row,choice)!==row.before
+      case 'changed':return wording(row,choice)!==row.before||!!(choice?approvedActions(row,choice):row.actions)?.length
       case 'pending':return !choice
       case 'ask':return choice?.mode==='ask'
       case 'done':return !!choice&&choice.mode!=='ask'
@@ -215,7 +226,10 @@ export function useRound(l:Library,file:Material|undefined,sheet:Sheet,open:(ite
     if(buf.mode==='edit'){
       const val=buf.edit??wording(row,choices[id])
       if(!val.trim())return null
-      return {mode:'edit',text:sheet.profile==='terms'?val.trim():val}
+      if(sheet.profile==='terms')return {mode:'edit',text:val.trim()}
+      const actions=buf.structure?buf.actions??initialActions(row,choices[id]):undefined
+      if(actions&&(actions.length>actionLimit||actions.some(a=>!a.instruction.trim())))return null
+      return {mode:'edit',text:val,...(actions?.length?{actions}:{})}
     }
     const val=buf.ask??defaultAskText(choices[id])
     if(!val.trim())return null
@@ -244,8 +258,8 @@ export function useRound(l:Library,file:Material|undefined,sheet:Sheet,open:(ite
     else ack({outcome:'blocked',text,replyTicket})
   }
   return {
-    region,session:l.session,library:l,file,sheet,error,state,receipt,showDraft,busy,send,selectVerified,choices,asked,decided,remaining,
-    match,filter,filterBy,choose,buffers,input,discard,guard,pendingGuard,draftDecisionFor,
+    region,session:l.session,library:l,file,sheet,error,state,receipt,showDraft,busy,send,selectVerified,choices,asked,decided,remaining,structured,
+    distilling,setDistilling,match,filter,filterBy,choose,buffers,input,discard,guard,pendingGuard,draftDecisionFor,
     saveDirtyAndContinue,discardDirtyAndContinue,open,dirty,locked,autoNext,setAutoNext,tailNote,setTailNote,
   }
 }
@@ -274,7 +288,8 @@ export function RoundBar({ctx:c,reset,useFile}:{ctx:Round,reset:()=>void,useFile
       <small>选后自动下一条</small>
     </label>}
     {c.error&&<p role="alert">{c.error}</p>}
-    {state&&<fieldset disabled={c.locked} className="q-round-tools">
+    {c.distilling&&<Distill ctx={c}/>}
+    {state&&!c.distilling&&<fieldset disabled={c.locked} className="q-round-tools">
       {state.next?<button className="primary" onClick={()=>c.open(state.next!)}>查看第 {next} 轮对照<Mini name="arrow"/></button>:
         wait?.answer?<><small role="status" className="good">答复已校验完整，可以载入。</small>
           <button className="primary" onClick={()=>void c.send({kind:'receive',token,answer:wait.answer!})}>载入第 {next} 轮答复<Mini name="arrow"/></button></>:
@@ -297,51 +312,55 @@ export function RoundBar({ctx:c,reset,useFile}:{ctx:Round,reset:()=>void,useFile
         {!!decided&&(!terms||!state.published)&&<button type="button" className={asked?'':'primary'}
           onClick={()=>void c.send({kind:'publish',token,...(state.expiredDecision?{renew:state.expiredDecision}:{})})}>
           {terms?'另存修订词表':state.expiredDecision?'重新另存决定':state.published?'再填入应用提示词':'保存决定并生成应用提示词'}</button>}
-        {!terms&&!state.expiredDecision&&!!decided&&!!sheet.basis&&!!sheet.basis_sha256&&/\.(?:md|txt|tex|json)$/i.test(sheet.basis)&&
+        {!terms&&!c.structured&&!state.expiredDecision&&!!decided&&!!sheet.basis&&!!sheet.basis_sha256&&/\.(?:md|txt|tex|json)$/i.test(sheet.basis)&&
           <button type="button" onClick={()=>void c.send({kind:'apply_local',token})}>
             {state.applied?'查看本机精确修订稿':'本机精确生成修订稿'}</button>}
+        {!terms&&decided>0&&decided===sheet.rows.length&&<button type="button" className="q-distill-open"
+          onClick={()=>c.setDistilling(true)}>沉淀</button>}
         {state.published&&terms&&useFile&&<button type="button" className="primary" onClick={()=>useFile(state.published!)}>用修订词表继续翻译<Mini name="arrow"/></button>}
       </div>
+      {c.structured&&<small>结构修改由会话在副本中落实并核验。</small>}
       {confirm&&!!remaining&&<div className="q-bulk">
-        <small>对整份{terms?'词表':'审校稿'}中尚未处理的 {remaining} 项{terms?'采用':'接受'}本轮建议。保留已有选择和提问。</small>
+        <small>对整份{terms?'词表':'审校稿'}中尚未处理的 {remaining} 项{terms?'采用':'接受'}本轮建议。保留已有选择和提问。{!terms&&sheet.rows.some(r=>r.actions?.length)?'结构修改需逐项确认。':''}</small>
         <div className="flow-actions"><button onClick={()=>{ask(false);void c.send({kind:'rest',token})}}>{terms?'确认采用':'确认接受'}</button>
           <button className="quiet" onClick={()=>ask(false)}>取消</button></div>
       </div>}
+      {state.distilled?.memory&&<small role="status" className="good">已保存工作记忆「{state.distilled.memory.name}」</small>}
       {state.published&&<small role="status">已另存 {state.published.name} · 仅 {decided} 项已确认</small>}
     </fieldset>}
   </div>
 }
 
-export function Comparison({before,after,first='上一版',last='本轮建议'}:{
-  before:string,after:string|null,first?:string,last?:string
+export function Comparison({before,after,first='上一版',last='本轮建议',actions,left,right}:{
+  before:string,after:string|null,first?:string,last?:string,actions?:EditorialAction[],left?:React.ReactNode,right?:React.ReactNode
 }){
-  const parts=after!==null?compare(before,after):[]
+  const changes=reviewChanges(before,after)
   return <div className="q-compare">
-    <div><small>{first}</small>
-      <p>{after===null?before:parts.map((p,i)=>p.kind==='remove'?<del key={i}>{p.text}</del>:p.kind==='equal'?p.text:null)}</p></div>
-    <div><small>{last}{after===before?' · 文字未改':''}</small>
-      <p>{after===null?'暂未给出改法':parts.map((p,i)=>p.kind==='add'?<ins key={i}>{p.text}</ins>:p.kind==='equal'?p.text:null)}</p></div>
+    <div><small>{first}</small>{left}
+      <p>{after===null?<ReviewText text={before}/>:changes('remove',before)}</p></div>
+    <div><small>{last}{after===before?' · 文字未改':''}</small>{right}
+      {after===null?(!actions?.length&&<p>暂未给出改法</p>):<p>{changes('add',after)}</p>}
+      <ActionList items={actions}/>
+    </div>
   </div>
 }
 
-export function Dialogue({row:r,includeContext=false}:{row:r_ReviewRow,includeContext?:boolean}){
+export function Dialogue({row:r,includeContext=false}:{row:ReviewRow,includeContext?:boolean}){
   const hasRefs=Boolean((includeContext&&r.context)||r.evidence||(r.baseline&&r.baseline!==r.before))
   const hasChat=Boolean(r.comment||r.question||r.rationale)
   return <>
     {hasRefs&&<div className="q-ref-group">
-      {includeContext&&r.context&&<div className="q-context"><small>上下文</small><blockquote>{r.context}</blockquote></div>}
-      {r.evidence&&<div className="q-evidence"><small>原文依据</small><blockquote>{r.evidence}</blockquote></div>}
-      {r.baseline&&r.baseline!==r.before&&<div className="q-speech"><small>最初底稿</small><p>{r.baseline}</p></div>}
+      {includeContext&&r.context&&<div className="q-context"><small>上下文</small><blockquote><ReviewText text={r.context}/></blockquote></div>}
+      {r.evidence&&<div className="q-evidence"><small>原文依据</small><blockquote><ReviewText text={r.evidence}/></blockquote></div>}
+      {r.baseline&&r.baseline!==r.before&&<Speech label="最初底稿" text={r.baseline}/>}
     </div>}
     {hasChat&&<div className="q-chat-group">
-      {r.comment&&<div className="q-speech"><small>读者意见</small><p>{r.comment}</p></div>}
-      {r.question&&<div className="q-speech"><small>我的意见</small><p>{r.question}</p></div>}
-      {r.rationale&&<div className="q-speech q-reply"><small>AI 答复与理由</small><p>{r.rationale}</p></div>}
+      {r.comment&&<Speech label="读者意见" text={r.comment}/>}
+      {r.question&&<Speech label="我的意见" text={r.question}/>}
+      {r.rationale&&<Speech label="AI 答复与理由" text={r.rationale} reply/>}
     </div>}
   </>
 }
-type r_ReviewRow=ReviewRow
-
 export function ChoiceFields({ctx:c,row:r,onNext}:{ctx:Round,row:ReviewRow,onNext?:(informEnd?:boolean)=>void}){
   if(!c.file)return null
   const term=c.sheet.profile==='terms'
@@ -350,17 +369,20 @@ export function ChoiceFields({ctx:c,row:r,onNext}:{ctx:Round,row:ReviewRow,onNex
   const edit=local.edit??current
   const note=local.ask??defaultAskText(vote)
   const mode=local.mode,selected=mode??vote?.mode
+  const structural=mode==='edit'?local.structure:!!approvedActions(r,vote)&&vote?.mode==='edit'
+  const draft=c.draftDecisionFor(r.id)
   const name=term?'译名':'译文'
   const rowDirty=isBufferDirty(r,vote,local)
   const labels=term?decisionLabel:reviewDecisionLabel
   const keepLabel=term?'保留上一版':reviewDecisionLabel.keep
   const acceptLabel=term?(r.question?'采用本轮':'采用译名'):'接受'
-  const pick=(key:'edit'|'ask')=>{
-    if(mode===key){
+  const pick=(key:'edit'|'ask',structure=false)=>{
+    if(mode===key&&!!structural===structure){
       if(!rowDirty)c.discard(r.id)
       return
     }
-    c.guard(()=>c.input(r.id,{mode:key}))
+    if(mode==='edit'&&key==='edit'&&structure){c.input(r.id,{structure:true});return}
+    c.guard(()=>c.input(r.id,{mode:key,structure}))
   }
   const quickPick=(decision:Decision)=>{
     c.guard(()=>void c.choose(r,decision,c.autoNext&&!term&&onNext?()=>onNext(true):undefined),
@@ -383,23 +405,28 @@ export function ChoiceFields({ctx:c,row:r,onNext}:{ctx:Round,row:ReviewRow,onNex
         onClick={()=>quickPick({mode:'keep'})}>{keepLabel}</button>}
       <button type="button" className="q-opt-accept" aria-pressed={selected==='accept'} disabled={!canAccept(r)}
         onClick={()=>quickPick({mode:'accept'})}>{acceptLabel}</button>
-      <button type="button" className="q-opt-drawer" aria-pressed={selected==='edit'} onClick={()=>pick('edit')}>手动改{name}</button>
+      <button type="button" className="q-opt-drawer" aria-pressed={selected==='edit'&&!structural} onClick={()=>pick('edit')}>手动改{name}</button>
+      {!term&&<button type="button" className="q-opt-drawer q-opt-structure" aria-pressed={selected==='edit'&&!!structural}
+        onClick={()=>pick('edit',true)}>修改结构</button>}
       <button type="button" className="q-opt-drawer" aria-pressed={selected==='ask'} onClick={()=>pick('ask')}>提问或建议</button>
     </div>
     {mode==='edit'?<>
       <label>我的{name}<textarea rows={term?2:4} aria-label={'我的'+name} maxLength={4000} value={edit}
         onChange={e=>c.input(r.id,{edit:e.target.value})}/></label>
+      {structural&&edit!==r.before&&<div><button type="button" className="quiet" onClick={()=>c.input(r.id,{edit:r.before})}>使用上一版文字</button></div>}
+      {structural?<StructuralEdits items={local.actions??initialActions(r,vote)} change={actions=>c.input(r.id,{actions})}/>:
+        !!(r.actions?.length||approvedActions(r,vote)?.length)&&<small>只保存文字。要同时编辑结构，请点「修改结构」。</small>}
       <div className="flow-actions q-edit-actions">
-        <button type="button" className="primary" disabled={!edit.trim()}
-          onClick={()=>void c.choose(r,{mode:'edit',text:term?edit.trim():edit})}>保存{name}</button>
-        {onNext&&<button type="button" disabled={!edit.trim()}
-          onClick={()=>void c.choose(r,{mode:'edit',text:term?edit.trim():edit},()=>onNext(true))}>保存并下一条</button>}
+        <button type="button" className="primary" disabled={!draft}
+          onClick={()=>draft&&void c.choose(r,draft)}>{structural?'保存修改':'保存'+name}</button>
+        {onNext&&<button type="button" disabled={!draft}
+          onClick={()=>draft&&void c.choose(r,draft,()=>onNext(true))}>保存并下一条</button>}
         <button type="button" className="quiet" onClick={()=>c.discard(r.id)}>取消编辑</button>
       </div>
       {guard}
-      {rowDirty&&edit.trim()&&<Comparison before={current} after={edit} first="当前文字" last={'我的'+name}/>}
+      {rowDirty&&edit.trim()&&edit!==current&&<Comparison before={current} after={edit} first="当前文字" last={'我的'+name}/>}
     </>:mode==='ask'?<>
-      {current&&<small>以此版追问　{current}</small>}
+      {current&&<small>以此版追问　<ReviewText text={current}/></small>}
       <label>给 AI 的意见<textarea aria-label="给 AI 的意见" rows={3} maxLength={4000} value={note}
         placeholder={term?'例如，这里是地名，能否保留原名？':'写下疑问，或建议具体的改法。'} onChange={e=>c.input(r.id,{ask:e.target.value})}/></label>
       <div className="flow-actions q-edit-actions">
@@ -412,31 +439,32 @@ export function ChoiceFields({ctx:c,row:r,onNext}:{ctx:Round,row:ReviewRow,onNex
       {guard}
     </>:vote&&<div className="q-choice-note">
       <div className="row spread"><b>{labels[vote.mode]} · 已保存</b><button type="button" className="quiet" onClick={()=>void c.choose(r,null)}>{vote.mode==='ask'?'撤回提问':'撤销选择'}</button></div>
-      {vote.mode==='ask'?<>{vote.prior&&<small>已选版本　{current}</small>}<p>{vote.comment}</p></>:<p>{resolved(r,vote)}</p>}
+      {vote.mode==='ask'?<>{vote.prior&&<small>已选版本　<ReviewText text={current}/></small>}<p><ReviewText text={vote.comment}/></p></>:<>
+        <p><ReviewText text={resolved(r,vote)??''}/></p>
+        <ActionList items={approvedActions(r,vote)}/>
+      </>}
     </div>}
   </fieldset>
 }
 
-export function Move({at,total,go,close,busy,guard,jumpLabel}:{
-  at:number,total:number,go:(i:number)=>void,close:()=>void,jumpLabel?:string,busy?:boolean,guard?:(fn:()=>void)=>void
+export function Move({at,total,go,busy,guard,jumpLabel}:{
+  at:number,total:number,go:(i:number)=>void,jumpLabel:string,busy?:boolean,guard?:(fn:()=>void)=>void
 }){
   const prevRef=useRef<HTMLButtonElement>(null)
-  const backRef=useRef<HTMLButtonElement>(null)
   const nextRef=useRef<HTMLButtonElement>(null)
   const run=(fn:()=>void)=>guard?guard(fn):fn()
   return <div className="q-move">
     <button ref={prevRef} type="button" className="quiet" disabled={!!busy||!at} onClick={()=>run(()=>{
       const target=at-1
       go(target)
-      queueMicrotask(()=>(target>0?prevRef.current:nextRef.current??backRef.current)?.focus({preventScroll:true}))
+      queueMicrotask(()=>(target>0?prevRef.current:nextRef.current)?.focus({preventScroll:true}))
     })}><Mini name="back"/>上一条</button>
-    {jumpLabel?(total===1?<small>1 / 1</small>:
-      <PagePicker pages={total} index={at} go={n=>run(()=>go(n))} label={jumpLabel} disabled={busy}/>):
-      <button ref={backRef} type="button" className="quiet" disabled={!!busy} onClick={()=>run(close)}>回列表 · {at+1} / {total}</button>}
+    {total===1?<small>1 / 1</small>:
+      <PagePicker pages={total} index={at} go={n=>run(()=>go(n))} label={jumpLabel} disabled={busy}/>}
     <button ref={nextRef} type="button" className="quiet" disabled={!!busy||at+1>=total} onClick={()=>run(()=>{
       const target=at+1
       go(target)
-      queueMicrotask(()=>(target+1<total?nextRef.current:prevRef.current??backRef.current)?.focus({preventScroll:true}))
+      queueMicrotask(()=>(target+1<total?nextRef.current:prevRef.current)?.focus({preventScroll:true}))
     })}>下一条<Mini name="arrow"/></button>
   </div>
 }

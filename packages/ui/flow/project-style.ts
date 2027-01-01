@@ -177,6 +177,17 @@ export const projectStyles=`
 .dwt .q-compose .q-covers button{display:grid;align-content:start;gap:4px;padding:8px;grid-template-columns:minmax(0,1fr);font-size:13px}
 .dwt .q-compose .q-covers button small{font-size:12px;font-weight:400}
 .dwt .q-thumb{display:grid;place-items:center;background:var(--soft);border-radius:4px;overflow:hidden}
+.dwt .q-zoom{display:block;width:100%;padding:0;border:0;background:white;overflow:auto;max-height:55vh}
+.dwt .q-zoom-tools{display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap}
+.dwt .q-zoom-tools button{padding:3px 7px;min-width:36px;min-height:36px;font-size:13px}
+.dwt .q-zoom-tools svg{width:19px;height:19px}
+.dwt .q-zoom img{max-width:100%;max-height:202px;display:block;object-fit:contain;margin:auto}
+.dwt .q-zoom.is-zoomed img{max-width:none;max-height:none}
+.dwt .q-review-detail .q-thumb,.dwt .v-equation{
+  display:grid;grid-template-columns:minmax(0,1fr);max-width:100%;min-width:0;gap:6px;align-items:center;
+  padding:6px;margin-block:4px;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:white;color:#253337
+}
+.dwt :is(.q-review-detail,.v-equation,.flow-proof) .q-zoom-tools button{color:#505960}
 .dwt .q-thumb img{max-width:100%;max-height:240px;object-fit:contain;display:block}
 .dwt .q-covers .q-thumb{aspect-ratio:5/7;max-height:196px}
 .dwt .q-covers img{width:100%;height:100%;min-height:0}
@@ -246,6 +257,32 @@ export const projectStyles=`
 .dwt .q-compose .q-term-list i{display:inline-block;font-weight:500;line-height:1.6;font-style:normal;font-size:11px;margin-right:6px;padding:1px 5px;border-radius:5px;color:var(--pine);background:var(--paperwash)}
 .dwt .q-compose :is(.q-review-detail,.q-focus){display:grid;grid-template-columns:minmax(0,1fr);gap:12px;overflow-wrap:anywhere;font-size:14px}
 .dwt .q-focus{background:var(--soft);padding:14px;border-radius:var(--round);border:1px solid var(--line)}
+.dwt .q-review-progress{display:grid;gap:5px;width:min(58%,210px);font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+.dwt .q-review-progress>div{display:flex;gap:6px;justify-content:space-between;flex-wrap:wrap}
+.dwt .q-review-progress b{font-size:16px;color:var(--ink);line-height:1.2}
+.dwt .q-review-progress>div>span:first-child,.dwt .q-review-progress>div>span:first-child b{color:var(--pine)}
+.dwt .q-review-progress [role=progressbar]{height:5px;border-radius:4px;overflow:hidden;background:color-mix(in srgb,var(--ink) 13%,var(--paper))}
+.dwt .q-review-progress [role=progressbar] span{background:var(--pine);border-radius:4px}
+.dwt .q-edit-list{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.dwt .q-edit-list>div{display:grid;gap:6px;padding:10px;border-radius:8px;background:color-mix(in srgb,#f97316 9%,var(--paper));grid-template-columns:minmax(0,1fr)}
+.dwt .q-edit-list b{color:color-mix(in srgb,#f97316 48%,var(--ink));font-size:13px}
+.dwt .q-edit-list select{min-width:0;flex:1;margin:0}
+.dwt button.q-inline-math{display:inline-block;background:white;padding:0 2px;border:0;min-height:0;line-height:1;cursor:zoom-in;max-width:100%;vertical-align:baseline}
+.dwt button.q-inline-math[aria-expanded=true]{cursor:zoom-out}
+.dwt button.q-inline-math:hover{outline:1px solid var(--pine)}
+.dwt .q-rows .q-item.is-decided,.dwt .q-compose .q-note.is-decided,.dwt .q-reviews .q-review-detail.is-decided{background:color-mix(in srgb,var(--pine) 9%,var(--paper));border-color:color-mix(in srgb,var(--pine) 55%,var(--line))}
+.dwt .q-rows .q-item.is-declined,.dwt .q-compose .q-note.is-declined,.dwt .q-reviews .q-review-detail.is-declined{background:color-mix(in srgb,#dc2626 10%,var(--paper));border-color:#dc4747}
+.dwt .q-rows .q-item.is-selected,.dwt .q-compose .q-note.is-selected,.dwt .q-reviews .q-review-detail.is-selected{background:color-mix(in srgb,#f97316 12%,var(--paper));border-color:#e77715}
+.dwt .q-compose .q-note.is-selected>small,.dwt .q-reviews .is-selected .q-choice-note>b{color:color-mix(in srgb,#f97316 48%,var(--ink))}
+.dwt .q-compose .q-note.is-declined>small{color:var(--warn)}
+.dwt .q-compose .q-note.is-decided>small{color:var(--pine)}
+.dwt .q-reviews .q-options:has(.q-opt-structure)>button:last-child{grid-column:1/-1}
+@container composer (min-width:520px){
+  .dwt .q-reviews .q-options:has(.q-opt-structure){grid-template-columns:repeat(5,minmax(0,1fr))}
+  .dwt .q-reviews .q-options:has(.q-opt-structure)>button:last-child{grid-column:auto}
+}
+.dwt .q-reviews .q-review-detail.is-selected .q-options button[aria-pressed=true]{border-color:#e77715;color:color-mix(in srgb,#f97316 48%,var(--ink));background:color-mix(in srgb,#f97316 12%,var(--paper))}
+.dwt .q-reviews .q-review-detail.is-declined .q-options button[aria-pressed=true]{border-color:#dc4747;color:var(--warn);background:color-mix(in srgb,#dc2626 10%,var(--paper))}
 .dwt .q-review-detail :is(p,blockquote){white-space:pre-wrap;overflow-wrap:anywhere;margin:0;line-height:1.7}
 .dwt .q-review-detail blockquote{border-left:2px solid color-mix(in srgb,var(--pine) 45%,var(--line));padding:2px 10px;color:var(--mute)}
 .dwt .q-review-detail small,.dwt .q-review-detail summary{font-size:12px;line-height:1.55}
@@ -261,9 +298,9 @@ export const projectStyles=`
   display:grid;gap:8px;padding-left:10px;
   border-left:2px solid color-mix(in srgb,var(--pine) 34%,var(--line))
 }
-.dwt .q-chat-group .q-speech{padding:6px 9px;border-radius:8px;background:var(--paper);border:1px solid var(--line)}
+.dwt .q-chat-group .q-speech{min-width:0;overflow-wrap:anywhere;padding:6px 9px;border-radius:8px;background:var(--paper);border:1px solid var(--line)}
 .dwt .q-chat-group .q-speech.q-reply{background:var(--paperwash);border-color:color-mix(in srgb,var(--pine) 24%,var(--line))}
-.dwt .q-review-detail .q-reply small,.dwt .q-choice-note b{color:var(--pine);font-weight:600}
+.dwt .q-chat-group .q-reply small,.dwt .q-choice-note b{color:var(--pine);font-weight:600}
 .dwt .q-compare{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:stretch}
 .dwt .q-compare>div{background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:10px 12px;display:flex;flex-direction:column;gap:5px;min-width:0}
 .dwt .q-compare>div+div{border-color:color-mix(in srgb,var(--pine) 26%,var(--line))}
@@ -331,6 +368,9 @@ export const projectStyles=`
 .dwt .q-compose .q-note>span:first-child{display:grid;gap:4px}
 .dwt .q-compose .q-note>span :is(b,small,span){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dwt .q-note span>span{color:var(--mute);font-size:13px}
+.dwt .q-compose .q-note .s-equation{display:inline}
+.dwt .q-compose .q-note .s-formula{max-height:2.6em;object-fit:contain;vertical-align:middle;background:white;border-radius:3px}
+.dwt .q-compare :is(del,ins):has(.v-equation){display:block;padding:3px;border-radius:9px;text-decoration:none}
 .dwt .q-compose .q-link-term{color:var(--pine);white-space:normal;overflow-wrap:anywhere;text-align:left}
 @container composer (min-width:470px){
   .dwt .q-compare{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}

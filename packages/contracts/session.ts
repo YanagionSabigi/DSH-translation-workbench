@@ -1,3 +1,4 @@
+import type {WorkshopRequest,WorkshopResult} from './workshop.ts'
 import type {Materials} from './book-material.ts'
 import type {DraftSelection,DraftFiles} from './book-draft.ts'
 export type IndexedBook={key:string,title:string,kind:'pdf'|'cache'|'structure'|'text',updated:number,variant?:string,initialComplete?:boolean,hasProduct?:boolean,archived?:boolean}
@@ -18,6 +19,7 @@ export type SessionAccess={
   creator?:CreatorMode
   weReadSkill?:(signal:AbortSignal)=>Promise<WeReadSkillState>
   info:()=>Promise<SessionInfo>
+  workshop?:(request:WorkshopRequest)=>Promise<WorkshopResult>
   materials:Materials
   prepare:(selection:DraftSelection)=>Promise<DraftFiles>
   draft:(text:string,whenExists?:DraftWhenExists,signal?:AbortSignal)=>DraftOutcome|Promise<DraftOutcome>
