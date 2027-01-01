@@ -141,7 +141,11 @@
     overlay unbroken and last={%
         \fill[examplecolor] (frame.south east)
             rectangle ([xshift=-.1\linewidth,yshift=1.5pt]frame.south east);}}}
+% 题签可能整块移至下一页。让链接目标跟随框体，跳转后可见完整题签。
+\newcommand{\mmTitleTarget}{%
+    \raisebox{\dimexpr\ht\mmTagBox/2+2pt\relax}[0pt][0pt]{\MakeLinkTarget{theorem}}}
 \newtcolorbox{mmFramedStatement}[1][]{enhanced jigsaw,breakable,sharp corners,
+    phantom={\mmTitleTarget},
     boxrule=.56pt,boxsep=0pt,left=8pt,right=8pt,bottom=5pt,
     top=\dimexpr 5pt+\ht\mmTagBox/2+\dp\mmTagBox/2\relax,
     before skip=12pt,after skip=4pt,colframe=mmrule,colback=mmsurface,coltext=mmtext,
@@ -150,7 +154,8 @@
     title={\usebox{\mmTagBox}},fontupper=\CJKfamily{mmstatement},#1}
 \newcommand{\mmDeclareStatement}[3][]{%
     \NewDocumentEnvironment{#2}{O{}}{%
-        \par\Needspace{4\baselineskip}\refstepcounter{theorem}%
+        \par\Needspace{4\baselineskip}%
+        \LinkTargetOff\refstepcounter{theorem}\LinkTargetOn%
         \mmTag{#3}{##1}%
         \begin{mmFramedStatement}[#1]\ignorespaces
     }{\end{mmFramedStatement}\ignorespacesafterend}}

@@ -107,6 +107,48 @@ def mathemagic_layout(pdf, kind):
     assert delta > 100 if kind == "book" else delta < 2
 
 
+def compile_twice(folder, name):
+    for _ in range(2):
+        subprocess.run(["xelatex", "-no-shell-escape", "-halt-on-error", "-interaction=nonstopmode", name],
+                       cwd=folder, check=True, stdout=subprocess.DEVNULL, timeout=90,
+                       env={**os.environ, "openin_any": "p", "openout_any": "p"})
+    log = (folder / Path(name).with_suffix(".log")).read_text(encoding="utf-8", errors="replace")
+    assert "Missing character:" not in log and "There were undefined references" not in log, folder
+    return log
+
+
+def test_statement_links(base, out):
+    """An entire long-titled box can move after its number has been reserved."""
+    import pymupdf
+    folder = out / "mathemagic-links"
+    folder.mkdir()
+    shutil.copyfile(base / "mathemagic/article/style.tex", folder / "style.tex")
+    lines = [r"\documentclass[UTF8,11pt,oneside,notitlepage,fontset=none]{ctexart}",
+             r"\input{style.tex}", r"\begin{document}", r"\section{交叉引用}"]
+    heights = (.79, .81, .83, .84, .85, .86, .88, .90)
+    for i, fraction in enumerate(heights, 1):
+        lines.extend([r"\clearpage", "页脚附近的定理测试。", rf"\vspace*{{{fraction}\textheight}}\par",
+                      r"\begin{theorem}[两个实数列分别收敛时，它们的和也收敛，且所得极限等于这两个数列的极限之和]",
+                      rf"\label{{t:{i}}}断言为真。设数列各自收敛。若两个实数列分别收敛，则它们的和也收敛，且所得极限等于这两个数列的极限之和。",
+                      r"\end{theorem}", rf"见定理~\ref{{t:{i}}}。"])
+    lines.append(r"\end{document}")
+    (folder / "links.tex").write_text("\n".join(lines), encoding="utf-8")
+    compile_twice(folder, "links.tex")
+    with pymupdf.open(folder / "links.pdf") as pdf:
+        labels = [(p.number, p.rect.height - s["rect"].y0) for p in pdf for s in p.get_drawings()
+                  if s["fill"] and tuple(round(n, 2) for n in s["fill"]) == (.6, .2, .6)]
+        links = [link for page in pdf for link in page.get_links()]
+        assert len(labels) == len(links) == len(heights)
+        names = pdf.resolve_names()
+        for i, ((page, top), link) in enumerate(zip(labels, links), 1):
+            key = f"theorem.1.{i}"
+            assert link.get("nameddest") == key and names[key]["page"] == page, (key, page, names[key])
+            assert 0 <= names[key]["to"][1] - top < 4, "Link should reveal the whole title"
+        text = "".join("".join(p.get_text().split()) for p in pdf)
+        assert all(f"见定理1.{i}。" in text for i in range(1, len(labels) + 1))
+        print(folder.name, len(labels), "page-break targets checked", flush=True)
+
+
 def tex(base, out, group, file):
     import pymupdf
     kind, name = file.split("/")
@@ -115,12 +157,7 @@ def tex(base, out, group, file):
     for member in FILES[group]:
         if member.startswith(kind + "/") and (member.endswith(".tex") or member == f"{kind}/logo.pdf"):
             shutil.copyfile(base / group / member, folder / Path(member).name)
-    for _ in range(2):
-        subprocess.run(["xelatex", "-no-shell-escape", "-halt-on-error", "-interaction=nonstopmode", name],
-                       cwd=folder, check=True, stdout=subprocess.DEVNULL, timeout=90,
-                       env={**os.environ, "openin_any": "p", "openout_any": "p"})
-    log = (folder / Path(name).with_suffix(".log")).read_text(encoding="utf-8", errors="replace")
-    assert "Missing character:" not in log and "There were undefined references" not in log, folder
+    log = compile_twice(folder, name)
     with pymupdf.open(folder / Path(name).with_suffix(".pdf")) as pdf:
         assert len(pdf) and any(page.get_text().strip() for page in pdf)
         if group == "mathemagic":
@@ -216,6 +253,7 @@ def main():
         evidence.mkdir(parents=True, exist_ok=True)
         out = Path(mkdtemp(prefix="templates-", dir=evidence))
         print(out.name, flush=True)
+        test_statement_links(base, out)
         for group in FILES:
             for file in FILES[group]:
                 if file.endswith(("/main.tex", "/white.tex", "/warm.tex")):
