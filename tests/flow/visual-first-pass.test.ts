@@ -2,6 +2,7 @@ import {test,type TestContext} from 'node:test'
 import assert from 'node:assert/strict'
 import {mkdirSync,readFileSync,readdirSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
+import {DatabaseSync} from 'node:sqlite'
 import type {VisualOperation,VisualProgressChange,VisualState} from '../../packages/contracts/visual-review.ts'
 import {fingerprint} from '../../packages/core/state.ts'
 import {project} from './review-fixture.ts'
@@ -457,6 +458,49 @@ test('a parent image cannot suppress or replace a caption formula, regardless of
   assert.equal(blocks[5].inline[1].text,'$u$')
   assert.equal(blocks[6].inline[0].text,'$$h=2$$')
   assert.equal(readFileSync(p.source,'utf8'),p.original)
+})
+
+test('earlier image-only model decisions cannot erase formulas when rescreening or exporting a fresh copy',async t=>{
+  for(const rescreen of [true,false]){
+    const p=await setup(t,[main,...[1,2,3].map(n=>({...image(n),inline:[{text:'参数 $x+'+n+'$'}]})),image(4)])
+    const [a,x,b,y,c,z,d]=p.open().rows.map(r=>r.id)
+    const previous=p.run({kind:'mark',token:p.open().token,id:c,choice:{mode:'keep'}})
+    const db=new DatabaseSync(join(p.cwd,'..','store','publication.sqlite'))
+    try{
+      // Seed the effective decisions of a completed v1 round. These images
+      // will be absent from the next task, but their children will be present.
+      const state=JSON.parse(String(db.prepare('SELECT state FROM visual_reviews').get()!.state))
+      const requestId='88888888-1111-4111-8111-111111111111',reason='旧版初筛'
+      state.model={
+        [a]:{requestId,reason,kind:'decoration',mode:'omit'},
+        [b]:{requestId,reason,kind:'text',mode:'restore',candidate:{kind:'text',reason,content:'转写。',caption:'参数 $x+9$'}},
+        [d]:{requestId,reason,kind:'decoration',mode:'omit'},
+      }
+      db.prepare('UPDATE visual_reviews SET state=?').run(JSON.stringify(state))
+    }finally{db.close()}
+    const before=p.open()
+    assert.equal(before.model![a].mode,'omit')
+    const publish=()=>{
+      if(!rescreen)return p.run({kind:'publish',token:before.token})
+      const sent=p.start(before)
+      assert.deepEqual(sent.screen!.ids,[x,y,z])
+      return p.send(sent,[{id:x,kind:'formula',action:'review',issue:'error',reason:'原页缺项'},checked(y),checked(z)])
+    }
+    const result=publish()
+    assert.equal(result.screen?.problem,undefined)
+    if(rescreen)for(const id of [a,b])assert.match(result.screen!.issues![id],/图注.*公式/)
+    assert.deepEqual(result.choices,previous.choices)
+    const blocks=json(join(p.cwd,result.published!.file!.path)).chapters[0].blocks
+    assert.equal(blocks.length,4)
+    for(const n of [1,2,3])assert.equal(blocks[n].inline[0].text,'参数 $x+'+n+'$')
+    await p.resume()
+    const again=p.open()
+    assert.equal(again.model![a],undefined)
+    assert.equal(again.model![b],undefined)
+    assert.equal(again.model![d].mode,'omit')
+    assert.deepEqual(again.choices,previous.choices)
+    assert.equal(readFileSync(p.source,'utf8'),p.original)
+  }
 })
 
 test('image-only Markdown screens protect formulas in alt text and titles without changing v1 task IDs',async t=>{

@@ -29,6 +29,25 @@ function restored(row:VisualRow,finding:Restore,markdown:boolean){
   return candidate
 }
 
+// Check *all* model votes at the publication boundary, including completed
+// image-only rounds from older releases. An image and its caption formulas
+// may belong to different requests. Never rewrite a human vote or old copy.
+export function protectCaptionFormulas(book:Inventory,state:Pick<VisualState,'model'|'screen'>){
+  const {model,screen}=state
+  if(!model)return
+  for(const row of book.rows){
+    const {id}=row
+    if(row.kind!=='image'||!model[id]||model[id].mode==='keep')continue
+    // Markdown titles, alt text and separate caption fields have no child IDs.
+    if(!book.formulaParents?.has(id)&&![row.caption,row.quote].some(label=>notation(label).some(p=>'expression' in p)))continue
+    delete model[id]
+    if(screen){
+      screen.issues??={}
+      screen.issues[id]='图注或替代文字中含有公式，请核对后再决定是否移除或还原图片。'
+    }
+  }
+}
+
 // Project a complete, bound reply exactly once. An in-flight request, a
 // draft annotation or a separate translation vote always owns its row.
 export function prepareFirstPass(book:Inventory,order:VisualScreen,state:Decisions,progress?:VisualProgress){
@@ -52,13 +71,8 @@ export function prepareFirstPass(book:Inventory,order:VisualScreen,state:Decisio
         model[id]={...source,mode:'keep'}
         continue
       }
-      if(finding.action==='restore'||finding.action==='omit'){
-        // A parent replacement must never erase an independent formula or
-        // change its identity. Markdown titles and alt text have no child IDs.
-        ensure(!book.formulaParents?.has(id)&&![row.caption,row.quote].some(label=>notation(label).some(p=>'expression' in p)),
-          'IMAGE','图注或替代文字中含有公式，请核对后再决定是否移除或还原图片。')
-        if(row.replacementIssue)throw new WorkbenchError('IMAGE',row.replacementIssue)
-      }
+      if((finding.action==='restore'||finding.action==='omit')&&row.replacementIssue)
+        throw new WorkbenchError('IMAGE',row.replacementIssue)
       if(finding.action==='redraw')queued.push({id,note:finding.note,mode:'redraw'})
       else if(finding.action==='restore'){
         const candidate=restored(row,finding,book.coverage==='markdown')

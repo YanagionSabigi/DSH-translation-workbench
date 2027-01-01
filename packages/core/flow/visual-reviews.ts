@@ -6,7 +6,7 @@ import {fingerprint} from '../state.ts'
 import {archivedVisuals} from './visual-archive.ts'
 import {VisualProgressStore} from './visual-progress.ts'
 import {archivedScreens,issueScreen,readScreen,type StoredScreen} from './visual-screen.ts'
-import {prepareFirstPass} from './visual-first-pass.ts'
+import {prepareFirstPass,protectCaptionFormulas} from './visual-first-pass.ts'
 import {digest} from '../files.ts'
 import {describe,type Home,type ProjectMaterials} from './materials.ts'
 import {evidence,visualInventory,visualSources,type Inventory} from './visual-inventory.ts'
@@ -23,6 +23,11 @@ const effective=(state:RecordState)=>({...state.model,...state.choices})
 const busyRound=({current,translations}:RecordState)=>
   current?.items.some(t=>!t.vote||t.vote==='redo'||needsTranslation(current,t,translations))
 const recheck=new Set<Action['kind']>(['recover','screen','readScreen','recoverScreen','omitDecorations','publish','request','retry','receive','upload'])
+
+function publishCopy(home:Home,book:Inventory,state:RecordState,firstPass=false){
+  protectCaptionFormulas(book,state)
+  return publishVisual(home,book,effective(state),state.translations,state.screen,firstPass)
+}
 
 function edit(home:Home,book:Inventory,state:RecordState,op:Action,library:ProjectMaterials,expectedSha:(requestId:string)=>string|undefined,answerSha?:string){
   const {current,choices,translations}=state
@@ -134,7 +139,7 @@ function edit(home:Home,book:Inventory,state:RecordState,op:Action,library:Proje
   }
   if(op.kind==='publish'){
     ensure(!busy||op.confirmedOnly&&book.render,'PENDING',pending)
-    if(!state.published)return publishVisual(home,book,effective(state),translations,state.screen)
+    if(!state.published)return publishCopy(home,book,state)
     return
   }
   if(op.kind==='upload'){
@@ -361,7 +366,7 @@ export class VisualReviews{
             const focus=!busyRound(state)&&draft?.stamp===state.screen.progressStamp
             this.progress.prefill(scope,draft,queued,focus)
             delete state.published
-            try{output=publishVisual(home,book,effective(state),state.translations,state.screen,true)}
+            try{output=publishCopy(home,book,state,true)}
             catch(error){
               // Keep the recoverable decisions even when a missing asset or
               // a complex caption blocks the copy. Never suppress a stale source.
