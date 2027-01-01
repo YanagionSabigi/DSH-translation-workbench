@@ -192,6 +192,47 @@ test('human title credits keep personal names separate from models, providers an
   assert.throws(()=>composeBookPrompt({...defaults,stage:'layout',titlePage:{...peopleOnly,people:{initial:'不\n行'}}},paths),/控制字符/)
 })
 
+test('title page · each role can mix ordered models and people with one logo per selected model',()=>{
+  const titlePage:TitlePageChoice={enabled:true,initial:'R1',polish:'',layout:'',cover:'',companies:{initial:'deepseek'},
+    additional:{initial:[{company:'human',person:' 南风 ',model:'hidden'},{company:'google',model:'  '},
+      {company:'google',model:'Gemini'},{company:'deepseek',model:'V4'},{company:'other',model:'独立模型'}],
+      polish:[{company:'human',person:'东海'},{company:'human',person:'西山'}],
+      layout:[{company:'openai',model:'GPT-5'}],cover:[{model:'画笔'}]}}
+  const restored=restoreTitlePage(titlePage)
+  assert.deepEqual(restoreTitlePage(restored),restored)
+  assert.equal(restored.additional?.initial?.[0].model,'hidden')
+  assert.equal(restored.additional?.initial?.[0].person,'南风')
+  assert.equal(needsTitleLogos(restored),true)
+  for(const format of ['epub','pdf','tex'] as const){
+    const prompt=composeBookPrompt({...defaults,stage:'layout',format,template:format==='epub'?'epub':'mathtranslations',titlePage:restored},{...paths,logos:'logos'})
+    assert.match(prompt,/初翻模型「深度求索 · R1」，初翻署名「南风」，初翻模型「Google · Gemini」，初翻模型「深度求索 · V4」，初翻模型「独立模型」，校润署名「东海」，校润署名「西山」，排版模型「OpenAI · GPT-5」，封面模型「画笔」/)
+    assert.match(prompt,/同一角色.*顺序.*逐行/)
+    assert.match(prompt,/人工署名.*不.*标志/)
+    assert.doesNotMatch(prompt,/hidden|校润模型|「」/)
+    assert.deepEqual([...prompt.matchAll(/(初翻第 \d 项|排版模型) → .logos\/([a-z]+)\.png/g)].map(m=>m.slice(1)),
+      [['初翻第 1 项','deepseek'],['初翻第 3 项','gemini'],['初翻第 4 项','deepseek'],['排版模型','openai']])
+  }
+})
+
+test('title page · blank primary, extra-only logos, disabled declarations and malformed or unsafe entries',()=>{
+  const empty:TitlePageChoice={enabled:true,initial:'',polish:'',layout:'',cover:''}
+  const prompt=(titlePage:TitlePageChoice)=>composeBookPrompt({...defaults,stage:'layout',titlePage},{...paths,logos:'logos'})
+  const extra:TitlePageChoice={...empty,additional:{initial:[{company:'openai',model:'A'}]}}
+  assert.equal(needsTitleLogos(extra),true)
+  assert.match(prompt(extra),/初翻模型「OpenAI · A」.*初翻模型 → .logos\/openai\.png/s)
+  assert.equal(needsTitleLogos({...extra,enabled:false}),false)
+  assert.doesNotMatch(prompt({...extra,enabled:false}),/模型使用声明|模型标志|openai\.png/)
+  const blank:TitlePageChoice={...empty,additional:{cover:[{company:'human',model:'隐藏'},{company:'google',model:'  '},{}]}}
+  assert.equal(needsTitleLogos(blank),false)
+  assert.doesNotMatch(prompt(blank),/模型使用声明|模型标志|隐藏/)
+  for(const row of [{company:'human' as const,person:'bad\nname'},{model:'x'.repeat(161)},{model:'bad\u202ename'}])
+    assert.throws(()=>prompt({...empty,additional:{polish:[row]}}),/控制字符/)
+  const invalid=restoreTitlePage({...empty,additional:{polish:{},cover:[null,false,[],{company:'constructor',model:' 自选 '},
+    {company:'human',person:'bad\nname',model:'隐藏'},{company:'openai',model:'x'.repeat(161)},{company:'google',model:'Gemini'}]}})
+  assert.match(prompt(invalid),/封面模型「自选」，封面模型「Google · Gemini」/)
+  assert.doesNotMatch(prompt(invalid),/bad|constructor|隐藏|openai\.png/)
+})
+
 test('title page omits blanks while retaining old names and unlisted providers without inferring any logo',()=>{
   const logos='预设配置/输出模板/AI 模型标志'
   const blank={enabled:true,initial:'',polish:'',layout:'',cover:''}

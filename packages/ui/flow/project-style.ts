@@ -62,13 +62,26 @@ export const projectStyles=`
 .dwt .q-compose .q-fold>summary:after{content:'';width:7px;height:7px;border:solid var(--mute);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:-4px 6px 0 2px}
 .dwt .q-compose .q-fold[open]>summary:after{transform:rotate(225deg);margin-top:4px}
 .dwt .q-compose .q-fold[open]>summary{color:var(--pine);font-weight:600}
-.dwt .q-title-fields{display:grid;gap:8px}
-.dwt .q-title-row{display:grid;grid-template-columns:2.4em minmax(0,1fr) minmax(0,1.25fr);gap:10px;align-items:center}
+.dwt .q-title-fields,.dwt .q-title-rows{display:grid;gap:8px}
+.dwt .q-title-group{display:grid;grid-template-columns:2.4em minmax(0,1fr) 34px;gap:8px;align-items:start}
+.dwt .q-title-group>span{line-height:40px}
+.dwt .q-title-fields:has(.q-title-remove) [role=group]+.q-title-group{padding-top:8px;border-top:1px solid var(--line)}
+.dwt .q-title-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:10px;align-items:center}
+.dwt .q-title-name{display:flex;align-items:center;gap:4px}
 .dwt .q-compose .q-title-row :is(input,select){width:100%;margin:0;min-height:40px;font-size:14px}
-@container composer (max-width:380px){
-  .dwt .q-title-row{grid-template-columns:2.2em minmax(0,1.35fr) minmax(0,1fr);gap:6px;font-size:13px}
+.dwt .q-compose .q-title-group button.quiet{flex:none;width:32px;min-height:34px;padding:0;margin-block:3px;line-height:1;font-size:20px;color:var(--mute)}
+.dwt .q-compose .q-title-group button.q-title-add{color:var(--pine);background:var(--paperwash)}
+.dwt .q-compose .q-title-group button.q-title-remove:hover:not(:disabled){color:var(--warn)}
+@container composer (max-width:420px){
+  .dwt .q-title-head{display:none}
+  .dwt .q-title-group:not(.q-title-head){grid-template-columns:1fr auto;gap:2px;align-items:center}
+  .dwt .q-title-group>span{font-size:14px;line-height:1.5;font-weight:600}
+  .dwt .q-title-rows{grid-column:1/-1;grid-row:2}
+  .dwt .q-title-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
   .dwt .q-compose .q-title-row :is(input,select){font-size:13px;padding-inline-start:6px}
   .dwt .q-compose .q-title-row select{padding-inline-end:22px;background-position:right 5px center}
+  .dwt .q-compose .q-title-group button.q-title-add{margin:0;font-size:16px;background:none;width:auto;padding-inline:5px;gap:2px}
+  .dwt .q-title-add:after{content:'添加';font-size:13px}
 }
 .dwt .q-translation-specs>summary{cursor:pointer;justify-content:space-between}
 .dwt .q-writing-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}

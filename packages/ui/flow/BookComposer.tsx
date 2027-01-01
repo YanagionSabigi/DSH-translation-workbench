@@ -48,7 +48,7 @@ function settings(key:string,declaration?:string):Preferences{
       const scoped=declaration&&localStorage.getItem(declaration)
       // Older versions only stored model credits. Never import a byline from an unscoped key.
       const legacy=value.titlePage
-      const compatible=legacy?.people||Object.values(legacy?.companies??{}).includes('human')?undefined:legacy
+      const compatible=legacy?.additional||legacy?.people||Object.values(legacy?.companies??{}).includes('human')?undefined:legacy
       const titlePage=restoreTitlePage(scoped?JSON.parse(scoped):compatible)
       return {domain:value.domain,format:value.format,tex,epub,article:value.article===true,
         white:tex==='rosepine'&&value.white===true,titlePage}
