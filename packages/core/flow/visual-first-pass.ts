@@ -1,6 +1,7 @@
 import {ensure,WorkbenchError} from '../../contracts/index.ts'
 import {textAnswer,visualPlaceholder,type ScreenChoice,type ScreenFinding,type VisualProgress,type VisualRow,
   type VisualScreen,type VisualState} from '../../contracts/visual-review.ts'
+import {notation} from '../../math/notation.ts'
 import {checkText} from './visual-document.ts'
 import {compileMath} from './visual-files.ts'
 import type {Inventory} from './visual-inventory.ts'
@@ -51,8 +52,13 @@ export function prepareFirstPass(book:Inventory,order:VisualScreen,state:Decisio
         model[id]={...source,mode:'keep'}
         continue
       }
-      if((finding.action==='restore'||finding.action==='omit')&&row.replacementIssue)
-        throw new WorkbenchError('IMAGE',row.replacementIssue)
+      if(finding.action==='restore'||finding.action==='omit'){
+        // A parent replacement must never erase an independent formula or
+        // change its identity. Markdown titles and alt text have no child IDs.
+        ensure(!book.formulaParents?.has(id)&&![row.caption,row.quote].some(label=>notation(label).some(p=>'expression' in p)),
+          'IMAGE','图注或替代文字中含有公式，请核对后再决定是否移除或还原图片。')
+        if(row.replacementIssue)throw new WorkbenchError('IMAGE',row.replacementIssue)
+      }
       if(finding.action==='redraw')queued.push({id,note:finding.note,mode:'redraw'})
       else if(finding.action==='restore'){
         const candidate=restored(row,finding,book.coverage==='markdown')

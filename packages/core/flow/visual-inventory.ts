@@ -16,7 +16,7 @@ import {revision,type Origin,type Readback} from './visual-origin.ts'
 export type Evidence=Local&{sha:string}
 export type Inventory=Pick<VisualState,'rows'|'coverage'|'skipped'|'badIndices'|'duplicateIds'|'source'>&{
   sha:string,scope:string,files:Map<string,Evidence>,render?:(visit:Visit,readback?:Readback)=>{name:string,text:string,origin:Origin},
-  formulaContexts?:Map<string,string>,captionChecks?:Map<string,(caption:string)=>void>,
+  formulaContexts?:Map<string,string>,captionChecks?:Map<string,(caption:string)=>void>,formulaParents?:Set<string>,
 }
 export const visualSourceLimit=96*1024**2
 const auxiliary=/报告|核查|说明|日志|清单|待核实事项|audit|report|summary|readme|^notice(?:[_. -]|$)/i
@@ -118,7 +118,7 @@ export function visualInventory(home:Home,key:string,origin?:Origin):Inventory{
   ensure(file,'STALE','图文底稿已变化，请刷新后重新选择。')
   const {text,sha}=checkedText(home,file,visualSourceLimit),source=file.item,dir=dirname(file.path)
   const rows:VisualRow[]=[],files=new Map<string,Evidence>(),formulaContexts=new Map<string,string>()
-  const captionChecks=new Map<string,(caption:string)=>void>()
+  const captionChecks=new Map<string,(caption:string)=>void>(),formulaParents=new Set<string>()
   let coverage:Inventory['coverage']='structure',render:Inventory['render']
   let skipped=0,badIndices:number[]=[],duplicateIds:string[]=[]
   const shared=new Map<string,Evidence|undefined>(),pageUses=new Map<string,VisualRow[]>()
@@ -146,6 +146,7 @@ export function visualInventory(home:Home,key:string,origin?:Origin):Inventory{
         reason:[row.reason,extra].filter(Boolean).join(' · ')})
     }
   }else{
+    let parent:string|undefined
     const collect:Visit=item=>{
       ensure(rows.length<visualInventoryLimit,'SIZE','图文条目过多，请按章审校。')
       const n=origin?.numbers[rows.length]??rows.length+1
@@ -166,6 +167,10 @@ export function visualInventory(home:Home,key:string,origin?:Origin):Inventory{
         replacementIssue:item.replacementIssue,
         syntax:item.kind==='formula'?'tex':undefined,reason,suggestion:'',suspect:!!item.suspect||!!reason}
       if(item.checkRestoredCaption)captionChecks.set(id,item.checkRestoredCaption)
+      // The walker visits inline caption runs immediately after their figure.
+      // Joining runs before parsing can hide a formula after a URL or code.
+      if(!item.captionPart)parent=item.kind==='image'?id:undefined
+      else if(parent&&item.kind==='formula')formulaParents.add(parent)
       if(item.kind==='formula'&&item.context&&item.context!==item.quote&&item.context.length<=600)
         formulaContexts.set(id,item.context)
       if(item.current_translation)row.current_translation=item.current_translation
@@ -222,5 +227,5 @@ export function visualInventory(home:Home,key:string,origin?:Origin):Inventory{
     }
   }
   const scope=fingerprint([home.dir,home.scope,key,sha,Array.from(files,([id,media])=>[id,media.sha])])
-  return {rows,source,sha,scope,coverage,files,render,formulaContexts,captionChecks,skipped,badIndices,duplicateIds}
+  return {rows,source,sha,scope,coverage,files,render,formulaContexts,captionChecks,formulaParents,skipped,badIndices,duplicateIds}
 }

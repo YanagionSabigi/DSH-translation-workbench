@@ -349,11 +349,11 @@ test('translation steps open the existing panels and keep the project selection'
   const task=label('翻译任务')
   const steps=task.locator('optgroup[label="分步与返工"] option')
   assert.deepEqual((await steps.allTextContents()).slice(0,4),[
-    '第 1 步 · 只提取术语表','审校术语表','审校图片与公式','第 2 步 · 采用词表并继续翻译',
+    '第 1 步 · 只提取术语表','审校术语表','图片与公式','第 2 步 · 采用词表并继续翻译',
   ])
   await task.selectOption('terms')
   await chat.fill('保留这份未发送的草稿')
-  for(const [option,heading] of [['审校术语表','术语表'],['审校图片与公式','图片与公式']]){
+  for(const [option,heading] of [['审校术语表','术语表'],['图片与公式','图片与公式']]){
     await task.selectOption({label:option})
     await page.getByRole('heading',{name:heading,exact:true}).waitFor()
     await click('返回任务')

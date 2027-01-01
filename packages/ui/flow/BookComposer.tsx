@@ -519,7 +519,7 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
         <optgroup label="分步与返工">
           <option value="terms">第 1 步 · 只提取术语表</option>
           <option value="lexicon">审校术语表</option>
-          <option value="visuals">审校图片与公式</option>
+          <option value="visuals">图片与公式</option>
           <option value="resume">第 2 步 · 采用词表并继续翻译</option>
           <option value="polish">第 3 步 · 润色校对（生成逐句建议）</option>
           <option value="checks">第 4 步 · 微调规格</option>

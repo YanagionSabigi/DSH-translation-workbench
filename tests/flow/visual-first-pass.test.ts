@@ -434,6 +434,43 @@ const scanned={kind:'formula',page:3,asset:{path:'media/scan.png',candidate_tex:
 const equation=(text:string,page=4)=>({kind:'formula',page,inline:[{text:'\\['+text+'\\]'}]})
 const checked=(id:string)=>({id,kind:'formula',action:'keep',reason:'已核对原页、渲染和上下文，符号相符。'})
 
+test('a parent image cannot suppress or replace a caption formula, regardless of the independent formula vote',async t=>{
+  const inline=[{text:'参数 $x+1$'}]
+  const p=await setup(t,[main,{...image(1),inline},{...image(2),inline},{...image(3),inline},
+    {...image(4),image_caption:'范围 \\(n\\)'},{...image(5),inline:[{text:'https://example.invalid'},{text:'$u$'}]},image(6)])
+  const sent=p.start(),[a,x,b,y,c,z,d,e,u,f]=sent.screen!.ids
+  const omit={kind:'decoration',action:'omit',reason:'误判为装饰'}
+  const restore={kind:'text',action:'restore',reason:'误判为独立文字',content:'参数。'}
+  const state=p.send(sent,[{id:a,...omit},{id:x,kind:'formula',action:'review',issue:'error',reason:'应为 x-1'},
+    {id:b,...restore,caption:'参数 $x+2$'},checked(y),{id:c,...restore},checked(z),{id:d,...omit},{id:e,...omit},checked(u),
+    {id:f,kind:'formula',action:'restore',reason:'独立等式',expression:'h=2'}])
+  assert.equal(state.screen!.problem,undefined)
+  for(const id of [a,b,c,d,e]){
+    assert.equal(state.model![id],undefined)
+    assert.match(state.screen!.issues![id],/图注.*公式/)
+  }
+  assert.equal(state.model![x],undefined)
+  for(const id of [y,z,u])assert.equal(state.model![id].mode,'keep')
+  const blocks=json(join(p.cwd,state.published!.file!.path)).chapters[0].blocks
+  for(const block of blocks.slice(1,4))assert.deepEqual(block.inline,inline)
+  assert.equal(blocks[4].image_caption,'范围 \\(n\\)')
+  assert.equal(blocks[5].inline[1].text,'$u$')
+  assert.equal(blocks[6].inline[0].text,'$$h=2$$')
+  assert.equal(readFileSync(p.source,'utf8'),p.original)
+})
+
+test('image-only Markdown screens protect formulas in alt text and titles without changing v1 task IDs',async t=>{
+  const p=await setup(t,'![参数 $x$](media/scan.png "描述")\n\n![说明](media/scan.png "值 $y$")\n\n![字形](media/scan.png)')
+  const sent=p.start(),[a,b,c]=sent.screen!.ids
+  assert.equal(sent.screen!.workflow,'draft-v1')
+  const restore={kind:'text',action:'restore',reason:'可读字形',content:'潮'}
+  const state=p.send(sent,[{id:a,...restore},{id:b,kind:'decoration',action:'omit',reason:'页饰'},{id:c,...restore}])
+  assert.equal(state.screen!.problem,undefined)
+  for(const id of [a,b])assert.match(state.screen!.issues![id],/图注.*公式/)
+  const copy=readFileSync(join(p.cwd,state.published!.file!.path),'utf8')
+  assert.ok(copy.includes('参数 $x$')&&copy.includes('值 $y$')&&copy.includes('潮'))
+})
+
 test('first pass checks native scan crops, digital inline and display formulas separately from pictures',async t=>{
   const p=await setup(t,[main,image(1),scanned,{kind:'paragraph',page:3,inline:[{text:'令 $v_i$ 表示流速。'}]},equation('1+1=3'),equation('u^x')])
   const sent=p.start(),order=sent.screen!
@@ -453,7 +490,7 @@ test('first pass checks native scan crops, digital inline and display formulas s
   assert.equal(task.items[2].original,undefined)
   assert.match(task.items[2].context,/流速/)
   assert.equal(task.items[3].display,true)
-  for(const word of ['扫描','电子版','行内','原页','上下文','上下标','内容错误','formula + keep','formula + review'])assert.ok(order.prompt.includes(word),word)
+  for(const word of ['扫描','电子版','行内','原页','上下文','上下标','内容错误','无需原书 TeX','quote 为空','formula + keep','formula + review'])assert.ok(order.prompt.includes(word),word)
   const schema=json(join(root,'初筛答复.schema.json'))
   assert.equal(schema.properties.items.minItems,5)
   assert.equal(schema.properties.items.maxItems,5)

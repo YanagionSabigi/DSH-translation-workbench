@@ -56,7 +56,7 @@ export function issueScreen(home:Home,book:Inventory,choices:Readonly<Record<str
     ...(formulas.length?[
       '本轮含 '+formulas.length+' 条已有公式（任务 kind=formula）。行内和独立公式逐条看，不能只查带 suspect 标记的。按 page 物理页、location 与上下文定位，可在本项目 '+code(projectPath(home,join(home.dir,'源文件')))+' 中查找同版原件。旧项目的原件也可能位于该书目录根部。同名多版须先核实，禁止跨书取证。',
       '扫描版必须查看原页或同版裁图，逐符号对照 MinerU / OCR 结果与 quote 的实际渲染。电子版也要核对 PDF 原页或同版数学源码、渲染和上下文，即使有文字层。检查漏项、正负号、分组、分子分母、上下标、求和与积分限、希腊字母、0/O 和 1/l 混淆、矩阵行列、编号和内容错误。能编译不代表内容正确。',
-      'formula + keep 仅用于证据充分、内容与排版均正确的公式。只把不确定、可疑或有错的交回复核，填 formula + review 和 issue（uncertain 证据不足或原页不清，suspect 疑似有误，error 确认有错），在 reason 写明具体位置、问题及可验证的改法。缺源码、原件不符、无法定位或 edit_issue 均交回复核。不得删除、重绘、还原或改写已有公式，不要填 expression。',
+      'formula + keep 仅用于证据充分、内容与排版均正确的公式。只把不确定、可疑或有错的交回复核，填 formula + review 和 issue（uncertain 证据不足或原页不清，suspect 疑似有误，error 确认有错），在 reason 写明具体位置、问题及可验证的改法。能从同版原页或清晰裁图核实时，无需原书 TeX。任务中的 quote 为空、原件不符、无法定位或有 edit_issue 均交回复核。不得删除、重绘、还原或改写已有公式，不要填 expression。',
     ]:[]),
     ...(images.length?[
       '以下仅适用于图片。查看实际图片、原页与上下文。同一图像在不同位置分别判断。不能凭扩展名、尺寸、是否重复或有无图注作决定。',
@@ -66,7 +66,7 @@ export function issueScreen(home:Home,book:Inventory,choices:Readonly<Record<str
       '② image + keep 原样保留照片、封面、艺术插图等素材图片，无须翻译重绘。清晰无字的数理示意图、只有通用符号且无需翻译的图也直接保留。',
       '③ restore 在原处还原内容。formula 用 expression 填可排版的 TeX，不含定界符。text 用 content 填还原的正文或字形。table 用等宽的二维字符串数组 rows 和布尔值 header，译表头并保留单位、数字、精度。图注需要翻译时填 caption，不要编造。display 为 false 的行内项只能还原单行文字、字形或行内公式，不能加图注或表格。不要嵌入 HTML、图片、外链或文件路径。',
       '④ image + redraw 仅用于需要翻译标注或修复的数理图、统计图、技术示意图。用 note 预填可直接交给绘图者的中文修改说明，写出标签译法及需要保留的刻度、数据与几何关系。图中夹有公式不能据此把整图还原为公式。工作台会勾选这些项供下一轮重绘，本轮不出图。',
-      '⑤ review 保留原处并交我复核，仅用于证据不足、哈希不符、裁切不清、删图可能影响正文或引用等情形。kind 可用已知类别，分类也不确定时用 uncertain。',
+      '⑤ review 保留原处并交我复核，仅用于证据不足、哈希不符、裁切不清、删图可能影响正文或引用等情形。图注或替代文字含公式时，若想删除或还原该图，改交复核，独立公式仍逐项核对。kind 可用已知类别，分类也不确定时用 uncertain。',
     ]:[]),
     '每个 ID 恰好一次，不能遗漏或增加。可以分批核对，最终合并为一个 UTF-8 JSON 对象 '+code(JSON.stringify({request_id:requestId,items:[{id:ids[0],kind:items[0].kind,action:'keep',reason:'示例，请按实际证据填写'}]}))+'。不要提交人工投票或批准字段。',
     '先写临时文件，完整校验后原子重命名为 '+code(directory+'/初筛答复.json')+'。按当前工作区根目录定位，写完读回文件，核对请求编号和全部 ID。不要另建目录或写进其他同名项目。不要覆盖初筛任务、原图、缓存、书稿或人工记录。',
