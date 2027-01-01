@@ -167,7 +167,7 @@ export async function renderer(){
     async function dispatch(q){
       if(q.type==='catalog')return {projects:[],capabilities:{executor:'offline',translation:'unavailable'}}
       if(q.type==='template-preview.v1')return previewPage(q.key)
-      if(q.type==='paper.v1')return pub.paper(q)
+      if(q.type==='paper.v1')return pub.paper(q,'preview-session')
       if(q.type==='workshop.v1')return pub.workshop(q)
       if(q.type==='workspace.v1')return {path:'样例书房',name:'样例书房',model:'离线预览',provider:'fixture',live:false,books:indexed?[cache]:[]}
       if(q.type==='tools.v1'&&q.command==='scan')return {items:[],canSave:false}
