@@ -1,5 +1,5 @@
 // Portable instructions. The host resolves file identities, the user sends the draft.
-import {domains,templates,roseLabel,isClassic,taskNames,type Stage,type Domain,type Template,type DraftFiles} from './book-draft.ts'
+import {domains,templates,templateLabel,isClassic,taskNames,type Stage,type Domain,type Template,type DraftFiles} from './book-draft.ts'
 import type {TrialPages,FlowView} from './flow.ts'
 import type {Material,MaterialGroup} from './book-material.ts'
 import {checkText,checkSpacing,checkGroups,checkIds,allFields,defaultOptions,publicationSpecs,raisedMarker,selectedSpecs,reviewNotes,translationDefaults,translationText,withTranslation,
@@ -136,17 +136,20 @@ export function failureLocation(f:NonNullable<Choice['failure']>){
 }
 
 function templateGuide(o:Choice){
-  const name=o.template==='rosepine'?roseLabel(o.white)+(o.style?.preset&&o.style.variant==='violet'?' · 紫色题签':''):templates[o.template]
+  const name=templateLabel(o.template,o.white)
   if(isClassic(o.template)){
     const reference=o.format==='epub'?'加载 `epub/book.css`，按 `epub/chapter.xhtml` 的结构排版。':
       '加载 `print/main.tex`，按'+(o.article?'文章':'书籍')+'结构排版。'
     return '采用「'+name+'」模板。'+reference+'只取版式，替换示例文字与书目信息，沿用本书封面或指定封面。'+(o.style?.preset?'':'以下微调优先。')
   }
-  const print=(o.article?'article/':'book/')+printEntry(o.template,o.white,o.style)
+  const print=(o.article?'article/':'book/')+printEntry(o.template,o.white)
   return o.format==='epub'?
     '加载 `book.css`，仅参考 `reference-book/reference.epub` 和同目录 `source.json` 的版式。':
     '加载 '+name+' 模板的 '+code(print)+' 及其引用文件。'+
-      (o.template==='rosepine'?'随工程附上玫瑰松模板根目录的 LICENSE 和 NOTICE 文件。':
+      (o.template!=='mathtranslations'?'随工程附上'+templates[o.template]+'模板根目录的 LICENSE 和 NOTICE 文件。'+
+        (o.template==='mathemagic'?
+          '使用 style.tex，将定理、定义等环境的平行四边形紫色题签半嵌在完整细框的上沿，保留题签浅阴影和 violet 配色。'+
+          '证明、验证用垂直可跨页的左线。保留 Latin Modern Math 数学字体，检查换页、编号和引用。':''):
         '先读模板根目录的 `README.md`。把所选目录内的 `logo.pdf` 与 `main.tex` 一起复制并随工程交付，附上 LICENSE 和 NOTICE.md。'+
         '保留数译标志在'+(o.article?'文章首页':'书籍题名页')+'，不要叠加到指定封面或替换原书插图。核实书目信息、译者与日期，缺项标为待核实。'+
         '首页至少列出原书书名、原作者、原书出版时间、出版社、版次、译者、主要翻译模型（仅在已填写初翻型号时列出）、译本版本或最后更新时间。保留「译者 翻译及重排」封面署名约定，其他书目信息未知时标为待填，不编造。'+

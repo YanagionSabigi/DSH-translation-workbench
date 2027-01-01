@@ -1,35 +1,23 @@
 import React,{useEffect,useState} from 'react'
-import {isClassic,templates,type Template} from '../../contracts/book-draft.ts'
+import {isClassic,templateLabel,type Template} from '../../contracts/book-draft.ts'
 import type {SessionAccess} from '../../contracts/session.ts'
-import type {Typography} from '../../contracts/typography.ts'
+import {layoutKey,type Typography} from '../../contracts/typography.ts'
 
-export type VersionChoice={white:boolean,variant:Typography['variant']}
-type RoseProps={value:Typography,white:boolean,selectVersion:(next:VersionChoice)=>void}
-export function RoseVersion({value,white,selectVersion}:RoseProps){
-  const violet=value.preset&&value.variant==='violet'
+type PaperProps={value:Typography,white:boolean,selectVersion:(white:boolean)=>void}
+export function PaperVersion({value,white,selectVersion}:PaperProps){
   const name=value.preset?'预设版本':'纸面颜色'
-  return <label>{name}<select aria-label={name} value={violet?(white?'violet':'violet-warm'):(white?'white':'warm')}
-    onChange={e=>{
-      const key=e.target.value
-      selectVersion({white:key==='white'||key==='violet',variant:key.startsWith('violet')?'violet':'original'})
-    }}>
-    <option value="warm">{value.preset?'原版 · ':''}暖色</option>
-    <option value="white">{value.preset?'原版 · ':''}白底</option>
-    {value.preset&&<>
-      <option value="violet-warm">紫色题签 · 暖色</option>
-      <option value="violet">紫色题签 · 白底</option>
-    </>}
+  return <label>{name}<select aria-label={name} value={white?'white':'warm'}
+    onChange={e=>selectVersion(e.target.value==='white')}>
+    <option value="white">白底</option>
+    <option value="warm">暖色</option>
   </select></label>
 }
 
-type Props={template:Template,article:boolean,epub:boolean,white:boolean,value:Typography,load:SessionAccess['templatePage']}
-export function PresetReference({template,article,epub,white,value,load}:Props){
-  const violet=template==='rosepine'&&value.variant==='violet'
-  const variant=template==='rosepine'?(white?'.white':'')+(violet?'.violet':''):''
-  const print=template+variant+(isClassic(template)?'':article?'.article':'.book')
-  const key=epub?(template==='epub'?'epub':'epub.'+template):print
-  const title=templates[template]+(violet?' · 紫色题签':'')+(template==='rosepine'?(white?' · 白底':' · 暖色'):'')
-  const multiple=template==='mathtranslations'||template==='rosepine'&&!violet
+type Props={template:Template,article:boolean,epub:boolean,white:boolean,load:SessionAccess['templatePage']}
+export function PresetReference({template,article,epub,white,load}:Props){
+  const key=!epub&&isClassic(template)?template:layoutKey(template,epub,white,article)
+  const title=templateLabel(template,white)
+  const multiple=template==='mathtranslations'||template==='rosepine'
   return <Pages key={key} name={key} title={title} multiple={multiple} load={load}/>
 }
 function Pages({name,title,multiple,load}:{name:string,title:string,multiple:boolean,load:Props['load']}){

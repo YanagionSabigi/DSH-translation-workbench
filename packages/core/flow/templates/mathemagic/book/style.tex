@@ -1,0 +1,189 @@
+% Mathemagic · 紫色题签。book 与 article 的副本保持相同，便于单独复制。
+% 本文件使用本地字体或 TeX Live 随附字体，不需要外部命令。
+\usepackage[paperwidth=176mm,paperheight=250mm,inner=24mm,outer=22mm,
+    top=25mm,bottom=24mm,headheight=15pt,headsep=13pt,footskip=27pt]{geometry}
+\usepackage{amsmath,amsthm,unicode-math}
+\providecommand{\coloneqq}{\coloneq}
+\providecommand{\square}{\mdlgwhtsquare}
+\usepackage{graphicx,booktabs,subcaption,multicol,tikz-cd,enumitem}
+\usepackage[version=4]{mhchem}
+\usepackage{fancyhdr,needspace,tcolorbox,varwidth}
+\tcbuselibrary{breakable,skins}
+\usetikzlibrary{arrows.meta,backgrounds}
+\usepackage[unicode,hidelinks]{hyperref}
+
+% 依次尝试本机字族名和 TeX 可见的字体文件，最后使用 TeX Live 的 Fandol。
+\setmainfont{lmroman10-regular.otf}[BoldFont=lmroman10-bold.otf,
+    ItalicFont=lmroman10-italic.otf,BoldItalicFont=lmroman10-bolditalic.otf]
+\setsansfont{lmsans10-regular.otf}[BoldFont=lmsans10-bold.otf]
+\setmathfont{latinmodern-math.otf}
+\newcommand{\mmSong}[1]{%
+    \setCJKmainfont{#1}[BoldFont=FandolSong-Bold.otf,ItalicFont=FandolKai-Regular.otf]}
+\IfFontExistsTF{Source Han Serif SC}{\mmSong{Source Han Serif SC}}{%
+    \IfFontExistsTF{SourceHanSerifSC-Regular.otf}{\mmSong{SourceHanSerifSC-Regular.otf}}{%
+        \IfFontExistsTF{Noto Serif CJK SC}{\mmSong{Noto Serif CJK SC}}{%
+            \IfFontExistsTF{NotoSerifCJKsc-Regular.otf}{\mmSong{NotoSerifCJKsc-Regular.otf}}%
+                {\mmSong{FandolSong-Regular.otf}}}}}
+\IfFontExistsTF{Source Han Sans SC Bold}
+    {\setCJKsansfont{FandolHei-Regular.otf}[BoldFont=Source Han Sans SC Bold]}
+    {\IfFontExistsTF{SourceHanSansSC-Bold.otf}
+        {\setCJKsansfont{FandolHei-Regular.otf}[BoldFont=SourceHanSansSC-Bold.otf]}
+        {\setCJKsansfont{FandolHei-Regular.otf}[BoldFont=FandolHei-Bold.otf]}}
+\setCJKmonofont{FandolFang-Regular.otf}
+\newcommand{\mmKai}[2]{%
+    \setCJKfamilyfont{mmstatement}{#1}[Scale=#2,BoldFont=FandolHei-Bold.otf]}
+% 方正楷体只按文件名查找，避免缺字库时被 TeX 误识别为待生成的 TFM。
+\IfFontExistsTF{FZKai-Z03.ttf}{\mmKai{FZKai-Z03.ttf}{1.04}}{%
+    \IfFontExistsTF{LXGW WenKai}{\mmKai{LXGW WenKai}{1.01}}{%
+        \IfFontExistsTF{LXGWWenKai-Regular.ttf}{\mmKai{LXGWWenKai-Regular.ttf}{1.01}}%
+            {\mmKai{FandolKai-Regular.otf}{1}}}}
+\xeCJKsetup{AutoFallBack=true}
+\IfFontExistsTF{LXGWWenKaiGBLite-Regular.ttf}
+    {\newcommand{\mmFallback}[1]{%
+        \setCJKfallbackfamilyfont{#1}{[BoldFont=FandolSong-Bold.otf]{FandolSong-Regular.otf},%
+            [BoldFont=*]{LXGWWenKaiGBLite-Regular.ttf}}}}
+    {\newcommand{\mmFallback}[1]{%
+        \setCJKfallbackfamilyfont{#1}{[BoldFont=FandolSong-Bold.otf]{FandolSong-Regular.otf}}}}
+\mmFallback{\CJKrmdefault}
+\mmFallback{\CJKsfdefault}
+\mmFallback{mmstatement}
+\providecommand{\kaishu}{\CJKfamily{mmstatement}}
+\providecommand{\heiti}{\sffamily}
+\providecommand{\songti}{\rmfamily}
+\newcommand{\termcn}[1]{{\kaishu #1}}
+
+% xcolor 的小写 violet。纸色只参与混合底色，边线和题签保持原色。
+\colorlet{Ink}{violet!55!black}
+\colorlet{Spot}{violet}
+\colorlet{mmTabColor}{violet!80}
+\definecolor{Muted}{HTML}{71566F}
+\definecolor{mmtext}{HTML}{20242A}
+\definecolor{mmbase}{HTML}{FAF4ED}
+\ifdefined\DSHWarmPaper
+    \colorlet{mmpage}{mmbase}
+\else
+    \colorlet{mmpage}{white}
+\fi
+\colorlet{mmsurface}{violet!5!mmpage}
+\colorlet{mmrule}{violet}
+
+\colorlet{accent}{Spot}
+\colorlet{proofcolor}{Spot}
+\colorlet{quotecolor}{Muted}
+\colorlet{examplecolor}{Spot}
+\colorlet{exercisecolor}{Spot}
+\pagecolor{mmpage}
+\color{mmtext}
+\newcommand{\mmHeading}{\sffamily\bfseries\color{Ink}}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{{\small\sffamily\color{Muted}\nouppercase{\leftmark}}}
+\fancyhead[R]{{\small\mmHeading\thepage}}
+\renewcommand{\headrulewidth}{0pt}
+\raggedbottom
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt plus .5pt}
+\setlength{\emergencystretch}{1em}
+\linespread{1}
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+\AtBeginDocument{%
+    \fontsize{11}{17.6}\selectfont
+    \setlength{\abovedisplayskip}{6pt plus 1pt minus 1pt}%
+    \setlength{\belowdisplayskip}{6pt plus 1pt minus 1pt}%
+    \setlength{\abovedisplayshortskip}{4pt}%
+    \setlength{\belowdisplayshortskip}{4pt}}
+\setcounter{tocdepth}{1}
+\setcounter{secnumdepth}{3}
+\ctexset{section={format=\raggedright\mmHeading\Large,beforeskip=10pt,afterskip=7pt},
+    subsection={format=\raggedright\mmHeading\large,beforeskip=9pt,afterskip=5pt},
+    subsubsection={format=\raggedright\mmHeading}}
+\makeatletter
+\ifdefined\chapter
+    \ctexset{chapter={format=\raggedright\mmHeading\LARGE,beforeskip=0pt,afterskip=9pt}}
+    \renewcommand{\tableofcontents}{%
+        \chapter*{\contentsname}\begin{multicols}{2}\@starttoc{toc}\end{multicols}}
+    \newcounter{theorem}[chapter]
+    \renewcommand{\thetheorem}{\thechapter.\arabic{theorem}}
+    \renewcommand{\theHtheorem}{\theHchapter.\arabic{theorem}}
+\else
+    \newcounter{theorem}[section]
+    \renewcommand{\thetheorem}{\thesection.\arabic{theorem}}
+    \renewcommand{\theHtheorem}{\theHsection.\arabic{theorem}}
+\fi
+\makeatother
+\setlist[enumerate]{font=\bfseries\color{Spot},leftmargin=2.5em}
+\setlist[itemize]{leftmargin=2em}
+
+% 按完整题名实测宽度。长题名在签内换行，签的中心落在框的上沿。
+\newsavebox{\mmTagBox}
+\newlength{\mmTitleWidth}
+\newcommand{\mmTag}[2]{%
+    \setlength{\mmTitleWidth}{\dimexpr\linewidth-46pt\relax}%
+    \sbox{\mmTagBox}{%
+        \begin{tikzpicture}
+            \node[outer sep=0pt,inner xsep=6.2pt,inner ysep=2.2pt,
+                font=\sffamily\bfseries\fontsize{9.8}{12.2}\selectfont,text=white] (tag) {%
+                \begin{varwidth}{\mmTitleWidth}\raggedright
+                    \strut #1\enspace\thetheorem\IfBlankTF{#2}{}{\quad #2}\strut
+                \end{varwidth}};
+            \begin{scope}[on background layer]
+                \path[fill=black!12!mmpage]
+                    ([xshift=-2.1pt,yshift=-.85pt]tag.south west) -- ([xshift=-2.1pt,yshift=-.85pt]tag.south east) --
+                    ([xshift=3.5pt,yshift=-.85pt]tag.north east) -- ([xshift=3.5pt,yshift=-.85pt]tag.north west) -- cycle;
+                \path[fill=mmTabColor]
+                    ([xshift=-2.8pt]tag.south west) -- ([xshift=-2.8pt]tag.south east) --
+                    ([xshift=2.8pt]tag.north east) -- ([xshift=2.8pt]tag.north west) -- cycle;
+            \end{scope}
+        \end{tikzpicture}}}
+\tcbset{mmexample/.style={colback=black!1!mmpage,
+    overlay unbroken and last={%
+        \fill[examplecolor] (frame.south east)
+            rectangle ([xshift=-.1\linewidth,yshift=1.5pt]frame.south east);}}}
+\newtcolorbox{mmFramedStatement}[1][]{enhanced jigsaw,breakable,sharp corners,
+    boxrule=.56pt,boxsep=0pt,left=8pt,right=8pt,bottom=5pt,
+    top=\dimexpr 5pt+\ht\mmTagBox/2+\dp\mmTagBox/2\relax,
+    before skip=12pt,after skip=4pt,colframe=mmrule,colback=mmsurface,coltext=mmtext,
+    attach boxed title to top left={xshift=9pt,yshift=-\tcboxedtitleheight/2},
+    boxed title style={blanker,boxsep=0pt,left=0pt,right=0pt,top=0pt,bottom=0pt},
+    title={\usebox{\mmTagBox}},fontupper=\CJKfamily{mmstatement},#1}
+\newcommand{\mmDeclareStatement}[3][]{%
+    \NewDocumentEnvironment{#2}{O{}}{%
+        \par\Needspace{4\baselineskip}\refstepcounter{theorem}%
+        \mmTag{#3}{##1}%
+        \begin{mmFramedStatement}[#1]\ignorespaces
+    }{\end{mmFramedStatement}\ignorespacesafterend}}
+\mmDeclareStatement{theorem}{定理}
+\mmDeclareStatement{definition}{定义}
+\mmDeclareStatement{proposition}{命题}
+\mmDeclareStatement{lemma}{引理}
+\mmDeclareStatement{corollary}{推论}
+\mmDeclareStatement{axiom}{公理}
+\mmDeclareStatement{claim}{声明}
+\mmDeclareStatement[mmexample]{example}{例}
+\mmDeclareStatement{exercise}{习题}
+
+% 证明与验证保持同一条垂直左线。仅真实首尾加圆头，分页处平接。
+\newcommand{\mmProofLine}{%
+    \coordinate (upper) at ([xshift=.6pt]frame.north west);
+    \coordinate (lower) at ([xshift=.6pt]frame.south west);
+    \draw[proofcolor,line width=1.2pt,line cap=butt] (upper) -- (lower);}
+\newcommand{\mmProofStart}{\fill[proofcolor] (upper) circle[radius=.6pt];}
+\newcommand{\mmProofEnd}{\fill[proofcolor] (lower) circle[radius=.6pt];}
+\newtcolorbox{proofbox}{blanker,breakable,lines before break=2,before skip=8pt,after skip=8pt,boxsep=0pt,
+    left=4.4mm,right=0pt,top=1pt,bottom=1pt,pad at break=0pt,coltext=mmtext,
+    overlay unbroken={\mmProofLine\mmProofStart\mmProofEnd},
+    overlay first={\mmProofLine\mmProofStart},
+    overlay middle={\mmProofLine},
+    overlay last={\mmProofLine\mmProofEnd}}
+\renewcommand{\qedsymbol}{\textcolor{Spot}{\openbox}}
+\renewenvironment{proof}[1][证明]{%
+    \par\Needspace{3\baselineskip}\begin{proofbox}\pushQED{\qed}%
+    {\mmHeading\color{proofcolor}#1}\hspace{.85em}\ignorespaces
+}{\popQED\end{proofbox}\ignorespacesafterend}
+\newtcolorbox{quotationbox}{blanker,breakable,left=3mm,right=3mm,
+    before skip=9pt,after skip=9pt,coltext=mmtext,fontupper=\small\kaishu,
+    borderline west={.6pt}{0pt}{quotecolor}}
+\newcommand{\quoteauthor}[2]{%
+    \par\nobreak\begin{flushright}—— #1《#2》\end{flushright}}

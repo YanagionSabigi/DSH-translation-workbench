@@ -167,6 +167,7 @@
       "enum": [
         "epub",
         "rosepine",
+        "mathemagic",
         "mathtranslations",
         "manuscript",
         "essays",

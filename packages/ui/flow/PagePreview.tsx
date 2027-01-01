@@ -1,11 +1,11 @@
 import React,{useEffect,useRef,useState} from 'react'
 import type {Material} from '../../contracts/book-material.ts'
-import type {Template} from '../../contracts/book-draft.ts'
+import {hasPaperChoices,type Template} from '../../contracts/book-draft.ts'
 import {fontList,headers,folios,pages,quoteKinds} from '../../contracts/studio.ts'
 import {localFontFamily,pageDefaults,studioDesign,quoteSettings,type Typography} from '../../contracts/typography.ts'
 import type {PublicationSpecs} from '../../contracts/check-options.ts'
 import {NoteSample} from './CheckOptions.tsx'
-import {PresetReference,RoseVersion,type VersionChoice} from './PresetReference.tsx'
+import {PresetReference,PaperVersion} from './PresetReference.tsx'
 import type {SessionAccess} from '../../contracts/session.ts'
 import {LocalFont} from './LocalFont.tsx'
 import {AddFile,Pager,Refresh,Thumbnail} from './Materials.tsx'
@@ -17,14 +17,15 @@ const math=['几何札记','曲线与距离','设平面上有两个定点，动�
 
 function Sheet({value:v,template,epub,white,article,notes}:Style){
   const design=studioDesign(template),palette=design?.palette
-  const rose=template==='rosepine',warm=rose&&!white
+  const rose=template==='rosepine',magic=template==='mathemagic',warm=hasPaperChoices(template)&&!white
+  const mathematical=magic||template==='mathtranslations'
   const top=!epub&&v.folio==='top'
   const number=design?.number==='total'?'17 / 128':design?.number==='dash'?'– 17 –':'17'
-  const [title,chapter,paragraph,quote,tail]=template==='mathtranslations'?math:tide
+  const [title,chapter,paragraph,quote,tail]=mathematical?math:tide
   const showNote=notes.notePosition||notes.noteMarker
   const hybrid=notes.notePosition==='hybrid'
-  const short=template==='mathtranslations'?'此处讨论平面上的椭圆。':'潮时依地点而异。'
-  const long=template==='mathtranslations'?'这里所说的距离是平面上两点之间的直线距离，改变两个焦点的位置也会改变椭圆的形状。':
+  const short=mathematical?'此处讨论平面上的椭圆。':'潮时依地点而异。'
+  const long=mathematical?'这里所说的距离是平面上两点之间的直线距离，改变两个焦点的位置也会改变椭圆的形状。':
     '海岸的形状、水深和当地风向都会影响潮时，实际观测还需结合当地潮汐表核对。'
   const mark=<NoteSample marker={notes.noteMarker} raised={notes.noteSuperscript}/>
   const quoteStyle=quoteSettings(template,v)
@@ -34,9 +35,9 @@ function Sheet({value:v,template,epub,white,article,notes}:Style){
     <NoteSample marker={notes.noteMarker} raised={false}/>　{hybrid?long:short} ↩
   </div>
   const paper=epub?pages.reader:pages[v.paper]
-  const spot=palette?.accent??(rose?'#286983':epub?'#426b58':'#252635')
+  const spot=palette?.accent??(magic?'#800080':rose?'#286983':epub?'#426b58':'#252635')
   const style={'--spot':spot,'--quote':palette?.ink??(rose?'#907aa9':epub?'#79a88a':spot),
-    '--tint':palette?.wash??(warm?'#f2e9e1':'#f3f4f6'),
+    '--tint':palette?.wash??(magic?'#f9f2f9':warm?'#f2e9e1':'#f3f4f6'),
     width:'100%',background:palette?.paper??(warm?'#faf4ed':'#fff'),color:palette?.ink??(rose?'#464261':'#202325'),
     aspectRatio:paper.width+'/'+paper.height,fontFamily:fontList[v.font].css,
     fontSize:v.size+'px',lineHeight:v.leading,'--indent':v.indent?(epub&&!design?'1.5em':'2em'):'0',
@@ -74,7 +75,7 @@ function Scale({title,min,max,step=.5,value,onChange,unit=' pt'}:{
     <input type="range" aria-label={title} min={min} max={max} step={step} value={value}
       onChange={e=>onChange(Number(e.target.value))}/></label>
 }
-type PreviewProps=Style&{change:(v:Typography)=>void,load:SessionAccess['templatePage'],selectVersion:(v:VersionChoice)=>void}
+type PreviewProps=Style&{change:(v:Typography)=>void,load:SessionAccess['templatePage'],selectVersion:(white:boolean)=>void}
 export function PagePreview(props:PreviewProps){
   const {template,epub,white,article,value,change}=props
   const [open,setOpen]=useState(false)
@@ -83,7 +84,7 @@ export function PagePreview(props:PreviewProps){
     <div className="q-preset-controls">
       <label className="q-tick"><input type="checkbox" checked={!!value.preset}
         onChange={e=>change({...value,preset:e.target.checked})}/>使用模板预设</label>
-      {template==='rosepine'&&<RoseVersion {...props}/>}
+      {hasPaperChoices(template)&&<PaperVersion {...props}/>}
     </div>
     {value.preset?open&&<PresetReference {...props}/>:<PageOptions key={[template,epub,white,article].join('-')} {...props}/>}
   </details>

@@ -223,6 +223,9 @@ test('rule scopes, modes, evidence format and rendered typography stay independe
   assert.match(describePage('mathtranslations',math),/细线边框.*无页眉/)
   assert.match(describePage('mathtranslations',{...math,header:'pair'}),/书名与章节.*页眉 10 pt/)
   assert.match(describePage('rosepine',pageDefaults('rosepine')),/左侧竖线.*仅章节/)
+  const magic=pageDefaults('mathemagic')
+  assert.match(describePage('mathemagic',magic),/正文 11 pt.*1\.6 倍行距.*首行不缩进.*纸型 B5.*仅章节/)
+  assert.equal(magic.folio,'top')
 })
 
 test('visual issues, selected covers, review notes and current reading access are not interchangeable',async t=>{
@@ -482,7 +485,7 @@ test('mixed font choices reach print and EPUB with ordered fallback and leave ol
   const old={...pageDefaults('epub'),localFont:'思源宋体 CN'}
   const legacy=describePage('epub',old)
   const style={...old,latinFont:' Times New Roman ',fallbackFonts:[' 霞鹜文楷 ','Noto Sans Symbols 2']}
-  for(const template of ['epub','rosepine','mathtranslations'] as const){
+  for(const template of ['epub','rosepine','mathemagic','mathtranslations'] as const){
     const prompt=describePage(template,style)
     assert.match(prompt,/中文.*「思源宋体 CN」.*英文.*「Times New Roman」/)
     assert.match(prompt,/缺字.*依次.*「霞鹜文楷」.*「Noto Sans Symbols 2」/)
@@ -518,7 +521,7 @@ test('mixed font lists validate each name and reject ambiguous or unbounded save
 })
 
 test('a local family is an optional name, never a path, URL, command or embedded file',()=>{
-  for(const template of ['epub','rosepine','mathtranslations'] as const){
+  for(const template of ['epub','rosepine','mathemagic','mathtranslations'] as const){
     const base=pageDefaults(template)
     for(const bad of ['','../font.ttf','file://font','url(font)','a\nb','X";','*'.repeat(97)])
       assert.equal(typography.safeParse({...base,localFont:bad}).success,false,bad)

@@ -1,10 +1,10 @@
 % 两种文档都使用同一篇示例，按文档类型选择章或节。
 \ifdefined\chapter
-    \let\rpSampleHeading\chapter
+    \let\mmSampleHeading\chapter
 \else
-    \newcommand{\rpSampleHeading}{\clearpage\section}
+    \newcommand{\mmSampleHeading}{\clearpage\section}
 \fi
-\rpSampleHeading{正交投影与柯西不等式}
+\mmSampleHeading{正交投影与柯西不等式}
 {\color{Muted}\itshape Orthogonal projection and the Cauchy--Schwarz inequality\par}
 
 在实内积空间 \(V\) 中，给定非零向量 \(u\) 和任意向量 \(v\)。
@@ -125,7 +125,7 @@
     求新的最小二乘直线，并验证残差与向量 \((1,2,3)\) 正交。
 \end{exercise}
 
-\rpSampleHeading{从长度还原内积}
+\mmSampleHeading{从长度还原内积}
 我们从投影出发估计了内积。反过来，如果只知道各个向量的长度，
 能否求出任意两个向量的内积？
 

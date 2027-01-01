@@ -11,7 +11,7 @@ const fallbackFonts=z.array(localFontFamily).max(fallbackLimit)
   .refine(names=>new Set(names.map(fontKey)).size===names.length)
 // Values are bounded even when restored from another browser session.
 export const typography=z.strictObject({
-  preset:z.boolean().optional(),variant:z.enum(['original','violet']).optional(),
+  preset:z.boolean().optional(),
   quoteFont:z.enum(['body','song','hei','fang','kai']).optional(),
   quoteFamily:localFontFamily.optional(),
   quoteColor:z.string().regex(/^#[0-9a-f]{6}$/i).optional(),
@@ -39,21 +39,32 @@ export function studioDesign(template:Template){
 export function pageDefaults(template:Template):Typography{
   const design=studioDesign(template)
   if(design)return design.page
+  if(template==='mathemagic')return {font:'song',size:11,heading:22,indent:false,leading:1.6,quote:'rule',
+    paper:'b5',header:'chapter',headerSize:10,folio:'top',footerSize:10}
   return {font:'song',size:12,heading:template==='epub'?23:24,indent:true,
     leading:template==='epub'?1.55:template==='rosepine'?1.6:1.45,quote:template==='rosepine'?'rule':template==='epub'?'plain':'frame',
     paper:'a4',header:template==='rosepine'?'chapter':'none',headerSize:10,folio:'center',footerSize:10}
 }
 
-export function printEntry(template:Template,white:boolean,v?:Typography){
-  if(template!=='rosepine')return 'main.tex'
-  if(v?.preset&&v.variant==='violet')return white?'violet.tex':'violet-warm.tex'
-  return white?'white.tex':'main.tex'
+// The main file represents warm paper in Rose Pine and white paper in Mathemagic.
+function paperVariant(template:Template,white:boolean){
+  if(template==='rosepine'&&white)return 'white'
+  if(template==='mathemagic'&&!white)return 'warm'
+  return ''
+}
+export function printEntry(template:Template,white:boolean){
+  return (paperVariant(template,white)||'main')+'.tex'
+}
+export function layoutKey(template:Template,epub:boolean,white:boolean,article:boolean){
+  if(epub)return template==='epub'?'epub':'epub.'+template
+  const variant=paperVariant(template,white)
+  return template+(variant?'.'+variant:'')+(article?'.article':'.book')
 }
 
 export function quoteSettings(template:Template,v:Typography){
   const font=v.quoteFont??(template==='epub'?'fang':'body')
   const color=v.quoteColor??({epub:'#50765f',manuscript:'#486f6a',essays:'#895444',academic:'#4c6391',
-    rosepine:'#745892',mathtranslations:'#475874'} as const)[template]
+    rosepine:'#745892',mathemagic:'#71566f',mathtranslations:'#475874'} as const)[template]
   const size=v.quoteSize??Math.max(8,Math.round(v.size*(template==='epub' ? .9 : .95)*2)/2)
   const family=v.quoteFamily
   const label=family?'「'+family+'」':font==='body'?'跟随正文':fontList[font].label
@@ -86,9 +97,7 @@ export function describePage(template:Template,page?:Typography,epub=template===
   if(!page&&!design)return ''
   const v=typography.parse(page??design?.page)
   if(v.preset){
-    const kind=!epub&&template==='rosepine'&&v.variant==='violet'?
-      '使用紫色题签版，沿用定理、定义和引理的斜题签与完整细框，证明、验证用直立可跨页的左线。保留 Latin Modern Math 数学字体，核对缺字、换页与编号。':''
-    return '使用模板预设，沿用所选模板文件中的字体、字号、行距、引文、配色和层级，不叠加手动微调。'+kind+
+    return '使用模板预设，沿用所选模板文件中的字体、字号、行距、引文、配色和层级，不叠加手动微调。'+
       '替换示例正文和元数据。字体缺失时按模板回退并报告。'+(epub?'保留相对单位和阅读器的字号调节。':'')
   }
   const {body,guide}=fontGuide(v,epub)

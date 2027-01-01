@@ -8,10 +8,11 @@ export const domains={general:'通用',math:'数学',economics:'经济学',marxi
 export const classics={manuscript:'中文书稿',essays:'文学随笔',academic:'学术读本'} as const
 export type Classic=keyof typeof classics
 export const isClassic=(key:unknown):key is Classic=>typeof key==='string'&&Object.hasOwn(classics,key)
-export const templates={epub:'EPUB',rosepine:'玫瑰松',mathtranslations:'数译',...classics} as const
-export const roseLabel=(white:boolean)=>templates.rosepine+(white?'·白底':'·暖色')
+export const templates={epub:'EPUB',rosepine:'玫瑰松',mathemagic:'Mathemagic',mathtranslations:'数译',...classics} as const
 export type Domain=keyof typeof domains
 export type Template=keyof typeof templates
+export const hasPaperChoices=(template:Template)=>template==='rosepine'||template==='mathemagic'
+export const templateLabel=(template:Template,white:boolean)=>templates[template]+(hasPaperChoices(template)?white?'·白底':'·暖色':'')
 
 export const taskNames={
   quick:'整书翻译',resume:'采用词表并继续翻译',trial:'选页试译',terms:'提取术语表',

@@ -2,7 +2,7 @@
 
 样页取自仓库自带的公开示例。预设图片保留完整页面，供选择模板时对照。更改书名、字号或行距后，需要另行试排才能看到实际分页。
 
-从仓库根目录运行。需要 [开发依赖与排版组件](../../docs/INSTALL.md)、Playwright Chromium 和 [Python 排版依赖](../../workers/requirements.txt)。本批使用 TeX Live 2026、PyMuPDF 1.28.2、Pillow 12.3.0、Playwright 1.58.2 和 Chromium 145。中文字体及引擎版本会影响字形和换行，紫色题签样页使用 TeX Live 的 Fandol 字体。
+从仓库根目录运行。需要 [开发依赖与排版组件](../../docs/INSTALL.md)、Playwright Chromium 和 [Python 排版依赖](../../workers/requirements.txt)。本批使用 TeX Live 2026、PyMuPDF 1.28.2、Pillow 12.3.0、Playwright 1.58.2 和 Chromium 145。中文字体及引擎版本会影响字形和换行，Mathemagic 样页使用 TeX Live 的 Fandol 字体。
 
 ```sh
 python -E -P -B -X utf8 tools/template-previews/render.py
@@ -12,8 +12,8 @@ python -E -P -B -X utf8 tools/template-previews/render.py
 
 | `--group` | 样页内容 | PDF 物理页或 EPUB 章节 |
 | --- | --- | --- |
-| `rosepine` | 玫瑰松原版，暖色与白底各含书籍、文章 | 书籍第 5、9 页，文章第 3、4 页 |
-| `violet` | 玫瑰松紫色题签，暖色与白底各含书籍、文章 | 书籍第 3 页，文章第 2 页 |
+| `rosepine` | 玫瑰松默认暖色，白底使用 `white.tex` | 书籍第 5、9 页，文章第 3、4 页 |
+| `mathemagic` | Mathemagic 紫色题签默认白底，暖色使用 `warm.tex` | 书籍第 3 页，文章第 2 页 |
 | `mathtranslations` | 数译书籍与文章 | 书籍第 5、6 页，文章第 3、4 页 |
 | `classic` | 中文书稿、文学随笔和学术读本 | 各取第 2 页《海潮之前》 |
 | `epub` | 标准 EPUB 和三款经典样式 | 标准 EPUB 第二章《表格与注释》，三款样式各取自带的《海潮之前》 |

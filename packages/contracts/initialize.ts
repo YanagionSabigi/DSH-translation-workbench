@@ -26,6 +26,7 @@ AGENTS.md
     封面制作提示词/
     EPUB/
     玫瑰松/
+    Mathemagic/
     数译/
     中文书稿/
     文学随笔/

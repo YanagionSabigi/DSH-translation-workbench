@@ -66,20 +66,12 @@
   "rosepine": {
     "LICENSE": "9d46a45d1a368b52a26ca2c4c5d1dc1dbfc25397acc5afef272319e374facf92",
     "NOTICE": "6cbee3bcb8abe159b578386cdb46bfbe4b92a55f58fe1a1ae1d520fe41a93318",
-    "README.md": "f9d2746324eb2b7474718cb5bce62e38b21fd39021d57f8af6e1e9d27e8e18ee",
+    "README.md": "057f55febdc7b0d57a715722c1724b01a1e8b617cb32bcdcb4e52052311844b8",
     "article/main.tex": "3d438f08a6b3c2ba4bf958d02d9beec4e73538d710098a864831cff468324314",
-    "article/violet-sample.tex": "eeb76d0f9d33091573722e2e50d5bf66bc6f192c043d8226e653addc4a3e81bb",
-    "article/violet-style.tex": "34dbee63b88857fb9466a16a5d13a611df67ec5db3e503ca11f601c9a202d258",
-    "article/violet-warm.tex": "9859472f43d3b579fd581dbcf69acf547fba6fab55f0ba4acd63ce5150921bd4",
-    "article/violet.tex": "fed3f99b62da47ba7e6c6991da1c4d43478ca75dd501675b9a9a6e0c39eba30b",
     "article/white.tex": "4ecfbec0b0307c848595b3798de229ea536272d84b7f45c0a3ed313b8c86ed88",
     "book/main.tex": "7dca88f277a515cb60ff5791c00cc01f24c49b375011af44d4b3522f011cded1",
     "book/reading-sample.tex": "cd2b2630d7a7960f1252a4c7e75ac24895fb03466cff2c08e7cf91bd8f541f32",
     "book/reading-style.tex": "4682d185c19a18714b7f37d159e53ce96a74fd1cc19c0c8f76aaa39f2d089efb",
-    "book/violet-sample.tex": "eeb76d0f9d33091573722e2e50d5bf66bc6f192c043d8226e653addc4a3e81bb",
-    "book/violet-style.tex": "34dbee63b88857fb9466a16a5d13a611df67ec5db3e503ca11f601c9a202d258",
-    "book/violet-warm.tex": "9859472f43d3b579fd581dbcf69acf547fba6fab55f0ba4acd63ce5150921bd4",
-    "book/violet.tex": "7271c1dd71387e2d556f6d8408fd4cea35a0b240b84a4a5db269f15e2f7fed6c",
     "book/white.tex": "110deea98e1a77ce1eada7982fe5e2c11dd9e31696228439422d6c4a21505dc8"
   },
   "manuscript": {
@@ -125,6 +117,10 @@
     "epub.webp": "be91727d2abbba693f18bd16914cb781263415874d80cc57a9b34d1714cf89e7",
     "essays.webp": "794c8166c4f96374afd2bf6ba6f052fe13926ab529af258d95267a2c1348a078",
     "manuscript.webp": "997a95b58856deebd7ca26c3783adcfa721cef726398941c38bc22a290c7a4f4",
+    "mathemagic.article.webp": "34e8fc44914870038fb745199c8e1141c48e464937b438892d417584363190bb",
+    "mathemagic.book.webp": "9773c210fa05c5c6fe68adc6049e67b0528fef6ff0950a9252ffa1c19df7223e",
+    "mathemagic.warm.article.webp": "186c4258462fff00a0b223515f55834d10e2098cb3a8ac8237543ee9157d55ab",
+    "mathemagic.warm.book.webp": "eb4999351f61c202142a7d50747b8d2fae1734dde49cf80b748abf3ec6d9b736",
     "mathtranslations.article.2.webp": "76e5b157fc7df2efae7eb9be42e724ca5e37e8e8dd8d9142f8195b368667f558",
     "mathtranslations.article.webp": "62c44e8bc566f0ae60a581bce5fe37fa366636224ccf618d73c8775067747a58",
     "mathtranslations.book.2.webp": "99ebe4626194d75fd038684bf449933e68d0c1b632ae69843b7a800d2261a0ee",
@@ -133,13 +129,22 @@
     "rosepine.article.webp": "b3b32eb398814e3a980b93c5d0025b270082d976fea4a92fbc10570c65b52c3b",
     "rosepine.book.2.webp": "d314a7ea1b5318106e934ddb17222c1048b23838d78d6e4753a5d5ab3f1acd02",
     "rosepine.book.webp": "a771d323eea5793d35e73005b4fdb6b76a4fb2a568d146b6d0dd0df3b5b3e19d",
-    "rosepine.violet.article.webp": "b43aa63cbc6da6aebb219500e6b1d6a0a33bdfddaca5bb28f2dc835e97b42afe",
-    "rosepine.violet.book.webp": "75917916beb2520d176f2bc8819f47f4c5260b6c5455ff21ed2a5c28ad3b8756",
     "rosepine.white.article.2.webp": "87fa08ac68ad94321baab77f9af1f75ba42aa62d1a2102c7682b7e504b248aa9",
     "rosepine.white.article.webp": "4e2b038c187ecd1e1c5838863b8edcdec4e9d15015c7280b90787f9a847d4f30",
     "rosepine.white.book.2.webp": "dd0a52e18bc3e5cb3edea8d7e136a2483c89deb8e5c4d8c2381c1682748ea2f2",
-    "rosepine.white.book.webp": "7c46842fa05b60bc5d1f5393251b53eb9ae86cb4f734f6a9616bf4a903143e31",
-    "rosepine.white.violet.article.webp": "c28409ee3429a3ebf593e45bfa9e8746e3fe2fc085ce89ebd6a378a328cb547c",
-    "rosepine.white.violet.book.webp": "70aebd201183f24147d182f283f53a7f6dc3334129c5484f98dcab7789dad28c"
+    "rosepine.white.book.webp": "7c46842fa05b60bc5d1f5393251b53eb9ae86cb4f734f6a9616bf4a903143e31"
+  },
+  "mathemagic": {
+    "LICENSE": "9d46a45d1a368b52a26ca2c4c5d1dc1dbfc25397acc5afef272319e374facf92",
+    "NOTICE": "187a1de6f0fc7b33c8a1c7e1bb58ced031b934e6c5941254e511d886d99ecc2b",
+    "README.md": "08293045c507f4e483702725d8237e67d2f6b3bc499c2e4ec8eb62055bbaaebd",
+    "article/main.tex": "48945ebaac613aec2824d218fbb61ea9eaee504cd225b06fb19892008ef0797f",
+    "article/sample.tex": "1468e294b99ee9745c6e899334a8b4b8f856d242d545f6e469ca30ebfa1fff0d",
+    "article/style.tex": "f862528a0b53bf6ce137444ccbd6b5acb728acc5726d7d06a1bab60ebe805854",
+    "article/warm.tex": "b90366ad612f1e185c545d53b7babc35b497941d6b625fe603dedce2d09c2b44",
+    "book/main.tex": "b7534838acd26368cc082484f90c9f9da6ea3bfb034c331406ee459209d954ee",
+    "book/sample.tex": "1468e294b99ee9745c6e899334a8b4b8f856d242d545f6e469ca30ebfa1fff0d",
+    "book/style.tex": "f862528a0b53bf6ce137444ccbd6b5acb728acc5726d7d06a1bab60ebe805854",
+    "book/warm.tex": "b90366ad612f1e185c545d53b7babc35b497941d6b625fe603dedce2d09c2b44"
   }
 }

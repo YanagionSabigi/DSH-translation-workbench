@@ -139,18 +139,21 @@ test('native presets keep the reference typography, direct and custom outputs se
     assert.match(epub,/使用模板预设/)
     assert.doesNotMatch(epub,/Legacy|引文字号|#614698|以下微调优先|纸型/)
   }
-  for(const article of [true,false])for(const white of [true,false]){
-    const print={...defaults,template:'rosepine' as const,article,white,format:'pdf' as const}
-    const text=composeBookPrompt({...print,style:{...style,preset:true,variant:'violet'}},paths)
-    assert.ok(text.includes((article?'article/':'book/')+(white?'violet.tex':'violet-warm.tex')))
-    assert.ok(text.includes(article?'单栏目录':'双栏目录'))
-    assert.match(text,/紫色题签/)
-    assert.match(text,/LICENSE.*NOTICE/)
-    assert.doesNotMatch(text,/Legacy|引文字号|#614698/)
-    const adjusted=composeBookPrompt({...print,style:{...style,preset:false,variant:'violet'}},paths)
-    assert.ok(adjusted.includes(white?'white.tex':'main.tex'))
-    assert.match(adjusted,/Legacy/)
-    assert.doesNotMatch(adjusted,/violet|引文字号|#614698/)
+  for(const template of ['mathemagic','rosepine'] as const)for(const article of [true,false])for(const white of [true,false]){
+    const print={...defaults,template,article,white,format:'pdf' as const}
+    const file=template==='mathemagic'?(white?'main.tex':'warm.tex'):(white?'white.tex':'main.tex')
+    for(const preset of [true,false]){
+      const text=composeBookPrompt({...print,style:{...style,preset}},paths)
+      assert.ok(text.includes((article?'article/':'book/')+file))
+      assert.ok(text.includes(article?'单栏目录':'双栏目录'))
+      assert.match(text,/LICENSE.*NOTICE/)
+      assert.doesNotMatch(text,/引文字号|#614698|logo\.pdf/)
+      assert.equal(text.includes('Legacy'),!preset)
+      if(template==='mathemagic'){
+        assert.match(text,/Mathemagic.*紫色题签.*嵌.*完整细框.*Latin Modern Math/)
+        assert.doesNotMatch(text,/玫瑰松|数译标志/)
+      }else assert.doesNotMatch(text,/Mathemagic|紫色题签/)
+    }
   }
   for(const patch of [{quoteSize:3},{quoteColor:'red'},{quoteFont:'data:aa'},{variant:'../bad'}])
     assert.throws(()=>composeBookPrompt({...defaults,style:{...style,...patch} as Choice['style']},paths))

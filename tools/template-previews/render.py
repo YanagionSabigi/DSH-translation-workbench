@@ -25,11 +25,11 @@ WIDTH = 850
 def verify_sources(requested):
     # Verify bytes before passing any source to XeLaTeX or Chromium.
     groups = {
-        "all": ("rosepine", "mathtranslations", "epub", *CLASSICS),
+        "all": ("rosepine", "mathemagic", "mathtranslations", "epub", *CLASSICS),
         "epub": ("epub", *CLASSICS),
         "classic": CLASSICS,
         "rosepine": ("rosepine",),
-        "violet": ("rosepine",),
+        "mathemagic": ("mathemagic",),
         "mathtranslations": ("mathtranslations",),
     }
     for group in groups[requested]:
@@ -91,7 +91,7 @@ def epub_pages(out):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--evidence-dir", type=Path, default=ROOT / ".local/template-previews")
-    parser.add_argument("--group", choices=("all", "epub", "classic", "rosepine", "violet", "mathtranslations"),
+    parser.add_argument("--group", choices=("all", "epub", "classic", "rosepine", "mathemagic", "mathtranslations"),
                         default="all")
     parser.add_argument("--write", action="store_true", help="Update the UI's checked-in samples")
     args = parser.parse_args()
@@ -101,14 +101,14 @@ def main():
     print(out, flush=True)
     if args.group in ("all", "epub"):
         epub_pages(out)
-    for key, original, violet in (("rosepine", "main.tex", "violet-warm.tex"),
-                                  ("rosepine.white", "white.tex", "violet.tex")):
-        if args.group in ("all", "rosepine"):
-            print_pages(out, key + ".book", "rosepine/book/" + original, [(5, "数学环境"), (9, "定理2.4")])
-            print_pages(out, key + ".article", "rosepine/article/" + original, [(3, "数学环境"), (4, "公式与图表")])
-        if args.group in ("all", "violet"):
-            print_pages(out, key + ".violet.book", "rosepine/book/" + violet, [(3, "直线上的正交投影")])
-            print_pages(out, key + ".violet.article", "rosepine/article/" + violet, [(2, "直线上的正交投影")])
+    if args.group in ("all", "rosepine"):
+        for key, name in (("rosepine", "main.tex"), ("rosepine.white", "white.tex")):
+            print_pages(out, key + ".book", "rosepine/book/" + name, [(5, "数学环境"), (9, "定理2.4")])
+            print_pages(out, key + ".article", "rosepine/article/" + name, [(3, "数学环境"), (4, "公式与图表")])
+    if args.group in ("all", "mathemagic"):
+        for key, name in (("mathemagic", "main.tex"), ("mathemagic.warm", "warm.tex")):
+            print_pages(out, key + ".book", "mathemagic/book/" + name, [(3, "直线上的正交投影")])
+            print_pages(out, key + ".article", "mathemagic/article/" + name, [(2, "直线上的正交投影")])
     if args.group in ("all", "mathtranslations"):
         print_pages(out, "mathtranslations.book", "mathtranslations/book/main.tex",
                     [(5, "数学环境"), (6, "公式与图表")])

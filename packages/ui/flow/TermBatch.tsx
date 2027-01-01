@@ -5,9 +5,7 @@ import type {Round} from './Rounds.tsx'
 
 export const termPageSize=20
 type Item={r:ReviewRow,t:{source:string}}
-type Approval={token:string,rows:Item[]}&(
-  {scope:'checked',elsewhere:number}|{scope:'page',number:number,skipped:number}
-)
+type Approval={token:string,rows:Item[],elsewhere:number}
 
 // Checks belong to this view of one edition. They are never saved as decisions.
 export function useTermBatch(ctx:Round,rows:Item[],visible:Item[],page:number){
@@ -60,12 +58,8 @@ export function useTermBatch(ctx:Round,rows:Item[],visible:Item[],page:number){
     <span role="status">{[passed?'已通过 '+passed+' 项':'',selected.length?'已勾选 '+selected.length+' 项':'',
       elsewhere?'其他页 '+elsewhere+' 项':''].filter(Boolean).join(' · ')}</span>
     {!!selected.length&&<button className="quiet" type="button" disabled={locked} onClick={clear}>清空勾选</button>}
-    <button type="button" disabled={!state||locked||!onPage.length}
-      onClick={()=>state&&confirm({scope:'page',number:page,token:state.token,rows:onPage,skipped:visible.length-onPage.length})}>
-      批准本页{onPage.length?' '+onPage.length+' 项':''}
-    </button>
     <button className="primary" type="button" disabled={!state||locked||!selected.length}
-      onClick={()=>state&&confirm({scope:'checked',token:state.token,rows:selected,elsewhere})}>
+      onClick={()=>state&&confirm({token:state.token,rows:selected,elsewhere})}>
       批量通过{selected.length?' '+selected.length+' 项':''}
     </button>
     {pending&&<ConfirmTerms batch={pending} busy={locked} dismiss={()=>confirm(undefined)} approve={approve}/>}
@@ -89,10 +83,8 @@ function ConfirmTerms({batch,busy,dismiss,approve}:{
   const {rows}=batch
   return <dialog ref={ref} className="q-confirm-terms" aria-labelledby={title}
     onCancel={e=>{e.preventDefault();if(!busy)dismiss()}}>
-    <h2 id={title}>{batch.scope==='page'?'批准第 '+batch.number+' 页的':'通过勾选的'} {rows.length} 项？</h2>
-    {batch.scope==='page'?<p>采用当前页所有可通过的译名，包含未勾选项。其他页不变。
-      {!!batch.skipped&&<>跳过 {batch.skipped} 项已有决定、待答或缺少译名的词条。</>}</p>:
-      <p>本页 {rows.length-batch.elsewhere} 项，其他页 {batch.elsewhere} 项。只采用勾选词条的本轮译名。</p>}
+    <h2 id={title}>通过勾选的 {rows.length} 项？</h2>
+    <p>本页 {rows.length-batch.elsewhere} 项，其他页 {batch.elsewhere} 项。只采用勾选词条的本轮译名。</p>
     <ul key={part}>{rows.slice(start,start+termPageSize).map(({r,t})=><li key={r.id}>
       <span>{t.source}{r.source!==t.source&&<small> · {r.source}</small>}</span>
       <span aria-hidden="true">→</span><b>{r.proposal}</b>

@@ -1,0 +1,11 @@
+Mathemagic is a DSH workbench layout for mathematics. Its title tabs,
+frames, proof rules and example text were written for this project.
+The book and article files retain layout conventions and compatibility
+commands from the workbench's adaptation of rosepine-latex:
+https://github.com/Yalyenea/rosepine-latex
+Commit c717041d54b5eb5f5f153b97a3a606c147e37402
+Copyright (c) 2026 yfff, MIT License (see LICENSE in this directory).
+
+This is a standalone implementation. No external Mathemagic class,
+Rose Pine theme file or font software is distributed in this directory.
+Keep this notice and the upstream license with the template source.

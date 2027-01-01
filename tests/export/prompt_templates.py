@@ -72,18 +72,29 @@ def studio_epub(folder):
     print(folder.parent.name, "EPUB stylesheet and chapter checked", flush=True)
 
 
-def violet_layout(pdf, kind):
+def mathemagic_layout(pdf, kind):
     # Measure the rendered paths. Checking the source alone misses a skewed rail or a broken frame.
+    def matches(color, rgb):
+        return color is not None and len(color) == 3 and all(abs(x - y) < .005 for x, y in zip(color, rgb))
+
     shapes = [shape for page in pdf for shape in page.get_drawings()]
-    rails = [s["rect"] for s in shapes if abs((s["width"] or 0) - 1.2 * 72 / 72.27) < .01]
+    violet = (.5, 0, .5)
+    rails = [s["rect"] for s in shapes if abs((s["width"] or 0) - 1.2 * 72 / 72.27) < .01
+             and matches(s["color"], violet)]
     assert len(rails) >= 5 and all(r.width < .01 and r.height > 1 for r in rails), rails
     assert max(r.x0 for r in rails) - min(r.x0 for r in rails) < .05, "Proof rails drift"
-    frames = [s for s in shapes if s["type"] == "f" and len(s["items"]) == 8
-              and s["rect"].width > 360 and s["rect"].height < 600]
-    labels = [s for s in shapes if s["type"] == "fs" and abs(s["width"] - .42 * 72 / 72.27) < .01]
+    filled = [s for s in shapes if s["type"] == "f" and matches(s["fill"], violet)]
+    frames = [s["rect"] for s in filled if len(s["items"]) == 8 and s["rect"].width > 360]
+    labels = [s["rect"] for s in shapes if s["type"] == "f" and matches(s["fill"], (.6, .2, .6))]
     assert len(frames) == len(labels) == 9
-    assert all(abs(s["rect"].x0 + .6 - rails[0].x0) < .05 for s in frames)
-    assert all(tuple(round(x * 255) for x in s["fill"]) == (101, 52, 184) for s in labels)
+    for frame, label in zip(frames, labels):
+        assert abs(frame.x0 + .6 - rails[0].x0) < .05
+        assert frame.x0 < label.x0 < label.x1 < frame.x1
+        assert abs((label.y0 + label.y1) / 2 - frame.y0) < 1, "Label must straddle the top rule"
+    # The fourth statement is the example, with a short rule in its lower right corner.
+    example = frames[3]
+    assert any(abs(s["rect"].width - example.width / 10) < .05 and
+               abs(s["rect"].x1 - example.x1) < .05 and abs(s["rect"].y1 - example.y1) < .05 for s in filled)
     assert any("LatinModernMath" in f[3] for page in pdf for f in page.get_fonts())
     names = pdf.resolve_names()
     assert sum(n.startswith("theorem.") for n in names) == 9
@@ -112,9 +123,9 @@ def tex(base, out, group, file):
     assert "Missing character:" not in log and "There were undefined references" not in log, folder
     with pymupdf.open(folder / Path(name).with_suffix(".pdf")) as pdf:
         assert len(pdf) and any(page.get_text().strip() for page in pdf)
-        if group == "rosepine" and name.startswith("violet"):
+        if group == "mathemagic":
             assert "Overfull" not in log and "LaTeX Warning:" not in log, folder
-            violet_layout(pdf, kind)
+            mathemagic_layout(pdf, kind)
         if group == "mathtranslations":
             with pymupdf.open(folder / "logo.pdf") as logo:
                 bounds = tuple(logo[0].rect)
@@ -144,15 +155,20 @@ def main():
             assert hashlib.sha256(path.read_bytes()).hexdigest() == expected, path
     print(sum(map(len, FILES.values())), "packaged resources match the archive manifest", flush=True)
     from PIL import Image
-    for file in ("violet-style.tex", "violet-sample.tex", "violet-warm.tex"):
-        assert FILES["rosepine"]["book/" + file] == FILES["rosepine"]["article/" + file]
+    for file in ("style.tex", "sample.tex", "warm.tex"):
+        assert FILES["mathemagic"]["book/" + file] == FILES["mathemagic"]["article/" + file]
+    magic = {f"mathemagic{tone}.{kind}.webp" for tone in ("", ".warm") for kind in ("book", "article")}
+    assert magic <= FILES["preview"].keys()
     assert len(FILES["preview"]) == 23
     for file in FILES["preview"]:
         path = base / "preview" / file
         assert path.stat().st_size <= 180 * 1024
         with Image.open(path) as image:
-            assert image.format == "WEBP" and image.width == 850 and image.height > 900
+            assert image.format == "WEBP" and not image.is_animated and image.width == 850 and image.height > 900
             image.load()
+            if file in magic:
+                paper = (250, 244, 237) if ".warm." in file else (255, 255, 255)
+                assert all(abs(a - b) <= 3 for a, b in zip(image.getpixel((3, 3)), paper)), file
     icons = base / "aiLogos"
     notice = (icons / "NOTICE.md").read_text(encoding="utf-8")
     assert "@lobehub/icons-static-png 2.13.0" in notice and "MIT License" in notice
@@ -186,7 +202,7 @@ def main():
                 assert alpha.getpixel((320, 320)) == 255
                 assert all(alpha.getpixel((x, y)) == 0 for x in (96, 544) for y in (96, 544))
     print(len(expected_logos), "static PNG logos, transparency, hashes and license checked", flush=True)
-    for group in ("epub", "mathtranslations", "rosepine", "manuscript", "essays", "academic"):
+    for group in ("epub", "mathtranslations", "rosepine", "mathemagic", "manuscript", "essays", "academic"):
         assert "README.md" in FILES[group], group
     assert [name for name in FILES["epub"] if name.endswith(".epub")] == ["reference-book/reference.epub"]
     assert FILES["mathtranslations"]["article/logo.pdf"] == FILES["mathtranslations"]["book/logo.pdf"]
@@ -202,7 +218,7 @@ def main():
         print(out.name, flush=True)
         for group in FILES:
             for file in FILES[group]:
-                if file.endswith(("/main.tex", "/white.tex", "/violet.tex", "/violet-warm.tex")):
+                if file.endswith(("/main.tex", "/white.tex", "/warm.tex")):
                     tex(base, out, group, file)
 
 

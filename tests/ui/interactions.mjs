@@ -195,44 +195,55 @@ test('print and EPUB reference files, variants and micro-adjustments use the mat
   }
   await click('PDF')
   const tpl=label('排版模板')
-  assert.deepEqual(await tpl.locator('option').allTextContents(),['玫瑰松','数译','中文书稿','文学随笔','学术读本'])
-  for(const id of ['manuscript','academic','essays','mathtranslations','rosepine']){
+  assert.deepEqual(await tpl.locator('option').allTextContents(),['玫瑰松','Mathemagic','数译','中文书稿','文学随笔','学术读本'])
+  for(const id of ['manuscript','academic','essays','mathtranslations','rosepine','mathemagic']){
     await tpl.selectOption(id)
-    if(id==='rosepine'||id==='mathtranslations'){
-      for(const kind of ['book','article']){
-        await label('文档类型').selectOption(kind)
-        if(id==='rosepine'){
-          for(const version of ['warm','white','violet-warm','violet']){
-            await label('预设版本').selectOption(version)
-            await look()
-          }
-        }else await look()
+    if(!['rosepine','mathtranslations','mathemagic'].includes(id)){await look();continue}
+    for(const kind of ['book','article']){
+      await label('文档类型').selectOption(kind)
+      const versions=label('预设版本')
+      const papers=id==='mathtranslations'?['']:['white','warm']
+      if(id!=='mathtranslations')assert.deepEqual(await versions.locator('option').allTextContents(),['白底','暖色'])
+      for(const paper of papers){
+        if(paper)await versions.selectOption(paper)
+        await look()
+        if(id!=='mathemagic'){
+          await click('样张 2')
+          await look()
+          await click('样张 1')
+        }
       }
-    }else await look()
+    }
   }
+  assert.equal(seen.size,23)
   await click('输出为 PDF')
-  await page.waitForFunction(()=>document.getElementById('chat').value.includes('article/violet.tex'))
-  assert.match(await chat.inputValue(),/紫色题签/)
+  await page.waitForFunction(()=>document.getElementById('chat').value.includes('article/warm.tex'))
+  assert.match(await chat.inputValue(),/Mathemagic·暖色.*紫色题签/)
   await chat.fill('')
   await click('翻译')
   await click('生成翻译提示词')
-  await page.waitForFunction(()=>document.getElementById('chat').value.includes('article/violet.tex'))
+  await page.waitForFunction(()=>document.getElementById('chat').value.includes('article/warm.tex'))
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
 })
 
-test('the first switch to another document kind keeps a chosen Violet preset and later respects separate settings',async t=>{
+test('Mathemagic and Rose Pine remember their own paper and per-kind manual settings',async t=>{
   const {page,label,click}=await start(t)
   await click('排版')
   await click('PDF')
   await page.locator('.q-preview summary').click()
   await label('文档类型').selectOption('book')
-  await label('预设版本').selectOption('violet')
+  assert.equal(await label('预设版本').inputValue(),'warm')
+  const tpl=label('排版模板')
+  await tpl.selectOption('mathemagic')
+  assert.equal(await label('预设版本').inputValue(),'white')
   await label('文档类型').selectOption('article')
-  assert.equal(await label('预设版本').inputValue(),'violet')
   await label('使用模板预设').uncheck()
   await label('正文字号').fill('14')
   await label('文档类型').selectOption('book')
-  assert.equal(await label('预设版本').inputValue(),'violet')
+  assert.equal(await label('预设版本').inputValue(),'white')
+  await tpl.selectOption('rosepine')
+  assert.equal(await label('预设版本').inputValue(),'warm')
+  await tpl.selectOption('mathemagic')
   await label('文档类型').selectOption('article')
   assert.equal(await label('正文字号').inputValue(),'14')
 })
