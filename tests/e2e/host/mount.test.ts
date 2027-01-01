@@ -106,7 +106,11 @@ function uploading(){
     if(body.action)assert.deepEqual(body.source,attachment)
     if(action.command==='begin'){
       await gate.promise
-      return reply(body.action?{id:'file'}:{id:action.id,state:'uploading'})
+      return reply(body.type==='paper.v1'?{state:'pdf'}:body.action?{id:'file'}:{id:action.id,state:'uploading'})
+    }
+    if(body.type==='paper.v1'){
+      assert.equal(action.id,'paper')
+      return reply({state:action.command==='save'?'saved':'cancelled'})
     }
     assert.equal(action.id,body.action?'file':'pdf')
     return reply({cancelled:true})
@@ -114,13 +118,13 @@ function uploading(){
     bind:()=>{},check:()=>current,invalidate:()=>{current=false},draftRevision:()=>0,
   }})
   const material=client.session!.materials,pdf=client.publication!
-  return {calls,gate,hide:()=>{current=false},material,pdf,open:()=>client.session!.info(),
-    begin:(kind:string)=>kind==='attachment'?material(attachment,{...uploadMeta,kind:'txt'}):
+  return {calls,gate,hide:()=>{current=false},material,pdf,paper:client.session!.paper!,open:()=>client.session!.info(),
+    begin:(kind:string)=>kind==='paper'?client.session!.paper!({command:'begin',id:'paper',identifier:'2201.00012'}):kind==='attachment'?material(attachment,{...uploadMeta,kind:'txt'}):
       pdf({...uploadMeta,id:'pdf',name:'source.pdf'})}
 }
 
 test('closing the tab during begin cleans up the acknowledged upload before rejecting its late result',async()=>{
-  for(const kind of ['attachment','pdf']){
+  for(const kind of ['attachment','pdf','paper']){
     const u=uploading()
     await u.open()
     const late=u.begin(kind)
@@ -129,6 +133,21 @@ test('closing the tab during begin cleans up the acknowledged upload before reje
     u.gate.resolve()
     await assert.rejects(late,/会话/)
     assert.deepEqual(u.calls,['begin','cancel'],kind)
+  }
+})
+
+test('a hidden tab may only abandon its own unfinished paper and cannot save a late result',async()=>{
+  for(const saved of [false,true]){
+    const u=uploading()
+    u.gate.resolve()
+    await u.begin('paper')
+    if(saved)await u.paper({command:'save',id:'paper'})
+    u.hide()
+    for(const command of ['poll','save'] as const)await assert.rejects(u.paper({command,id:'paper'}),/会话/)
+    await assert.rejects(u.paper({command:'cancel',id:'other'}),/会话/)
+    await assert.rejects(u.paper({command:'cancel',id:'paper'}),/会话/)
+    await assert.rejects(u.paper({command:'cancel',id:'paper'}),/会话/)
+    assert.deepEqual(u.calls,['begin',saved?'save':'cancel'])
   }
 })
 

@@ -72,6 +72,30 @@ def studio_epub(folder):
     print(folder.parent.name, "EPUB stylesheet and chapter checked", flush=True)
 
 
+def violet_layout(pdf, kind):
+    # Measure the rendered paths. Checking the source alone misses a skewed rail or a broken frame.
+    shapes = [shape for page in pdf for shape in page.get_drawings()]
+    rails = [s["rect"] for s in shapes if abs((s["width"] or 0) - 1.2 * 72 / 72.27) < .01]
+    assert len(rails) >= 5 and all(r.width < .01 and r.height > 1 for r in rails), rails
+    assert max(r.x0 for r in rails) - min(r.x0 for r in rails) < .05, "Proof rails drift"
+    frames = [s for s in shapes if s["type"] == "f" and len(s["items"]) == 8
+              and s["rect"].width > 360 and s["rect"].height < 600]
+    labels = [s for s in shapes if s["type"] == "fs" and abs(s["width"] - .42 * 72 / 72.27) < .01]
+    assert len(frames) == len(labels) == 9
+    assert all(abs(s["rect"].x0 + .6 - rails[0].x0) < .05 for s in frames)
+    assert all(tuple(round(x * 255) for x in s["fill"]) == (101, 52, 184) for s in labels)
+    assert any("LatinModernMath" in f[3] for page in pdf for f in page.get_fonts())
+    names = pdf.resolve_names()
+    assert sum(n.startswith("theorem.") for n in names) == 9
+    assert sum(n.startswith("equation.") for n in names) == 6
+    links = [link for page in pdf for link in page.get_links()]
+    assert len(links) == 17 and all(link.get("nameddest") in names and 0 <= link["page"] < len(pdf) for link in links)
+    toc = pdf[1 if kind == "book" else 0].get_links()
+    assert len(toc) == 2
+    delta = abs(toc[0]["from"].x0 - toc[1]["from"].x0)
+    assert delta > 100 if kind == "book" else delta < 2
+
+
 def tex(base, out, group, file):
     import pymupdf
     kind, name = file.split("/")
@@ -88,6 +112,9 @@ def tex(base, out, group, file):
     assert "Missing character:" not in log and "There were undefined references" not in log, folder
     with pymupdf.open(folder / Path(name).with_suffix(".pdf")) as pdf:
         assert len(pdf) and any(page.get_text().strip() for page in pdf)
+        if group == "rosepine" and name.startswith("violet"):
+            assert "Overfull" not in log and "LaTeX Warning:" not in log, folder
+            violet_layout(pdf, kind)
         if group == "mathtranslations":
             with pymupdf.open(folder / "logo.pdf") as logo:
                 bounds = tuple(logo[0].rect)
@@ -117,6 +144,15 @@ def main():
             assert hashlib.sha256(path.read_bytes()).hexdigest() == expected, path
     print(sum(map(len, FILES.values())), "packaged resources match the archive manifest", flush=True)
     from PIL import Image
+    for file in ("violet-style.tex", "violet-sample.tex", "violet-warm.tex"):
+        assert FILES["rosepine"]["book/" + file] == FILES["rosepine"]["article/" + file]
+    assert len(FILES["preview"]) == 23
+    for file in FILES["preview"]:
+        path = base / "preview" / file
+        assert path.stat().st_size <= 180 * 1024
+        with Image.open(path) as image:
+            assert image.format == "WEBP" and image.width == 850 and image.height > 900
+            image.load()
     icons = base / "aiLogos"
     notice = (icons / "NOTICE.md").read_text(encoding="utf-8")
     assert "@lobehub/icons-static-png 2.13.0" in notice and "MIT License" in notice
@@ -166,7 +202,7 @@ def main():
         print(out.name, flush=True)
         for group in FILES:
             for file in FILES[group]:
-                if file.endswith(("/main.tex", "/white.tex")):
+                if file.endswith(("/main.tex", "/white.tex", "/violet.tex", "/violet-warm.tex")):
                     tex(base, out, group, file)
 
 

@@ -116,6 +116,10 @@ export const flowStyles=`
 .dwt .flow-entry>.flow-import{width:min(100%,520px);margin-inline:auto;grid-template-columns:repeat(2,minmax(0,1fr))}
 .dwt .flow-entry>.flow-import>[role=alert]{grid-column:1/-1}
 .dwt .flow-import button{min-height:48px;font-size:15px}
+.dwt .flow-paper{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;gap:8px;margin-top:8px}
+.dwt .flow-paper input{min-width:0;width:100%;font-size:14px}
+.dwt .flow-paper small{grid-column:1/-1;text-align:center}
+@container dwt (max-width:350px){.dwt .flow-paper{grid-template-columns:minmax(0,1fr)}}
 .dwt .flow-resume{grid-column:1/-1;display:grid;gap:8px;padding-top:8px}
 .dwt .flow-resume h2{margin-top:10px;font-size:15px}
 .dwt .flow-resume>button{display:grid;justify-items:start;justify-content:start;gap:4px;padding:12px 16px}

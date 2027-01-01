@@ -46,7 +46,7 @@ export const details:Record<Check,Record<string,readonly [string,string]>>={
     anchors:['标号与锚点','核对正文注号与锚点的对应关系。'],
     return:['跳转与返回','实际打开成品核查注释跳转和返回原段。'],
     notePosition:['注释位置','查注释是否混入正文、跨章错位或重复出现。'],
-    noteMarker:['注号样式','核对正文注号与注释端的编号、上标范围及方括号。'],
+    noteMarker:['注号样式','核对正文注号与注释端的编号、符号、位置和双向链接。'],
   },
   epub:{
     epubFormula:['公式格式','核实行内式的基线、独立式的换行、编号和缩放后的可读性。'],
@@ -83,8 +83,10 @@ export const policies={
   },
   noteMarker:{
     source:['沿用原稿','沿用原稿的注号样式。'],
-    number:['数字上标','注号用纯数字上标，如 ^{1}，不加括号。'],
-    bracket:['方括号上标','注号连同半角方括号整体上标，如 ^{[1]}。'],
+    number:['数字 1','注号用纯数字，如 1、2、3，不加括号。'],
+    bracket:['方括号 [1]','注号用半角方括号，如 [1]。'],
+    circle:['圆圈 ①','注号用带圈数字，如 ①、②、③。超出字库支持范围时用同样式的数字外圈，保留可访问的数字文本，不循环编号。'],
+    han:['汉字 （一）','注号用全角圆括号和中文数字，如 （一）、（二）、（十一）。'],
   },
   epubFormula:{
     auto:['自动适配','简单式优先可选取的无损文本，复杂式按目标阅读器的支持情况处理。'],
@@ -104,6 +106,19 @@ export const policies={
 export type RulePolicy=keyof typeof policies
 type SpecModes={[K in RulePolicy]:keyof (typeof policies)[K] & string}
 export type NotePosition=SpecModes['notePosition']
+type Marker=SpecModes['noteMarker']
+export const raisedMarker=(marker?:string,raised?:boolean)=>raised??(marker==='number'||marker==='bracket')
+export function markerGuide(marker:Marker,raised?:boolean):readonly [string,string]{
+  if(marker==='source')return policies.noteMarker.source
+  const up=raisedMarker(marker,raised)
+  const shape={number:'数字',bracket:'方括号',circle:'带圈数字',han:'汉字序号'}[marker]
+  const label=shape+(up?'上标':'（基线）')
+  let rule:string=policies.noteMarker[marker][1]
+  if(up&&marker==='number')rule='注号用纯数字上标，如 ^{1}，不加括号。'
+  else if(up&&marker==='bracket')rule='注号连同半角方括号整体上标，如 ^{[1]}。'
+  else rule+=(up?'正文中的注号整体上标。':'正文中的注号与正文基线对齐，不作上标。')
+  return [label,rule+'注释端使用相同的编号和符号，保留注号、锚点与原注的对应关系。']
+}
 export function reviewNotes(position?:NotePosition){
   if(!position)return '如需处理注释，先确认本书的注释位置。随文短注不另加注号和回链。'
   const [name,rule]=policies.notePosition[position]
@@ -172,6 +187,7 @@ export function translationText(specs:TranslationSpecs){
 export type Options={
   fields:Record<Check,string[]>
   modes:Record<RulePolicy,string>
+  noteSuperscript?:boolean
   inventory:'suspects'|'all'
 }
 export function withTranslation(options:Options,translation:TranslationSpecs,previous?:TranslationSpecs):Options{
@@ -206,7 +222,7 @@ export function defaultOptions(layoutOnly=false):Options{
 // Placement is a layout choice even when a one-off check skips it.
 const publicationFields={imagePosition:'images',notePosition:'notes',noteMarker:'notes',epubFormula:'epub',epubContents:'epub'} as const
 type PublicationField=keyof typeof publicationFields
-export type PublicationSpecs=Partial<Pick<SpecModes,PublicationField>>
+export type PublicationSpecs=Partial<Pick<SpecModes,PublicationField>>&{noteSuperscript?:boolean}
 const formatKeys=Object.keys(publicationFields) as PublicationField[]
 
 export function selectedSpecs(options:Options,epub=true){
@@ -222,6 +238,8 @@ export function selectedSpecs(options:Options,epub=true){
     }
   }
   formatKeys.forEach(select)
+  if(result.noteMarker&&result.noteMarker!=='source'&&typeof options.noteSuperscript==='boolean')
+    result.noteSuperscript=options.noteSuperscript
   return result
 }
 export function restoreSpecs(saved:unknown,layoutOnly=false){
@@ -234,6 +252,10 @@ export function restoreSpecs(saved:unknown,layoutOnly=false){
       result.modes[key]=mode
     }
   }
+  if(result.modes.noteMarker!=='source'&&saved&&typeof saved==='object'){
+    const raised=Reflect.get(saved,'noteSuperscript')
+    if(typeof raised==='boolean')result.noteSuperscript=raised
+  }
   return result
 }
 export function publicationSpecs(options:Options,epub:boolean){
@@ -242,7 +264,7 @@ export function publicationSpecs(options:Options,epub:boolean){
     const mode=selected[key]
     if(!mode)return []
     const choices:Record<string,readonly [string,string]>=policies[key]
-    const [label,instruction]=choices[mode]
+    const [label,instruction]=key==='noteMarker'?markerGuide(selected.noteMarker!,selected.noteSuperscript):choices[mode]
     const rule=key==='notePosition'&&mode==='foot'?
       (epub?'用 noteref 关联独立的 footnote 注释块，提供回链，不把注释排成正文段落。':'在引用所在页下方排脚注，核对跨页续注。'):
       instruction
@@ -271,8 +293,9 @@ export function checkText(id:Check,options:Options,layoutOnly=false,bookMarks:Tr
     const choices:Record<string,readonly [string,string]>=policies[mode]
     const value=options.modes[mode]
     if(!Object.hasOwn(choices,value))throw Error('请重新选择核查模式。')
-    const prefix=Object.hasOwn(publicationFields,key)?details[id][key][0]+'按「'+choices[value][0]+'」核对。':''
-    let rule=choices[value][1]
+    const [name,instruction]=key==='noteMarker'?markerGuide(value as Marker,options.noteSuperscript):choices[value]
+    const prefix=Object.hasOwn(publicationFields,key)?details[id][key][0]+'按「'+name+'」核对。':''
+    let rule=instruction
     if(key==='person')rule='人名翻译模式 '+value+'。'+rule
     if(key==='marks'&&(value==='full'||value==='half')){
       rule=markScope+markRule(value,spacing)+markDashes(spacing)+texDashes

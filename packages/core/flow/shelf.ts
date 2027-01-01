@@ -283,6 +283,25 @@ export class ProjectShelf{
     const source=child(child(this.base(),binding.name),'源文件')
     duplicate(path,join(source,clean(name.replace(/\.pdf$/i,''))+'.pdf'))
   }
+  private sourceFolder(id:string){
+    const binding=this.binding('pdf',id)
+    ensure(binding,'SOURCE','找不到该论文的源文件目录。')
+    return child(child(this.base(),binding.name),'源文件')
+  }
+  originalTex(id:string,name:string,bytes:Buffer){
+    ensure(/^arXiv-[a-z0-9.-]+\.(?:tex|tar)(?:\.gz)?$/i.test(name),'SOURCE','TeX 文件名无效。')
+    writeFileSync(join(this.sourceFolder(id),name),bytes,{flag:'wx'})
+  }
+  readableTex(id:string,texts:{name:string,data:Uint8Array}[]){
+    const folder=child(this.sourceFolder(id),'TeX',true)
+    for(const {name,data} of texts){
+      const parts=name.split('/'),leaf=parts.pop()!
+      let dir=folder
+      for(const part of parts)dir=child(dir,part,true)
+      ensure(!/[\\/:\0]/.test(leaf)&&/\.tex$/i.test(leaf),'SOURCE','TeX 文件名无效。')
+      writeFileSync(join(dir,leaf),data,{flag:'wx'})
+    }
+  }
   bound(id:string){return !!this.binding('book',id)}
   bind(id:string,title:string,sourceId?:string,existing?:string,source:Originals={}){
     const pdf=sourceId&&this.binding('pdf',sourceId)
@@ -382,7 +401,7 @@ export class ProjectShelf{
   }
   // Only explicit draft requests materialise selected resources. Relative paths
   // are resolved from the bound registry, never from text in a book or a client.
-  draft(selection:DraftSelection,pdf?:{name:string,size:number,sha256:string},extractedPages?:string):DraftFiles{
+  draft(selection:DraftSelection,pdf?:{name:string,size:number,sha256:string,paper?:import('../../contracts/paper.ts').PaperInfo},extractedPages?:string):DraftFiles{
     const {source:{kind,id},domain,template,logos}=selection
     const binding=this.binding(kind,id)
     ensure(binding,'SOURCE','这份旧记录尚未关联工作区，请从已有文件导入。')
@@ -414,6 +433,13 @@ export class ProjectShelf{
         return stat?.isFile()&&stat.nlink===1&&stat.size===pdf.size&&digest(path,stat.size)===pdf.sha256
       })
     }
+    let originalTex:string|undefined
+    const paper=pdf?.paper
+    if(originalPdf&&paper?.source&&paper.sourceSize&&paper.sourceHash&&/^arXiv-[a-z0-9.-]+\.(?:tex|tar)(?:\.gz)?$/i.test(paper.source)){
+      const path=join(originals,paper.source)
+      const stat=lstatSync(path,{throwIfNoEntry:false})
+      if(stat?.isFile()&&stat.nlink===1&&stat.size===paper.sourceSize&&digest(path,stat.size)===paper.sourceHash)originalTex=path
+    }
     if(kind==='pdf'){
       ensure(originalPdf,'SOURCE','工作区内没有匹配的 PDF 原件。请重新导入源文件。')
       input=originalPdf
@@ -421,7 +447,7 @@ export class ProjectShelf{
     ensure(input,'SOURCE','请选择本项目的书籍或 PDF。')
     const local=(path:string)=>relative(this.root,path).replaceAll('\\','/')
     return {project:local(base),work:local(work),input:local(input),glossary:terms&&local(terms),
-      originalPdf:originalPdf&&originalPdf!==input?local(originalPdf):undefined,
+      originalPdf:originalPdf&&originalPdf!==input?local(originalPdf):undefined,originalTex:originalTex&&local(originalTex),
       domain:domain&&provision(this.root,child,domain),template:template&&provision(this.root,child,template),
       logos:logos?provision(this.root,child,'aiLogos'):undefined,extractedPages}
   }

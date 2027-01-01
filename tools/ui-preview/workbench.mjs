@@ -5,6 +5,7 @@ import {mkdirSync,mkdtempSync,writeFileSync,readFileSync} from 'node:fs'
 import {dirname,join,resolve} from 'node:path'
 import {build} from 'esbuild'
 import {chromium} from 'playwright'
+import {previewPage} from '../../packages/core/flow/bundled.ts'
 import {PublicationService} from '../../packages/core/publication.ts'
 
 export const title='灯塔与潮汐'
@@ -23,12 +24,12 @@ const candidates=[
   {source:'lightkeeper',target:'守塔人',kind:'term',location:'第三章 · 第 1 段'},
 ]
 export const termName='海岸术语表.json'
-export async function sample(mode='quick'){
+export async function sample(mode='quick',getPaper){
   const root=resolve('.local','ui-fixtures')
   mkdirSync(root,{recursive:true})
   const dir=mkdtempSync(join(root,'book-')),cwd=join(dir,'样例书房')
   mkdirSync(cwd)
-  const pub=new PublicationService(join(dir,'store'),resolve('workers/pdf_epub.py'),{live:false},undefined,cwd)
+  const pub=new PublicationService(join(dir,'store'),resolve('workers/pdf_epub.py'),{live:false},undefined,cwd,getPaper??(async()=>{throw Error('离线预览不连接论文服务。')}))
   try{
     const id=randomUUID()
     const {revision}=await pub.books.dispatch({type:'flow.v1',command:'create',mode,id,input:{kind:'text',title,text:original}})
@@ -165,6 +166,8 @@ export async function renderer(){
     })
     async function dispatch(q){
       if(q.type==='catalog')return {projects:[],capabilities:{executor:'offline',translation:'unavailable'}}
+      if(q.type==='template-preview.v1')return previewPage(q.key)
+      if(q.type==='paper.v1')return pub.paper(q)
       if(q.type==='workshop.v1')return pub.workshop(q)
       if(q.type==='workspace.v1')return {path:'样例书房',name:'样例书房',model:'离线预览',provider:'fixture',live:false,books:indexed?[cache]:[]}
       if(q.type==='tools.v1'&&q.command==='scan')return {items:[],canSave:false}
@@ -176,7 +179,15 @@ export async function renderer(){
       if(q.type==='publication.v1'){
         if(q.command==='list')return editions.size?[...editions.values()]:pub.dispatch(q)
         const pdf=editions.get(q.id)
-        if(q.command==='get'&&pdf)return pdf
+        if(q.command==='inspect'&&!pdf){
+          const saved=pub.dispatch({...q,command:'get'})
+          if(saved.paper){
+            const next={...saved,...scanFile('ready'),name:saved.name,id:q.id}
+            editions.set(q.id,next)
+            return next
+          }
+        }
+        if(q.command==='get')return pdf??pub.dispatch(q)
         if(q.command==='reopen'&&pdf){
           const next={...scanFile('ready'),id:q.newId,parent:pdf.id,rescan:q.rescan,intent:q.intent??pdf.intent}
           editions.set(next.id,next)

@@ -17,6 +17,18 @@ export function isTemplateLogo(path:string,name:string,size:number){
   return name.toLowerCase()==='logo.pdf'&&size<=64*1024&&digest(path,size)===files.mathtranslations['book/logo.pdf']
 }
 
+// Preview images are plugin resources. A request can only name a manifest entry.
+export function previewPage(key:unknown){
+  const pages:Record<string,string>=files.preview
+  ensure(typeof key==='string'&&Object.hasOwn(pages,key),'TEMPLATE','未找到对应的模板参考页。')
+  const path=join(archive,'preview',key)
+  const stat=lstatSync(path,{throwIfNoEntry:false})
+  ensure(stat?.isFile()&&stat.nlink===1&&stat.size<=180*1024,'TEMPLATE','模板参考页不可用。')
+  const bytes=readFileSync(path)
+  ensure(sha(bytes)===pages[key],'TEMPLATE','模板参考页校验失败。')
+  return 'data:image/webp;base64,'+bytes.toString('base64')
+}
+
 export function referenceBytes(key:Domain){
   const bytes=readFileSync(join(archive,key,'glossary.locked.json'))
   ensure(sha(bytes)===files[key]['glossary.locked.json'],'TEMPLATE','内置术语表校验失败，请重新启动工作台。')

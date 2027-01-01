@@ -1,6 +1,6 @@
 import React,{useRef} from 'react'
 import {personScope,nameDecision,nameSystems,nameFallback,namedTerms,markScope,markRule,markDashes,texDashes,followQuotes,mixedSpacing,mathPunctuation} from '../../contracts/check-guidance.ts'
-import {active,checkIds,checkFields,checkGroups,checkTip,checkSpacing,checklist,details,policies,allFields,restoreTranslation,
+import {active,raisedMarker,markerGuide,checkIds,checkFields,checkGroups,checkTip,checkSpacing,checklist,details,policies,allFields,restoreTranslation,
   translationDefaults,translationFields,translationPolicies,withTranslation,writingStyle,type TranslationSpecs,type RulePolicy,type Options,type Check,type PublicationSpecs} from '../../contracts/check-options.ts'
 
 const modeLabels:Record<keyof TranslationSpecs,string>={
@@ -27,6 +27,13 @@ export function LayoutSettings({value,change}:{value:Options,change:(value:Optio
             change={mode=>change({...value,modes:{...value.modes,[field]:mode}})}/>
         </label>
       })}
+      <label>注释符号
+        <ModeSelect choices={policies.noteMarker} label="注释符号"
+          value={value.fields.notes.includes('noteMarker')?value.modes.noteMarker:'source'}
+          change={mode=>change({...value,modes:{...value.modes,noteMarker:mode},
+            fields:{...value.fields,notes:[...value.fields.notes.filter(k=>k!=='noteMarker'),...(mode==='source'?[]:['noteMarker'])]}})}/>
+      </label>
+      <MarkerPosition value={value} change={change}/>
     </div>
       {value.modes.notePosition==='hybrid'&&<InlineNotes/>}
     </div>
@@ -61,10 +68,18 @@ export function TranslationSettings({value,change,persistent}:{value:Translation
     </div>
   </details>
 }
-export function NoteSample({marker}:{marker:PublicationSpecs['noteMarker']}){
-  // The built-in sample uses a circled numeral until a style is specified.
+export function NoteSample({marker,raised}:{marker:PublicationSpecs['noteMarker'],raised?:boolean}){
   if(!marker||marker==='source')return <>①</>
-  return <sup>{marker==='bracket'?'[1]':'1'}</sup>
+  const sample={number:'1',bracket:'[1]',circle:'①',han:'（一）'}[marker]
+  return raisedMarker(marker,raised)?<sup>{sample}</sup>:<>{sample}</>
+}
+function MarkerPosition({value,change}:Pick<CheckProps,'value'|'change'>){
+  const marker=value.modes.noteMarker as NonNullable<PublicationSpecs['noteMarker']>
+  if(marker==='source'||!value.fields.notes.includes('noteMarker'))return null
+  return <label className="q-tick q-marker-raise"><input aria-label="注释符号上标" type="checkbox"
+    checked={raisedMarker(marker,value.noteSuperscript)} onChange={e=>change({...value,noteSuperscript:e.target.checked})}/>
+    上标<span className="q-note-sample" aria-label="注号示例">正文<NoteSample marker={marker} raised={value.noteSuperscript}/></span>
+  </label>
 }
 function checkChoices(key:RulePolicy,layoutOnly=false):Choices{
   if(!layoutOnly&&(key==='marks'||key==='quotes'))return translationPolicies[key]
@@ -113,9 +128,8 @@ function RuleGroup({id,value,change,temporary,layoutOnly,spacing}:CheckProps&{id
   React.useLayoutEffect(()=>{if(box.current)box.current.indeterminate=some},[some])
   const set=(fields:string[])=>change({...value,fields:{...value.fields,[id]:fields}})
   const modes=picked.filter(k=>Object.hasOwn(policies,k)) as RulePolicy[]
-  const summaryText=modes.map(k=>!layoutOnly&&k==='spacing'?modeLabels.spacing:checkChoices(k,layoutOnly)[value.modes[k]][0])
+  const summaryText=modes.map(k=>k==='noteMarker'?markerGuide(value.modes.noteMarker as NonNullable<PublicationSpecs['noteMarker']>,value.noteSuperscript)[0]:!layoutOnly&&k==='spacing'?modeLabels.spacing:checkChoices(k,layoutOnly)[value.modes[k]][0])
     .map(s=>id==='epub'?s.split('（')[0]:s.split(' · ').at(-1)).join(' · ')
-  const marker=value.modes.noteMarker
   return <div className="q-rule">
     <label className="q-tick"><input ref={box} type="checkbox" aria-label={name}
       checked={picked.length===items.length} onChange={e=>set(e.target.checked?items:[])}/></label>
@@ -149,8 +163,7 @@ function RuleGroup({id,value,change,temporary,layoutOnly,spacing}:CheckProps&{id
             </div>}
           </div>
         })}
-        {id==='notes'&&picked.includes('noteMarker')&&(marker==='number'||marker==='bracket')&&
-          <div className="q-note-sample" aria-label="注号示例">海岸的潮汐<NoteSample marker={marker}/>随月相变化。</div>}
+        {id==='notes'&&<MarkerPosition value={value} change={change}/>}
         {id==='notes'&&picked.includes('notePosition')&&value.modes.notePosition==='hybrid'&&<InlineNotes/>}
         {id==='notes'&&picked.includes('notePosition')&&value.modes.notePosition==='foot'&&
           <small>纸书用当页脚注。EPUB 使用独立注释块和回链，弹窗效果由阅读器决定。</small>}

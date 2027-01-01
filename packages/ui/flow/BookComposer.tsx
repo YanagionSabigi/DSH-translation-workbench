@@ -1,11 +1,12 @@
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
-import {classics,domains,roseLabel,isClassic,type Classic,type DraftSelection} from '../../contracts/book-draft.ts'
+import {classics,domains,isClassic,type Classic,type DraftSelection} from '../../contracts/book-draft.ts'
 import {canDelegate,defaultDelegation,composeBookPrompt,copyName,draftOutputs,matchDraftOutput,failureLocation,formats,needsDomain,needsOutput,usesGlossary,stages,wereadScopeErrors,
   defaultTitlePage,needsTitleLogos,restoreTitlePage,type Stage,type Choice,type Format,type TitlePageChoice} from '../../contracts/compose-book.ts'
 import type {Material} from '../../contracts/book-material.ts'
 import {active,checkIds,defaultOptions,publicationSpecs,restoreSpecs,selectedSpecs,restoreTranslation,translationDefaults,
   withTranslation,type TranslationSpecs,type Options} from '../../contracts/check-options.ts'
 import {pageDefaults,typography,type Typography} from '../../contracts/typography.ts'
+import {RoseVersion,type VersionChoice} from './PresetReference.tsx'
 import {PagePreview,CoverGallery} from './PagePreview.tsx'
 import {CheckOptions,LayoutSettings,TranslationSettings} from './CheckOptions.tsx'
 import {mathTranslationsLogo} from './mathtranslations-logo.ts'
@@ -51,7 +52,7 @@ function settings(key:string,declaration?:string):Preferences{
       const compatible=legacy?.additional||legacy?.people||Object.values(legacy?.companies??{}).includes('human')?undefined:legacy
       const titlePage=restoreTitlePage(scoped?JSON.parse(scoped):compatible)
       return {domain:value.domain,format:value.format,tex,epub,article:value.article===true,
-        white:tex==='rosepine'&&value.white===true,titlePage}
+        white:value.white===true,titlePage}
     }
   }catch{/* Private browsing can disable storage. */}
   return defaults
@@ -269,9 +270,12 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
   const format=prefs.format
   const epub=format==='epub'
   const template=epub?(prefs.epub??'epub'):prefs.tex
-  const styleKey=epub?(prefs.epub?'epub.'+prefs.epub:'epub'):
-    template+(prefs.white?'.white':'')+(prefs.article?'.article':'.book')
-  const style=styles[styleKey]??pageDefaults(template)
+  const styleId=(white:boolean,article=prefs.article)=>epub?(prefs.epub?'epub.'+prefs.epub:'epub'):
+    template+(template==='rosepine'&&white?'.white':'')+(article?'.article':'.book')
+  const styleKey=styleId(prefs.white)
+  // Saved pre-preset styles stay in manual mode, including per-book font overrides.
+  const other=template==='rosepine'?styles[styleId(prefs.white,!prefs.article)]:undefined
+  const style=styles[styleKey]??{...pageDefaults(template),preset:true,variant:other?.preset?other.variant:undefined}
   const specs=publicationSpecs(checksForBook,epub)
   const label=stage==='quick'?'生成翻译提示词':stage==='review'?'生成审校提示词':stage==='layout'?'输出为 '+formats[format]:stage==='trial'?'试译并排版':stage==='checks'?'生成检查提示词':stages[stage]
   const status=()=>{warn('');set(undefined);setExpectation(undefined)}
@@ -287,6 +291,15 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
     }catch{/* Session-only settings. */}
   }
   function task(s:Stage){status();inspectInventory(undefined);choose(s);view('tasks');library.clear()}
+  function switchTask(next:Stage,fromMenu=false){
+    task(next==='layout'&&failure&&!basis?'repair':next)
+    if(fromMenu&&(next==='layout'||next==='checks'||next==='review')){
+      // The translation selector unmounts. Transfer keyboard focus to the destination.
+      const tab=panel.current?.querySelector<HTMLButtonElement>('[data-task="'+next+'"]')
+      tab?.focus({preventScroll:true})
+      tab?.scrollIntoView({block:'nearest'})
+    }
+  }
   function changeTranslation(next:TranslationSpecs){
     status()
     let stored=false
@@ -308,6 +321,13 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
   useEffect(()=>{
     if(!library.loaded||page!=='tasks'||group==='review')void library.refresh()
   },[library.loaded,page,group,library.refresh])
+  function selectVersion({white,variant}:VersionChoice){
+    const target=styleId(white)
+    const previous=styles[target]??pageDefaults(template)
+    update({white})
+    design({source:sourceStyles,styles:{...styles,[target]:{...previous,preset:!!style.preset,
+      variant:style.preset?variant:previous.variant}}})
+  }
   function adjust(value:Typography){
     status()
     design({source:sourceStyles,styles:{...styles,[styleKey]:value}})
@@ -429,8 +449,8 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
       </div>
     </div>
     <div className={layoutOnly?'q-tabs q-layout-tabs':'q-tabs'} role="group" aria-label="会话任务">
-      {(layoutOnly?layoutTabs:tabs).map(([key,name])=><button key={key} aria-pressed={key===group} disabled={lock}
-        onClick={()=>{if(group!==key)task(key==='layout'&&failure&&!basis?'repair':key)}}>{name}</button>)}
+      {(layoutOnly?layoutTabs:tabs).map(([key,name])=><button key={key} data-task={key} aria-pressed={key===group} disabled={lock}
+        onClick={()=>{if(group!==key)switchTask(key)}}>{name}</button>)}
     </div>
     <FileState library={library}/>
     {staleEntries.map(([slot,ref])=><div key={slot} className="flow-hint q-stale-ref" role="alert">
@@ -476,7 +496,7 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
       </div>:basis&&stage!=='repair'&&chip('底稿',basis,()=>setRef('basis',undefined))}
       {lexicon&&withGlossary&&stage!=='resume'&&chip('参考词表',lexicon,()=>setRef('lexicon',undefined))}
       {cover&&needsOutput(stage)&&chip('封面',cover,()=>setRef('cover',undefined))}
-      {group==='quick'&&<label>翻译任务<select aria-label="翻译任务" value={stage} onChange={e=>task(e.target.value as Stage)}>
+      {group==='quick'&&<label>翻译任务<select aria-label="翻译任务" value={stage} onChange={e=>switchTask(e.target.value as Stage,true)}>
         <optgroup label="一键直达">
           {(range||stage==='trial')&&<option value="trial">选页试译（快速看几页排版效果）</option>}
           <option value="quick">整书翻译（一次性做完）</option>
@@ -485,6 +505,9 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
           <option value="terms">第 1 步 · 只提取术语表</option>
           <option value="resume">第 2 步 · 采用词表并继续翻译</option>
           <option value="polish">第 3 步 · 润色校对（生成逐句建议）</option>
+          <option value="checks">第 4 步 · 微调规格</option>
+          <option value="layout">第 5 步 · 排版出书</option>
+          <option value="review">第 6 步 · 审校返工</option>
         </optgroup>
       </select></label>}
       {stage==='resume'&&<div className="q-inline-lexicon stack">
@@ -537,12 +560,12 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
           <option value="standard">标准 EPUB</option>
           {classicOptions}
         </select></label>:<div className="q-choices">
-          <label>排版模板<select aria-label="排版模板" value={prefs.tex==='rosepine'&&prefs.white?'white':prefs.tex}
+          <label>排版模板<select aria-label="排版模板" value={prefs.tex}
             onChange={e=>{
               const id=e.target.value
-              update({white:id==='white',tex:id==='mathtranslations'||isClassic(id)?id:'rosepine'})
+              update({tex:id==='mathtranslations'||isClassic(id)?id:'rosepine'})
             }}>
-            <option value="rosepine">{roseLabel(false)}</option><option value="white">{roseLabel(true)}</option>
+            <option value="rosepine">玫瑰松</option>
             <option value="mathtranslations">数译</option>
             {classicOptions}
           </select></label>
@@ -550,6 +573,7 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
             <option value="book">书籍</option><option value="article">文章</option>
           </select></label>
         </div>}
+        {template==='rosepine'&&group!=='layout'&&<RoseVersion white={prefs.white} value={style} selectVersion={selectVersion}/>}
         {template==='mathtranslations'&&<div className="q-math-brand">
           <img src={mathTranslationsLogo} alt="数译 MathTranslations"/>
         </div>}
@@ -560,7 +584,7 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
       {group==='layout'&&<>
         <LayoutSettings value={checksForBook} change={changeChecks}/>
         <TitlePage value={prefs.titlePage} change={titlePage=>update({titlePage})}/>
-        <PagePreview {...{template,epub}} article={prefs.article} white={prefs.white}
+        <PagePreview {...{template,epub,selectVersion}} load={session.templatePage} article={prefs.article} white={prefs.white}
           notes={selectedSpecs(checksForBook,epub)} value={style} change={adjust}/>
         <CoverGallery library={library} value={cover} reveal={reveal} shown={()=>showCover(undefined)}
           change={file=>{status();setRef('cover',file)}} generate={()=>void draft('cover')}/>

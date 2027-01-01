@@ -41,7 +41,7 @@ export const draftRequest=z.strictObject({
 export type DraftRequest=z.infer<typeof draftRequest>
 export type DraftSelection=Omit<DraftRequest,'type'>
 export type DraftFiles={
-  project:string, work:string, input:string, glossary?:string, originalPdf?:string,
+  project:string, work:string, input:string, glossary?:string, originalPdf?:string, originalTex?:string,
   guide?:string, edition?:string, basis?:string, lexicon?:string, attachment?:string, cover?:string,
   reviewedGlossary?:string,reviewedVectors?:true,reviewedVectorManifest?:string,
   attachmentKind?:'pdf'|'weread'|'zotero'|'issues',

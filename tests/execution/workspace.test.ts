@@ -237,6 +237,9 @@ test('only B receives the synthetic manuscript and replacing B on disk invalidat
   writeFileSync(source,'Keep the original.')
   const {binding}=(await info()).data
   const confirm={type:'workspace-check.v1'}
+  const paper={type:'paper.v1',command:'begin',id:randomUUID(),identifier:'invalid'}
+  assert.equal((await run(paper)).code,'SESSION')
+  assert.equal((await run(paper,binding)).code,'PAPER_ID')
   assert.equal((await run(confirm,binding)).data,true)
   assert.equal((await run(confirm)).code,'SESSION')
   const book=create()

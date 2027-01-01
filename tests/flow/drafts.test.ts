@@ -4,6 +4,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {createHash,randomUUID} from 'node:crypto'
 import {existsSync,readFileSync,mkdirSync,mkdtempSync,readdirSync,writeFileSync,symlinkSync} from 'node:fs'
 import {join,resolve} from 'node:path'
+import {previewPage} from '../../packages/core/flow/bundled.ts'
 import {PublicationService} from '../../packages/core/publication.ts'
 import {pageDefaults,studioDesign} from '../../packages/contracts/typography.ts'
 import {classics,domains,templates,draftRequest,type Template,type DraftFiles,type DraftSelection,type DraftRequest} from '../../packages/contracts/book-draft.ts'
@@ -85,6 +86,62 @@ test('direct output keeps captions with their images and puts notes at chapter e
   assert.equal(selectedSpecs(legacy).imagePosition,'afterParagraph')
   assert.deepEqual(selectedSpecs(restoreSpecs({notePosition:'bad',imagePosition:'constructor'})),
     {imagePosition:'afterParagraph',notePosition:'chapter'})
+})
+
+test('template previews are an exact allowlist of offline reference pages',()=>{
+  for(const [file,digest] of Object.entries(files.preview)){
+    const url=previewPage(file)
+    assert.match(url,/^data:image\/webp;base64,UklGR/)
+    assert.equal(sha(Buffer.from(url.split(',')[1],'base64')),digest)
+  }
+  for(const key of ['__proto__','constructor','../epub/book.css','/academic.webp',null,['epub.webp']])
+    assert.throws(()=>previewPage(key),/未找到/)
+})
+
+test('note shapes and superscripting round-trip independently through layout, checking and quick output',()=>{
+  for(const [noteMarker,example] of [['number','1'],['bracket','[1]'],['circle','①'],['han','（一）']]){
+    for(const noteSuperscript of [true,false]){
+      const options=restoreSpecs({noteMarker,noteSuperscript,notePosition:'hybrid'})
+      const saved=selectedSpecs(options)
+      assert.equal(saved.noteMarker,noteMarker)
+      assert.equal(saved.noteSuperscript,noteSuperscript)
+      const roundtrip=restoreSpecs(saved)
+      for(const stage of ['quick','layout','checks'] as const){
+        const text=composeBookPrompt({...defaults,stage,checks:['notes'],options:roundtrip},paths)
+        assert.ok(text.includes(example),example)
+        assert.match(text,noteSuperscript?/整体上标|数字上标/:/基线/)
+        assert.match(text,/随文短注不另加注号/)
+        if(!noteSuperscript)assert.doesNotMatch(text,/用实际的上标标记|数字上标|方括号上标/)
+      }
+    }
+  }
+  assert.deepEqual(selectedSpecs(restoreSpecs({noteSuperscript:true})),selectedSpecs(defaultOptions()))
+  assert.deepEqual(selectedSpecs(restoreSpecs({noteMarker:'bracket',noteSuperscript:'false'})),selectedSpecs(restoreSpecs({noteMarker:'bracket'})))
+})
+
+test('native presets keep the reference typography, direct and custom outputs select different instructions',()=>{
+  const style={...pageDefaults('epub'),localFont:'Legacy',quoteFont:'kai' as const,quoteSize:11.5,quoteColor:'#614698'}
+  const custom=composeBookPrompt({...defaults,style},paths)
+  assert.match(custom,/引文字体.*楷体.*引文字号 11.5 pt.*#614698/)
+  for(const template of ['epub',...Object.keys(classics)] as Template[]){
+    const epub=composeBookPrompt({...defaults,template,style:{...style,preset:true}},paths)
+    assert.match(epub,/使用模板预设/)
+    assert.doesNotMatch(epub,/Legacy|引文字号|#614698|以下微调优先|纸型/)
+  }
+  for(const article of [true,false])for(const white of [true,false]){
+    const print={...defaults,template:'rosepine' as const,article,white,format:'pdf' as const}
+    const text=composeBookPrompt({...print,style:{...style,preset:true,variant:'violet'}},paths)
+    assert.ok(text.includes((article?'article/':'book/')+(white?'violet.tex':'violet-warm.tex')))
+    assert.ok(text.includes(article?'单栏目录':'双栏目录'))
+    assert.match(text,/紫色题签/)
+    assert.doesNotMatch(text,/Legacy|引文字号|#614698/)
+    const adjusted=composeBookPrompt({...print,style:{...style,preset:false,variant:'violet'}},paths)
+    assert.ok(adjusted.includes(white?'white.tex':'main.tex'))
+    assert.match(adjusted,/Legacy/)
+    assert.doesNotMatch(adjusted,/violet|引文字号|#614698/)
+  }
+  for(const patch of [{quoteSize:3},{quoteColor:'red'},{quoteFont:'data:aa'},{variant:'../bad'}])
+    assert.throws(()=>composeBookPrompt({...defaults,style:{...style,...patch} as Choice['style']},paths))
 })
 
 test('publication settings are explicit, validate on restore and separate EPUB from print',()=>{

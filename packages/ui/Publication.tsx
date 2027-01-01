@@ -261,8 +261,14 @@ export function Publication({send,back,styleBook,home,initialFile,initialId,inte
     if(!initialId)return
     let live=true
     advancing.current=initialId
-    void send({command:'get',id:initialId}).then(value=>{
-      if(live)setJob(value)
+    void send({command:'get',id:initialId}).then(async value=>{
+      if(!live)return
+      setJob(value)
+      // Keep the saved paper available for retry if another PDF owns the local worker.
+      if(value.paper&&!value.parent&&value.state==='uploading'&&value.received===value.size){
+        const next=await send({command:'inspect',id:initialId})
+        if(live)setJob(next)
+      }
     }).catch(e=>{if(live)setError(message(e))}).finally(()=>{if(live)setBusy(false)})
     return ()=>{live=false}
   },[send,initialId])
@@ -278,7 +284,7 @@ export function Publication({send,back,styleBook,home,initialFile,initialId,inte
     return ()=>{valid=false}
   },[id,send,busy,compact])
   useEffect(()=>{
-    if (!id || (!working(job)&&state!=='uploading') || busy || importing) return
+    if (!id || (!working(job)&&(state!=='uploading'||job?.paper)) || busy || importing) return
     let valid=true
     let handle:ReturnType<typeof setTimeout>
     const poll=async()=>{
@@ -378,6 +384,9 @@ export function Publication({send,back,styleBook,home,initialFile,initialId,inte
       {!compact&&<p>提取文字层，或用已加载的识别器处理扫描页。</p>}
     </div>}
     {error && <p className="ed-error" role="alert">{error}</p>}
+    {job?.paper&&!hideOuterBack&&<small className="ed-paper" role="status">
+      {job.paper.notice??(job.paper.source?'PDF 和原始 TeX 已保存到「源文件」':'PDF 已保存到「源文件」')}
+    </small>}
     {empty&&busy?<p role="status">正在打开项目…</p>:empty ? <>
       <div className={'ed-drop'+(drop.over?' dragging':'')} {...drop.events}>
         {drop.problem&&<small role="alert">{drop.problem}</small>}

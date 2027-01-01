@@ -106,7 +106,11 @@ export const visualStyles=`
 }
 .dwt .q-visual .is-selected .v-foot input{accent-color:var(--v-orange)}
 .dwt .q-visual .v-global-notes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;flex:1 1 100%}
-.dwt .q-visual .v-global-notes label{display:grid;gap:5px;font-size:13px;color:var(--v-strong)}
+.dwt .q-visual .v-global-notes label{display:grid;gap:5px;font-size:13px;color:var(--v-strong);min-width:0}
+.dwt .q-visual .v-global-notes label:only-child{grid-column:1/-1;width:min(100%,960px);justify-self:center;text-align:center}
+.dwt .q-visual .v-global-notes textarea{text-align:start}
+.dwt .q-visual .v-batch:has(.v-global-notes label:only-child){justify-content:center}
+.dwt .q-visual .v-batch:has(.v-global-notes label:only-child) .v-actions{width:min(100%,960px)}
 .dwt .q-visual .v-text-proof{overflow:auto}
 .dwt .q-visual .v-text-content{white-space:pre-wrap;line-height:1.75;overflow-wrap:anywhere}
 .dwt .q-visual .s-formula{background:white;border-radius:3px;object-fit:contain}

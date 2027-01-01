@@ -32,6 +32,22 @@ test('image cards show useful captions and evidence without empty labels or page
   assert.equal(await button('取消本页').count(),0)
 })
 
+test('one visual instruction is centred on wide screens and paired notes share a row',async t=>{
+  const {page,label}=await setup(t,1410)
+  for(const [id,name] of [['img-0001','图片修改说明'],['eq-0002','公式修改说明']]){
+    await label('选择 '+id).check()
+    const area=await label(name).boundingBox(),batch=await page.locator('.v-batch').boundingBox()
+    assert.ok(Math.abs(area.x+area.width/2-batch.x-batch.width/2)<2)
+    assert.ok(area.width>batch.width*.6)
+    assert.equal(await label(name).evaluate(el=>getComputedStyle(el.closest('label')).textAlign),'center')
+    await label('选择 '+id).uncheck()
+  }
+  await label('选择 img-0001').check()
+  await label('选择 eq-0002').check()
+  const a=await label('图片修改说明').boundingBox(),b=await label('公式修改说明').boundingBox()
+  assert.ok(a.x+a.width<b.x&&Math.abs(a.y-b.y)<1)
+})
+
 test('global notes end with their last selected item, including manual uncheck and clear actions',async t=>{
   const {click,label,button,page}=await setup(t)
   for(const id of ['img-0001','img-0003','eq-0002'])await label('选择 '+id).check()

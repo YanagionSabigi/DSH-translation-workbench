@@ -2,9 +2,11 @@ import React,{useEffect,useRef,useState} from 'react'
 import type {Material} from '../../contracts/book-material.ts'
 import type {Template} from '../../contracts/book-draft.ts'
 import {fontList,headers,folios,pages,quoteKinds} from '../../contracts/studio.ts'
-import {pageDefaults,primaryFamily,studioDesign,type Typography} from '../../contracts/typography.ts'
+import {localFontFamily,pageDefaults,studioDesign,quoteSettings,type Typography} from '../../contracts/typography.ts'
 import type {PublicationSpecs} from '../../contracts/check-options.ts'
 import {NoteSample} from './CheckOptions.tsx'
+import {PresetReference,RoseVersion,type VersionChoice} from './PresetReference.tsx'
+import type {SessionAccess} from '../../contracts/session.ts'
 import {LocalFont} from './LocalFont.tsx'
 import {AddFile,Pager,Refresh,Thumbnail} from './Materials.tsx'
 import {fileDate,type Library} from './library.ts'
@@ -24,11 +26,12 @@ function Sheet({value:v,template,epub,white,article,notes}:Style){
   const short=template==='mathtranslations'?'此处讨论平面上的椭圆。':'潮时依地点而异。'
   const long=template==='mathtranslations'?'这里所说的距离是平面上两点之间的直线距离，改变两个焦点的位置也会改变椭圆的形状。':
     '海岸的形状、水深和当地风向都会影响潮时，实际观测还需结合当地潮汐表核对。'
-  const mark=<NoteSample marker={notes.noteMarker}/>
+  const mark=<NoteSample marker={notes.noteMarker} raised={notes.noteSuperscript}/>
+  const quoteStyle=quoteSettings(template,v)
   const footnote=showNote&&<div className="q-footnote">
     {(hybrid||notes.notePosition==='chapter')&&<strong>本章注释　</strong>}
     {notes.notePosition==='book'&&<strong>全书注释　</strong>}
-    {mark}　{hybrid?long:short} ↩
+    <NoteSample marker={notes.noteMarker} raised={false}/>　{hybrid?long:short} ↩
   </div>
   const paper=epub?pages.reader:pages[v.paper]
   const spot=palette?.accent??(rose?'#286983':epub?'#426b58':'#252635')
@@ -51,9 +54,11 @@ function Sheet({value:v,template,epub,white,article,notes}:Style){
         <div className="q-leaf-title" style={{fontSize:v.heading,color:!epub?palette?.ink:undefined,
           borderBottom:epub&&design?'1px solid':undefined,paddingBottom:epub&&design?'.6em':undefined}}>{chapter}</div>
         <p>{paragraph}{hybrid&&<>〔译者注：{short}〕</>}</p>
-        <blockquote style={design?{fontFamily:'inherit',borderColor:spot,
-          borderLeft:v.quote==='tint'?'2px solid '+spot:undefined,background:v.quote==='frame'?'transparent':undefined}:
-          epub?{fontFamily:fontList.fang.css}:undefined} className={'q-quote-'+v.quote}>{quote}</blockquote>
+        <blockquote className={'q-quote-'+v.quote} style={{
+          ...(design?{fontFamily:'inherit',borderColor:spot,borderLeft:v.quote==='tint'?'2px solid '+spot:undefined,
+            background:v.quote==='frame'?'transparent':undefined}:{}),
+          ...(epub?{fontFamily:quoteStyle.css,fontSize:quoteStyle.size,color:quoteStyle.color}:{})
+        }}>{quote}</blockquote>
         <p>{tail}{showNote&&mark}</p>
         {(epub||notes.notePosition!=='foot')&&footnote}
       </div>
@@ -69,17 +74,50 @@ function Scale({title,min,max,step=.5,value,onChange,unit=' pt'}:{
     <input type="range" aria-label={title} min={min} max={max} step={step} value={value}
       onChange={e=>onChange(Number(e.target.value))}/></label>
 }
-type PreviewProps=Style&{change:(v:Typography)=>void}
+type PreviewProps=Style&{change:(v:Typography)=>void,load:SessionAccess['templatePage'],selectVersion:(v:VersionChoice)=>void}
 export function PagePreview(props:PreviewProps){
-  const {value:v,template,epub,white,article}=props
-  const name=[primaryFamily(v),v.latinFont].filter(Boolean).join(' / ')
-  return <details className="q-fold q-preview">
-    <summary>模板预览与微调<small title={name}>{name} · {v.size} pt</small></summary>
-    <PageOptions key={[template,epub,white,article].join('-')} {...props}/>
+  const {template,epub,white,article,value,change}=props
+  const [open,setOpen]=useState(false)
+  return <details className="q-fold q-preview" onToggle={e=>setOpen(e.currentTarget.open)}>
+    <summary>模板预览与微调</summary>
+    <div className="q-preset-controls">
+      <label className="q-tick"><input type="checkbox" checked={!!value.preset}
+        onChange={e=>change({...value,preset:e.target.checked})}/>使用模板预设</label>
+      {template==='rosepine'&&<RoseVersion {...props}/>}
+    </div>
+    {value.preset?open&&<PresetReference {...props}/>:<PageOptions key={[template,epub,white,article].join('-')} {...props}/>}
   </details>
+}
+function QuoteControls({template,value:v,edit}:{template:Template,value:Typography,edit:(patch:Partial<Typography>)=>void}){
+  const quote=quoteSettings(template,v)
+  const [custom,more]=useState(!!quote.family)
+  const [family,write]=useState(quote.family??'')
+  const invalid=custom&&!!family&&!localFontFamily.safeParse(family).success
+  return <>
+    <label>引文字体<select aria-label="引文字体" value={custom?'custom':quote.font} onChange={e=>{
+      const id=e.target.value
+      more(id==='custom')
+      if(id!=='custom'){write('');edit({quoteFont:id as Typography['quoteFont'],quoteFamily:undefined})}
+    }}>
+      <option value="body">跟随正文</option>
+      {Object.entries(fontList).map(([k,f])=><option key={k} value={k}>{f.label}</option>)}
+      <option value="custom">自定义字体名</option>
+    </select></label>
+    <label>引文颜色<input type="color" aria-label="引文颜色" value={quote.color}
+      onChange={e=>edit({quoteColor:e.target.value})}/></label>
+    {custom&&<label className="q-quote-family">引文字体名<input aria-label="引文字体名" value={family} maxLength={96}
+      placeholder={'留空使用'+quote.label} aria-invalid={invalid} onChange={e=>{
+        write(e.target.value)
+        const parsed=localFontFamily.safeParse(e.target.value)
+        edit({quoteFamily:parsed.success?parsed.data:undefined})
+      }}/>
+      {invalid&&<small role="alert">请只填字体族名。当前沿用{quote.label}。</small>}</label>}
+    <Scale title="引文字号" min={8} max={24} value={quote.size} onChange={quoteSize=>edit({quoteSize})}/>
+  </>
 }
 function PageOptions(props:PreviewProps){
   const {value:v,template,change}=props,print=!props.epub,design=studioDesign(template)
+  const [resetKey,reset]=useState(0)
   const [local,expand]=useState(!!v.localFont||!!v.latinFont||!!v.fallbackFonts?.length)
   const edit=(patch:Partial<Typography>)=>change({...v,...patch})
   return <div className={'q-preview-grid'+(local?' q-using-local':'')}>
@@ -117,7 +155,8 @@ function PageOptions(props:PreviewProps){
             {Object.entries(pages).filter(([k])=>k!=='reader').map(([k,p])=><option key={k} value={k}>{p.label}</option>)}
           </select></label>
         </>}
-        <button type="button" className="quiet" onClick={()=>{expand(false);change(pageDefaults(template))}}>恢复模板默认值</button>
+        {!print&&<QuoteControls key={resetKey} value={v} template={template} edit={edit}/>}
+        <button type="button" className="quiet" onClick={()=>{expand(false);reset(resetKey+1);change(pageDefaults(template))}}>恢复模板默认值</button>
       </div>
     </div>
 }

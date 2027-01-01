@@ -9,7 +9,7 @@ let preview
 before(async()=>{preview=await renderer()})
 after(async()=>{await preview?.close()})
 async function start(t,options={},setup){
-  const b=await sample(options.mode)
+  const b=await sample(options.mode,options.getPaper)
   t.after(()=>b.pub.close())
   setup?.(b)
   const u=await preview.mount(b,options)
@@ -27,6 +27,207 @@ async function inspect(u,terms){
   await u.page.locator('.q-row-toggle').first().click()
   await u.page.locator('.q-decide:enabled').waitFor()
 }
+
+test('paper import validates locally, supports cancellation and only opens saved PDF projects',async t=>{
+  const calls=[]
+  const getPaper=async(url,kind,signal)=>{
+    calls.push(url)
+    if(url.includes('2201.00013'))return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}))
+    if(kind==='metadata')return {status:404,body:Buffer.alloc(0)}
+    if(kind==='source')return {status:403,body:Buffer.alloc(0)}
+    return {status:200,body:Buffer.from('%PDF-1.7\n% example\n%%EOF\n')}
+  }
+  const {page,label,click,button,requests,b,chat}=await start(t,{width:365,getPaper})
+  await click('返回主页')
+  await click('排版')
+  const field=label('arXiv 号或 DOI')
+  assert.equal(await field.count(),0)
+  await click('返回主页')
+  await click('翻译')
+  await field.waitFor({timeout:3000})
+  await field.fill('https://invalid.example/paper')
+  await click('导入论文')
+  await page.getByRole('alert').filter({hasText:'无法识别'}).waitFor()
+  assert.equal(requests.filter(q=>q.type==='paper.v1').length,0)
+  await field.fill('10.1000/paper')
+  await field.press('Enter')
+  await page.getByRole('alert').filter({hasText:'页面不存在'}).waitFor()
+  await field.fill('arXiv:2201.00013')
+  await click('导入论文')
+  await page.getByRole('status').filter({hasText:'下载 PDF'}).waitFor()
+  await click('取消')
+  await button('导入论文').waitFor()
+  assert.equal(calls.length,2)
+  assert.equal(b.pub.busy,false)
+  assert.equal(requests.filter(q=>q.type==='paper.v1'&&q.command==='save').length,0)
+  await field.fill('https://arxiv.org/abs/2201.00012v3')
+  assert.ok(await page.locator('.flow-import').evaluate(el=>el.scrollWidth<=el.clientWidth))
+  await click('导入论文')
+  await page.getByText(/TeX 源文件未开放下载/).waitFor()
+  await label('翻译任务').waitFor()
+  const jobs=requests.filter(q=>q.type==='paper.v1'&&q.command==='save')
+  assert.equal(jobs.length,1)
+  assert.ok(requests.some(q=>q.command==='inspect'&&q.id===jobs[0].id))
+  assert.match(readFileSync(join(b.cwd,'翻译项目','arXiv-2201.00012v3','源文件','arXiv-2201.00012v3.pdf'),'utf8'),/^%PDF/)
+  assert.equal(await chat.inputValue(),'')
+})
+
+test('an inspected paper can resume after a busy PDF worker without another download',async t=>{
+  let busy=true,downloads=0
+  const getPaper=async(_,kind)=>{
+    downloads++
+    return {status:200,body:Buffer.from(kind==='pdf'?'%PDF-1.7\n% example\n%%EOF\n':'\\documentclass{article}')}
+  }
+  const {page,label,click}=await start(t,{getPaper,before:q=>{
+    if(q.type==='publication.v1'&&q.command==='inspect'&&busy)throw Error('本机正在处理另一份 PDF，请稍后重试。')
+  }})
+  await click('返回主页')
+  await click('翻译')
+  await label('arXiv 号或 DOI').fill('2201.00014')
+  await click('导入论文')
+  await page.getByRole('alert').filter({hasText:'本机正在处理另一份 PDF'}).waitFor({timeout:4500})
+  busy=false
+  await click('继续检查 PDF')
+  await label('翻译任务').waitFor()
+  assert.equal(downloads,2)
+})
+
+test('EPUB controls share markers with checks, recolour quotes and toggle the real reference without losing edits',async t=>{
+  const {page,label,click,chat,openBook}=await start(t,{width:415})
+  await click('排版')
+  await page.locator('.q-layout-specs summary').click()
+  await page.locator('.q-preview summary').click()
+  const preset=label('使用模板预设'),image=page.getByRole('img',{name:/模板参考页/})
+  assert.ok(await preset.isChecked())
+  await image.evaluate(img=>img.decode())
+  assert.equal(await label('正文字号').count(),0)
+  await preset.uncheck()
+  const sample=page.locator('.q-leaf blockquote')
+  await label('引文字体').selectOption('kai')
+  await label('引文颜色').fill('#6341aa')
+  await label('引文字号').fill('13')
+  assert.match(await sample.evaluate(el=>el.style.fontFamily),/KaiTi/)
+  assert.equal(await sample.evaluate(el=>el.style.color),'rgb(99, 65, 170)')
+  assert.equal(await sample.evaluate(el=>el.style.fontSize),'13px')
+  for(const [value,symbol] of [['number','1'],['bracket','[1]'],['circle','①'],['han','（一）']]){
+    await label('注释符号').selectOption(value)
+    await label('注释符号上标').check()
+    assert.equal(await page.locator('.q-leaf p sup').innerText(),symbol)
+    await label('注释符号上标').uncheck()
+    assert.equal(await page.locator('.q-leaf p sup').count(),0)
+    assert.ok((await page.locator('.q-leaf p').last().innerText()).endsWith(symbol))
+  }
+  await click('规格检查')
+  await label('展开注释与回链').click()
+  assert.equal(await label('注号样式').inputValue(),'han')
+  assert.ok(!(await label('注释符号上标').isChecked()))
+  await click('排版')
+  await page.locator('.q-preview summary').click()
+  await preset.check()
+  await image.evaluate(img=>img.decode())
+  assert.equal(await label('引文颜色').count(),0)
+  await click('输出为 EPUB')
+  await page.waitForFunction(()=>document.getElementById('chat').value.includes('使用模板预设'))
+  assert.doesNotMatch(await chat.inputValue(),/#6341aa|引文字号/)
+  assert.match(await chat.inputValue(),/（一）.*基线/)
+  await chat.fill('')
+  await click('返回主页')
+  await openBook()
+  await click('排版')
+  await page.locator('.q-preview summary').click()
+  assert.ok(await preset.isChecked())
+  await preset.uncheck()
+  assert.equal(await label('引文颜色').inputValue(),'#6341aa')
+  await click('输出为 EPUB')
+  await page.waitForFunction(()=>document.getElementById('chat').value.includes('#6341aa'))
+  assert.match(await chat.inputValue(),/引文字号 13 pt/)
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+})
+
+test('print and EPUB reference files, variants and micro-adjustments use the matching templates',async t=>{
+  const {page,label,chat,click}=await start(t,{width:610})
+  await click('排版')
+  await page.locator('.q-preview summary').click()
+  const photo=page.getByRole('img',{name:/模板参考页/})
+  const seen=new Set()
+  async function look(){
+    const data=await photo.evaluate(async el=>{await el.decode();return [el.naturalWidth,el.src]})
+    assert.ok(data[0]>660)
+    assert.equal(seen.has(data[1]),false,'each template should display its own reference page')
+    seen.add(data[1])
+  }
+  for(const id of ['standard','manuscript','academic','essays']){
+    await label('EPUB 模板').selectOption(id)
+    await look()
+  }
+  await click('PDF')
+  const tpl=label('排版模板')
+  assert.deepEqual(await tpl.locator('option').allTextContents(),['玫瑰松','数译','中文书稿','文学随笔','学术读本'])
+  for(const id of ['manuscript','academic','essays','mathtranslations','rosepine']){
+    await tpl.selectOption(id)
+    if(id==='rosepine'||id==='mathtranslations'){
+      for(const kind of ['book','article']){
+        await label('文档类型').selectOption(kind)
+        if(id==='rosepine'){
+          for(const version of ['warm','white','violet-warm','violet']){
+            await label('预设版本').selectOption(version)
+            await look()
+          }
+        }else await look()
+      }
+    }else await look()
+  }
+  await click('输出为 PDF')
+  await page.waitForFunction(()=>document.getElementById('chat').value.includes('article/violet.tex'))
+  assert.match(await chat.inputValue(),/紫色题签/)
+  await chat.fill('')
+  await click('翻译')
+  await click('生成翻译提示词')
+  await page.waitForFunction(()=>document.getElementById('chat').value.includes('article/violet.tex'))
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+})
+
+test('the first switch to another document kind keeps a chosen Violet preset and later respects separate settings',async t=>{
+  const {page,label,click}=await start(t)
+  await click('排版')
+  await click('PDF')
+  await page.locator('.q-preview summary').click()
+  await label('文档类型').selectOption('book')
+  await label('预设版本').selectOption('violet')
+  await label('文档类型').selectOption('article')
+  assert.equal(await label('预设版本').inputValue(),'violet')
+  await label('使用模板预设').uncheck()
+  await label('正文字号').fill('14')
+  await label('文档类型').selectOption('book')
+  assert.equal(await label('预设版本').inputValue(),'violet')
+  await label('文档类型').selectOption('article')
+  assert.equal(await label('正文字号').inputValue(),'14')
+})
+
+test('translation steps open the existing panels and keep the project selection',async t=>{
+  const {page,label,click,chat}=await start(t,{width:430})
+  const task=label('翻译任务')
+  for(const [id,title,tab] of [['checks','第 4 步 · 微调规格','规格检查'],['layout','第 5 步 · 排版出书','排版'],['review','第 6 步 · 审校返工','审校']]){
+    const steps=task.locator('optgroup[label="分步与返工"] option')
+    assert.equal(await steps.count(),6)
+    assert.equal(await task.locator('option[value="'+id+'"]').innerText(),title)
+    await task.selectOption(id)
+    assert.equal(await page.locator('.q-tabs button[aria-pressed=true]').innerText(),tab)
+    assert.equal(await chat.inputValue(),'')
+    if(id==='layout'){
+      assert.equal(await page.locator('.q-preview summary').innerText(),'模板预览与微调')
+      for(const selector of ['.q-preview','.q-layout-specs']){
+        const right=await page.locator(selector+' summary').evaluate(el=>{
+          const r=document.createRange()
+          r.selectNodeContents(el)
+          return [getComputedStyle(el).justifyContent,getComputedStyle(el,'::after').marginLeft,el.clientWidth-r.getBoundingClientRect().width]
+        })
+        assert.ok(right[0]==='space-between'||parseFloat(right[1])>right[2]-40)
+      }
+    }
+    await click('翻译')
+  }
+})
 
 test('review distillation, memory selection, home multi-source builder, module adoption and full-book scans',async t=>{
   const u=await start(t,{width:437})
@@ -1024,7 +1225,10 @@ test('local fonts · layout waits for the book and reads a legacy single font wi
   await click('Georgia')
   await click('返回主页')
   await openBook()
-  assert.match(await page.locator('.q-preview summary').innerText(),/Legacy Font \/ Georgia/)
+  assert.equal(await page.locator('.q-preview summary').innerText(),'模板预览与微调')
+  await page.locator('.q-preview summary').click()
+  assert.equal(await button('英文字体').getAttribute('title'),'Georgia')
+  assert.match(await button('中文字体').getAttribute('title'),/Legacy Font/)
   assert.equal(await page.evaluate(key=>localStorage.getItem(key),legacy),value)
 })
 
@@ -1032,6 +1236,7 @@ test('local fonts · the same source id in another workspace starts with its own
   const u=await start(t)
   await u.click('排版')
   await u.page.locator('.q-preview summary').click()
+  await u.label('使用模板预设').uncheck()
   await u.label('正文字体').selectOption('local')
   await u.click('英文字体')
   await u.click('Georgia')
@@ -1041,6 +1246,7 @@ test('local fonts · the same source id in another workspace starts with its own
   const other=await openInOtherWorkspace(t,u)
   await other.click('排版')
   await other.page.locator('.q-preview summary').click()
+  await other.label('使用模板预设').uncheck()
   assert.equal(await other.label('正文字体').inputValue(),'song')
   await other.click('输出为 EPUB')
   await other.page.waitForFunction(()=>document.getElementById('chat').value.includes('正文'))
@@ -1050,6 +1256,7 @@ test('local fonts · the same source id in another workspace starts with its own
 test('local fonts · More separates scripts, previews the selected pair and restores it for the book',async t=>{
   const {page,click,label,button,openBook,chat}=await start(t,{width:320,mode:'reflow'})
   await page.locator('.q-preview summary').click()
+  await label('使用模板预设').uncheck()
   const font=label('正文字体')
   await font.selectOption('local')
   assert.equal(await button('中文字体').getAttribute('aria-pressed'),'true')
@@ -1089,6 +1296,7 @@ test('local fonts · order, remove and reuse shared fallbacks without saving the
   const {page,click,label,button,openBook,chat}=await start(t,{mode:'reflow',width:320})
   await mockLocalFonts(page,['Arial','Noto Sans CJK SC','Noto Sans Symbols','私人字体','url(bad)'])
   await page.locator('.q-preview summary').click()
+  await label('使用模板预设').uncheck()
   const font=label('正文字体'),manual=label('输入字体名')
   await font.selectOption('local')
   assert.equal(await button('后备字体').count(),1)
@@ -1140,6 +1348,7 @@ test('local fonts · the same print template keeps both scripts and the fallback
   await mockLocalFonts(page,['思源宋体 CN','Lato','不选用的字体','思源宋体 CN'])
   await click('PDF')
   await page.locator('.q-preview summary').click()
+  await label('使用模板预设').uncheck()
   const font=label('正文字体')
   await font.selectOption('local')
   await label('选择本机字体').selectOption('思源宋体 CN')
@@ -1169,6 +1378,7 @@ test('local fonts · the same print template keeps both scripts and the fallback
   await click('LaTeX')
   await check('LaTeX')
   await click('EPUB')
+  await label('使用模板预设').uncheck()
   assert.equal(await font.inputValue(),'song')
   await click('输出为 EPUB')
   await page.waitForFunction(()=>document.getElementById('chat').value.includes('正文用宋体'))
@@ -1186,6 +1396,7 @@ test('local fonts · read on opening More, deduplicate by family, hide sample an
   const {page,click,label,openBook,chat}=await start(t,{width:320,mode:'reflow'})
   await mockLocalFonts(page,['Demo Sans','Demo Sans','私有字体','url(evil)'])
   await page.locator('.q-preview summary').click()
+  await label('使用模板预设').uncheck()
   const font=label('正文字体')
   await font.selectOption('local')
   assert.equal(await page.locator('.q-proof').count(),0)
@@ -1229,6 +1440,7 @@ test('local fonts · denied permission and unsupported browser keep validated ma
   await click('排版')
   await click('PDF')
   await page.locator('.q-preview summary').click()
+  await label('使用模板预设').uncheck()
   const font=label('正文字体')
   await font.selectOption('local')
   await page.getByText(/未能读取字体列表/).waitFor()
@@ -1499,6 +1711,7 @@ for(const mode of ['quick','reflow'])test('placement · '+mode+' shares layout, 
   await note.selectOption('hybrid')
   await page.locator('.q-layout-specs').getByText(/30 字以内/).waitFor()
   await page.locator('summary').filter({hasText:'模板预览与微调'}).click()
+  await label('使用模板预设').uncheck()
   await page.locator('.q-leaf').getByText(/〔译者注：潮时依地点而异。〕/).waitFor()
   assert.match(await page.locator('.q-leaf .q-footnote').innerText(),/本章注释/)
   await click('规格检查')
@@ -1551,6 +1764,7 @@ test('publication specs · selections persist by book and stay separate from the
   assert.deepEqual(await templates.locator('option').allTextContents(),['标准 EPUB','中文书稿','文学随笔','学术读本'])
   await templates.selectOption('essays')
   await page.locator('.q-preview summary').click()
+  await label('使用模板预设').uncheck()
   await page.locator('.q-footnote').filter({hasText:'本章注释'}).waitFor()
   assert.equal(await page.locator('.q-leaf p sup').innerText(),'[1]')
   await click('图片与公式')
@@ -1572,7 +1786,9 @@ test('publication specs · selections persist by book and stay separate from the
   await page.waitForFunction(()=>document.getElementById('chat').value.includes('logo.pdf'))
   assert.match(await chat.inputValue(),/book\/main.tex.*题名页[\s\S]*方括号上标/)
   assert.doesNotMatch(await chat.inputValue(),/nav\.xhtml|位图公式|MathML/)
-  await label('排版模板').selectOption('white')
+  await label('排版模板').selectOption('rosepine')
+  await page.locator('.q-preview summary').click()
+  await label('预设版本').selectOption('white')
   assert.equal(await logo.count(),0)
 })
 

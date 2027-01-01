@@ -53,6 +53,7 @@ export type PublicationEvent=z.infer<typeof publicationEvent>
 export type PublicationRequest=z.infer<typeof publicationRequest>
 export type EditionOptions=z.infer<typeof options>
 export type Edition = {
+  paper?:import('./paper.ts').PaperInfo,
   previouslyExtracted?:true,
   indexKey?:string,intent?:'quick'|'reflow'|'pro',next?:'quick'|'reflow',project?:string,handoffError?:string,parent?:string,rescan?:true, priorOptions?:EditionOptions,
   bookHash?:string, id:string, name:string, size:number, sha256:string, received:number, updated:number,

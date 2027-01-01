@@ -7,6 +7,7 @@ import type {SessionAccess,SessionInfo,IndexedBook} from '../../contracts/sessio
 import React,{useEffect,useRef,useState} from 'react'
 import {modes,type Action,type Card,type Flow,type FlowView,type Mode,type Source} from '../../contracts/flow.ts'
 import type {ToolClient} from '../../contracts/tools.ts'
+import {paperId} from '../../contracts/paper.ts'
 import type {Publisher,RecentEdition} from '../../contracts/publication.ts'
 import {HomeButton} from '../HomeButton.tsx'
 import {Publication} from '../Publication.tsx'
@@ -204,6 +205,43 @@ export function Start({entry,send,publish,back,open,tools,demo,chat}:{entry:Entr
   const [edition,resumePdf]=useState(entry.edition)
   const [requestId]=useState(()=>crypto.randomUUID())
   const dir=useRef<HTMLInputElement>(null),file=useRef<HTMLInputElement>(null)
+  const [identifier,identify]=useState('')
+  const [savingPaper,setSavingPaper]=useState(false)
+  const paper=mode==='quick'?chat?.paper:undefined
+  let kind:ReturnType<typeof paperId>['kind']|undefined
+  if(identifier.trim())try{kind=paperId(identifier).kind}catch{/* Show validation only on submit. */}
+  async function importPaper(){
+    if(!paper||task.current)return
+    offer(undefined);warn('')
+    try{paperId(identifier)}catch(e){warn(e instanceof Error?e.message:'无法识别论文编号。');return}
+    const id=crypto.randomUUID(),controller=new AbortController()
+    const {signal}=controller
+    task.current=controller
+    let saved=false
+    status('正在连接论文服务…')
+    try{
+      let result=await paper({command:'begin',id,identifier})
+      while(result.state==='pdf'||result.state==='source'||result.state==='metadata'){
+        signal.throwIfAborted()
+        status({metadata:'正在查询开放版本…',pdf:'正在下载 PDF…',source:'正在获取 TeX 源文件…'}[result.state])
+        await new Promise(resolve=>setTimeout(resolve,350))
+        signal.throwIfAborted()
+        result=await paper({command:'poll',id})
+      }
+      signal.throwIfAborted()
+      setSavingPaper(true);status('正在保存到源文件…')
+      if(result.state==='ready')result=await paper({command:'save',id})
+      if(result.state!=='saved')throw Error('导入已取消，请重试。')
+      saved=true
+      signal.throwIfAborted()
+      setPdfFile(undefined);resumePdf(id);choose(true)
+    }catch(e){
+      if(!signal.aborted)warn(e instanceof Error?e.message:'下载失败，请稍后重试。')
+    }finally{
+      if(!saved)await paper({command:'cancel',id}).catch(()=>{})
+      if(task.current===controller){task.current=undefined;status('');setSavingPaper(false)}
+    }
+  }
   async function create(input:Source){
     const p=await send({command:'create',id:input.kind==='indexed'?requestId:crypto.randomUUID(),mode,input})
     if(!chat&&(mode==='reflow'||mode==='quick'&&(input.kind==='sample'&&!p.live||p.ready===p.total)))
@@ -293,12 +331,18 @@ export function Start({entry,send,publish,back,open,tools,demo,chat}:{entry:Entr
       {error&&<details><summary>查看导入原因</summary><small>{error}</small></details>}
     </section>}
     {busy?<div className="row spread"><span role="status">{busy}</span>
-      <button onClick={()=>task.current?.abort()}>取消</button></div>:<>
+      {!savingPaper&&<button onClick={()=>task.current?.abort()}>取消</button>}</div>:<>
       <div className={'flow-import'+(drop.over?' dragging':'')} {...drop.events}>
         {drop.problem&&<small role="alert">{drop.problem}</small>}
         <button className="primary" onClick={()=>{warn('');offer(undefined);setPdfFile(undefined);resumePdf(undefined);choose(true)}}>导入 PDF</button>
         <button aria-expanded={resume} onClick={()=>toggle(!resume)}>导入已有文件</button>
         <small className="q-drop-tip">{drop.over?'松开以导入':'也可直接拖入 PDF、TXT、Markdown 或 JSON'}</small>
+        {paper&&<form className="flow-paper" onSubmit={e=>{e.preventDefault();void importPaper()}}>
+          <input aria-label="arXiv 号或 DOI" placeholder="arXiv 号、DOI 或论文链接" value={identifier}
+            autoComplete="off" spellCheck={false} onChange={e=>{identify(e.target.value);warn('')}}/>
+          <button type="submit" disabled={!identifier.trim()}>导入论文</button>
+          {kind&&<small>{kind==='arxiv'?'从 arXiv 下载 PDF 和 TeX 源文件':'通过 OpenAlex 查找开放下载的 PDF'}</small>}
+        </form>}
         {resume&&<div className="flow-resume">
           <button onClick={()=>file.current?.click()}>文字或缓存文件 <small>TXT、Markdown、JSON</small></button>
           <button onClick={()=>dir.current?.click()}>项目文件夹 <small>带插图的缓存或提取稿</small></button>

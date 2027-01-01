@@ -18,6 +18,8 @@ import type {Engine} from './flow/jobs.ts'
 import type {Gateway} from './flow/weread.ts'
 import {StudioService} from './studio.ts'
 import {EditionStore} from './publication/store.ts'
+import {Papers} from './publication/papers.ts'
+import type {Getter} from './publication/paper-download.ts'
 import {EditionTransfers} from './publication/transfers.ts'
 import {tools} from './tool-environment.ts'
 import {runPdfWorker} from './pdf-process.ts'
@@ -30,6 +32,7 @@ const active = new Set(['running','inspecting'])
 export class PublicationService {
   private store:EditionStore
   private transfers:EditionTransfers
+  private papers:Papers
   private worker:string
   private live?:{id:string,task:Task,closed:Promise<void>}
   private closing=false
@@ -42,7 +45,7 @@ export class PublicationService {
   private readonly shelf?:ProjectShelf
   index(){return this.books.projects.indexed()}
 
-  constructor(root:string,worker:string,engine:Engine={live:false},gateway?:Gateway,workspace?:string) {
+  constructor(root:string,worker:string,engine:Engine={live:false},gateway?:Gateway,workspace?:string,getPaper?:Getter) {
     ensure(isAbsolute(worker) && isAbsolute(root),'SETUP','请从本地启动器打开工作台。')
     this.worker=worker
     this.store=new EditionStore(root)
@@ -52,6 +55,7 @@ export class PublicationService {
       this.visuals=new VisualReviews(this.store.db)
       this.shelf=workspace?new ProjectShelf(this.store.db,workspace):undefined
       this.transfers=new EditionTransfers(root,this.store,this.shelf)
+      this.papers=new Papers(this.store,this.transfers,getPaper)
       this.settings=new StudioService(this.store.db,root,join(dirname(worker),'studio.py'),id=>this.store.read(id),this.shelf,engine)
       this.books=new BookService(this.store.db,root,this.settings,engine,gateway,this.shelf)
     } catch(error) {this.store.close();throw error}
@@ -96,6 +100,12 @@ export class PublicationService {
         throw e
       }
     })
+  }
+
+  paper(raw:unknown){
+    ensure(!this.closing&&this.shelf,'SESSION','请先打开当前工作区。')
+    this.shelf.workspace()
+    return this.papers.dispatch(raw)
   }
 
   workshop(raw:unknown){
@@ -285,10 +295,11 @@ export class PublicationService {
     return this.settings.dispatch(raw)
   }
 
-  get busy(){return !!this.live||this.books.busy||this.settings.busy}
+  get busy(){return !!this.live||this.papers.busy||this.books.busy||this.settings.busy}
 
   async close() {
     this.closing=true
+    this.papers.close()
     this.library.close()
     await this.books.close()
     await this.settings.close()

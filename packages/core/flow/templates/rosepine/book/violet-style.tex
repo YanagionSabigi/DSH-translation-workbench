@@ -1,0 +1,174 @@
+% Rosé Pine · 紫色题签。book 与 article 的副本保持相同，便于单独复制。
+% 本文件使用本地字体或 TeX Live 随附字体，不需要外部命令。
+\usepackage[paperwidth=176mm,paperheight=250mm,inner=24mm,outer=22mm,
+    top=25mm,bottom=24mm,headheight=15pt,headsep=13pt,footskip=27pt]{geometry}
+\usepackage{amsmath,amsthm,unicode-math}
+\providecommand{\coloneqq}{\coloneq}
+\providecommand{\square}{\mdlgwhtsquare}
+\usepackage{graphicx,booktabs,subcaption,multicol,tikz-cd,enumitem}
+\usepackage[version=4]{mhchem}
+\usepackage{fancyhdr,needspace,tcolorbox}
+\tcbuselibrary{breakable,skins}
+\usetikzlibrary{arrows.meta,backgrounds}
+\usepackage[unicode,hidelinks]{hyperref}
+
+% 依次尝试本机字族名和 TeX 可见的字体文件，最后使用 TeX Live 的 Fandol。
+\setmainfont{lmroman10-regular.otf}[BoldFont=lmroman10-bold.otf,
+    ItalicFont=lmroman10-italic.otf,BoldItalicFont=lmroman10-bolditalic.otf]
+\setsansfont{lmsans10-regular.otf}[BoldFont=lmsans10-bold.otf]
+\setmathfont{latinmodern-math.otf}
+\newcommand{\rpSong}[1]{%
+    \setCJKmainfont{#1}[BoldFont=FandolSong-Bold.otf,ItalicFont=FandolKai-Regular.otf]}
+\IfFontExistsTF{Source Han Serif SC}{\rpSong{Source Han Serif SC}}{%
+    \IfFontExistsTF{SourceHanSerifSC-Regular.otf}{\rpSong{SourceHanSerifSC-Regular.otf}}{%
+        \IfFontExistsTF{Noto Serif CJK SC}{\rpSong{Noto Serif CJK SC}}{%
+            \IfFontExistsTF{NotoSerifCJKsc-Regular.otf}{\rpSong{NotoSerifCJKsc-Regular.otf}}%
+                {\rpSong{FandolSong-Regular.otf}}}}}
+\IfFontExistsTF{Source Han Sans SC Bold}
+    {\setCJKsansfont{FandolHei-Regular.otf}[BoldFont=Source Han Sans SC Bold]}
+    {\IfFontExistsTF{SourceHanSansSC-Bold.otf}
+        {\setCJKsansfont{FandolHei-Regular.otf}[BoldFont=SourceHanSansSC-Bold.otf]}
+        {\setCJKsansfont{FandolHei-Regular.otf}[BoldFont=FandolHei-Bold.otf]}}
+\setCJKmonofont{FandolFang-Regular.otf}
+\newcommand{\rpKai}[2]{%
+    \setCJKfamilyfont{rpstatement}{#1}[Scale=#2,BoldFont=FandolHei-Bold.otf]}
+% 方正楷体只按文件名查找，避免缺字库时被 TeX 误识别为待生成的 TFM。
+\IfFontExistsTF{FZKai-Z03.ttf}{\rpKai{FZKai-Z03.ttf}{1.04}}{%
+    \IfFontExistsTF{LXGW WenKai}{\rpKai{LXGW WenKai}{1.01}}{%
+        \IfFontExistsTF{LXGWWenKai-Regular.ttf}{\rpKai{LXGWWenKai-Regular.ttf}{1.01}}%
+            {\rpKai{FandolKai-Regular.otf}{1}}}}
+\xeCJKsetup{AutoFallBack=true}
+\IfFontExistsTF{LXGWWenKaiGBLite-Regular.ttf}
+    {\newcommand{\rpFallback}[1]{%
+        \setCJKfallbackfamilyfont{#1}{[BoldFont=FandolSong-Bold.otf]{FandolSong-Regular.otf},%
+            [BoldFont=*]{LXGWWenKaiGBLite-Regular.ttf}}}}
+    {\newcommand{\rpFallback}[1]{%
+        \setCJKfallbackfamilyfont{#1}{[BoldFont=FandolSong-Bold.otf]{FandolSong-Regular.otf}}}}
+\rpFallback{\CJKrmdefault}
+\rpFallback{\CJKsfdefault}
+\rpFallback{rpstatement}
+\providecommand{\kaishu}{\CJKfamily{rpstatement}}
+\providecommand{\heiti}{\sffamily}
+\providecommand{\songti}{\rmfamily}
+\newcommand{\termcn}[1]{{\kaishu #1}}
+
+\definecolor{Ink}{HTML}{382158}
+\definecolor{Spot}{HTML}{6534B8}
+\definecolor{Muted}{HTML}{68597C}
+\definecolor{rptext}{HTML}{20242A}
+\definecolor{rpbase}{HTML}{FAF4ED}
+\ifdefined\DSHWarmPaper
+    \colorlet{rppage}{rpbase}
+    \colorlet{rpsurface}{white!40!rpbase}
+\else
+    \colorlet{rppage}{white}
+    \definecolor{rpsurface}{HTML}{FDFBFF}
+\fi
+\colorlet{rprule}{Spot!67!rppage}
+\colorlet{accent}{Spot}
+\colorlet{proofcolor}{Spot}
+\colorlet{quotecolor}{Muted}
+\colorlet{examplecolor}{Spot}
+\colorlet{exercisecolor}{Spot}
+\pagecolor{rppage}
+\color{rptext}
+\newcommand{\rpHeading}{\sffamily\bfseries\color{Ink}}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{{\small\sffamily\color{Muted}\nouppercase{\leftmark}}}
+\fancyhead[R]{{\small\rpHeading\thepage}}
+\renewcommand{\headrulewidth}{0pt}
+\raggedbottom
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt plus .5pt}
+\setlength{\emergencystretch}{1em}
+\linespread{1}
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+\AtBeginDocument{%
+    \fontsize{11}{17.6}\selectfont
+    \setlength{\abovedisplayskip}{6pt plus 1pt minus 1pt}%
+    \setlength{\belowdisplayskip}{6pt plus 1pt minus 1pt}%
+    \setlength{\abovedisplayshortskip}{4pt}%
+    \setlength{\belowdisplayshortskip}{4pt}}
+\setcounter{tocdepth}{1}
+\setcounter{secnumdepth}{3}
+\ctexset{section={format=\raggedright\rpHeading\Large,beforeskip=10pt,afterskip=7pt},
+    subsection={format=\raggedright\rpHeading\large,beforeskip=9pt,afterskip=5pt},
+    subsubsection={format=\raggedright\rpHeading}}
+\makeatletter
+\ifdefined\chapter
+    \ctexset{chapter={format=\raggedright\rpHeading\LARGE,beforeskip=0pt,afterskip=9pt}}
+    \renewcommand{\tableofcontents}{%
+        \chapter*{\contentsname}\begin{multicols}{2}\@starttoc{toc}\end{multicols}}
+    \newcounter{theorem}[chapter]
+    \renewcommand{\thetheorem}{\thechapter.\arabic{theorem}}
+    \renewcommand{\theHtheorem}{\theHchapter.\arabic{theorem}}
+\else
+    \newcounter{theorem}[section]
+    \renewcommand{\thetheorem}{\thesection.\arabic{theorem}}
+    \renewcommand{\theHtheorem}{\theHsection.\arabic{theorem}}
+\fi
+\makeatother
+\setlist[enumerate]{font=\bfseries\color{Spot},leftmargin=2.5em}
+\setlist[itemize]{leftmargin=2em}
+
+% 只倾斜题签轮廓。框、文字和公式都在原坐标系中排版。
+\newcommand{\rpTag}[1]{%
+    \begin{tikzpicture}[baseline=(tag.base)]
+        \node[outer sep=0pt,inner xsep=5.7pt,inner ysep=2.1pt,anchor=base west,
+            font=\sffamily\bfseries\fontsize{9.8}{12.2}\selectfont,
+            text=white] (tag) at (2.8pt,0pt) {\strut #1};
+        \begin{scope}[on background layer]
+            \path[fill=Spot,draw=Spot,line width=.42pt,line join=miter]
+                ([xshift=-2.8pt]tag.south west) -- ([xshift=-2.8pt]tag.south east) --
+                ([xshift=2.8pt]tag.north east) -- ([xshift=2.8pt]tag.north west) -- cycle;
+        \end{scope}
+    \end{tikzpicture}}
+\newtcolorbox{rpFramedStatement}{enhanced jigsaw,breakable,sharp corners,
+    boxrule=.56pt,boxsep=0pt,left=8pt,right=8pt,top=4pt,bottom=4pt,
+    before skip=0pt,after skip=0pt,colframe=rprule,colback=rpsurface,coltext=rptext,
+    fontupper=\CJKfamily{rpstatement}}
+\newcommand{\rpDeclareStatement}[2]{%
+    \NewDocumentEnvironment{#1}{O{}}{%
+        \par\addvspace{8pt}\Needspace{4\baselineskip}%
+        \refstepcounter{theorem}%
+        \noindent\rpTag{#2\enspace\thetheorem}%
+        \IfBlankTF{##1}{}{\nobreak\hspace{.65em}{\rpHeading\fontsize{10.6}{14}\selectfont ##1}}%
+        \par\nobreak\vspace{1.5pt}%
+        \begin{rpFramedStatement}\ignorespaces
+    }{\end{rpFramedStatement}\ignorespacesafterend}}
+\rpDeclareStatement{theorem}{定理}
+\rpDeclareStatement{definition}{定义}
+\rpDeclareStatement{proposition}{命题}
+\rpDeclareStatement{lemma}{引理}
+\rpDeclareStatement{corollary}{推论}
+\rpDeclareStatement{axiom}{公理}
+\rpDeclareStatement{claim}{声明}
+\rpDeclareStatement{example}{例}
+\rpDeclareStatement{exercise}{习题}
+
+% 证明与验证保持同一条垂直左线。仅真实首尾加圆头，分页处平接。
+\newcommand{\rpProofLine}{%
+    \coordinate (upper) at ([xshift=.6pt]frame.north west);
+    \coordinate (lower) at ([xshift=.6pt]frame.south west);
+    \draw[proofcolor,line width=1.2pt,line cap=butt] (upper) -- (lower);}
+\newcommand{\rpProofStart}{\fill[proofcolor] (upper) circle[radius=.6pt];}
+\newcommand{\rpProofEnd}{\fill[proofcolor] (lower) circle[radius=.6pt];}
+\newtcolorbox{proofbox}{blanker,breakable,lines before break=2,before skip=8pt,after skip=8pt,boxsep=0pt,
+    left=4.4mm,right=0pt,top=1pt,bottom=1pt,pad at break=0pt,coltext=rptext,
+    overlay unbroken={\rpProofLine\rpProofStart\rpProofEnd},
+    overlay first={\rpProofLine\rpProofStart},
+    overlay middle={\rpProofLine},
+    overlay last={\rpProofLine\rpProofEnd}}
+\renewcommand{\qedsymbol}{\textcolor{Spot}{\openbox}}
+\renewenvironment{proof}[1][证明]{%
+    \par\Needspace{3\baselineskip}\begin{proofbox}\pushQED{\qed}%
+    {\rpHeading\color{proofcolor}#1}\hspace{.85em}\ignorespaces
+}{\popQED\end{proofbox}\ignorespacesafterend}
+\newtcolorbox{quotationbox}{blanker,breakable,left=3mm,right=3mm,
+    before skip=9pt,after skip=9pt,coltext=rptext,fontupper=\small\kaishu,
+    borderline west={.6pt}{0pt}{quotecolor}}
+\newcommand{\quoteauthor}[2]{%
+    \par\nobreak\begin{flushright}—— #1《#2》\end{flushright}}

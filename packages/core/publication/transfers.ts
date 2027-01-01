@@ -1,3 +1,6 @@
+import type {PaperId,PaperInfo} from '../../contracts/paper.ts'
+import type {PaperFiles} from './paper-download.ts'
+import {createHash} from 'node:crypto'
 import type {ProjectShelf} from '../flow/shelf.ts'
 import {constants,copyFileSync,lstatSync,mkdirSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
@@ -39,6 +42,35 @@ export class EditionTransfers {
     mkdirSync(dir)
     writeFileSync(join(dir,'input.pdf'),'',{flag:'wx'})
     return this.store.save({id,intent:req.intent,name,size,sha256,received:0,updated:0,state:'uploading'})
+  }
+
+  paper(id:string,ref:PaperId,files:PaperFiles){
+    ensure(this.shelf,'SOURCE','请先打开 DSH 会话。')
+    ensure(!this.store.read(id)&&!this.shelf.projectName('pdf',id),'REUSED','这个任务号已使用。')
+    const sha=(data:Buffer)=>createHash('sha256').update(data).digest('hex')
+    const stem=ref.kind==='arxiv'?'arXiv-'+ref.code.replace('/','-'):
+      'DOI-'+ref.code.replace(/[^A-Za-z0-9_.-]/g,'-').slice(0,56)+'-'+sha(Buffer.from(ref.code)).slice(0,8)
+    const name=stem+'.pdf',size=files.pdf.length
+    const dir=join(this.root,editionId.parse(id)),path=join(dir,'input.pdf')
+    mkdirSync(dir)
+    writeFileSync(path,files.pdf,{flag:'wx'})
+    this.shelf.reserve(id,name)
+    this.shelf.original(id,path,name)
+    const paper:PaperInfo={...ref,notice:files.notice}
+    if(files.source){
+      const filename=stem+files.source.extension
+      try{
+        this.shelf.originalTex(id,filename,files.source.bytes)
+        paper.source=filename
+        paper.sourceHash=sha(files.source.bytes)
+        paper.sourceSize=files.source.bytes.length
+        if(files.source.texts.length)this.shelf.readableTex(id,files.source.texts)
+        paper.texCount=files.source.texts.length||1
+      }catch{
+        paper.notice=paper.source?'已下载 PDF 和原始 TeX，部分 TeX 文本未能展开。':'已下载 PDF，TeX 源文件保存失败。请检查目录及剩余空间。'
+      }
+    }
+    return this.store.save({id,name,paper,intent:'quick',size,received:size,sha256:sha(files.pdf),updated:0,state:'uploading'})
   }
 
   indexed(req:Extract<PublicationRequest,{command:'indexed'}>){
@@ -94,7 +126,7 @@ export class EditionTransfers {
     copyFileSync(original,join(dir,'input.pdf'),constants.COPYFILE_EXCL|constants.COPYFILE_FICLONE)
     this.shelf?.resume(source.id,newId)
     return this.store.save({id:newId,intent:target,parent:source.id,rescan,priorOptions:source.options??source.priorOptions,
-      name:source.name,size:source.size,sha256:source.sha256,received:source.size,updated:0,state:'uploading'})
+      paper:source.paper,name:source.name,size:source.size,sha256:source.sha256,received:source.size,updated:0,state:'uploading'})
   }
 
 }

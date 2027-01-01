@@ -13,7 +13,7 @@
 | 来源 | 许可及范围 | 本项目的使用和改动 |
 | --- | --- | --- |
 | [YanagionSabigi/ainiee-translate-skill](https://github.com/YanagionSabigi/ainiee-translate-skill/tree/f23beb9996b88ad8eeba80b8b8c3ecbc169eeffb) | [AGPL-3.0-only](https://github.com/YanagionSabigi/ainiee-translate-skill/blob/f23beb9996b88ad8eeba80b8b8c3ecbc169eeffb/LICENSE) | 翻译与人名规则按工作台字段改编，沿用原创 EPUB 示例与部分排版参考。相关记录见 `packages/core/flow/skill/ORIGIN.md` 和 `packages/core/flow/templates/ORIGIN.md`。未打包该工具的执行程序或其 AiNiee 读写模块 |
-| [Yalyenea/rosepine-latex](https://github.com/Yalyenea/rosepine-latex/tree/c717041d54b5eb5f5f153b97a3a606c147e37402) | MIT，© 2026 yfff | 玫瑰松书籍及文章示例，调整字体、页眉、白底和阅读版式。保留 `rosepine/LICENSE` 与 `rosepine/NOTICE` |
+| [Yalyenea/rosepine-latex](https://github.com/Yalyenea/rosepine-latex/tree/c717041d54b5eb5f5f153b97a3a606c147e37402) | MIT，© 2026 yfff | 玫瑰松书籍及文章示例，调整字体、页眉、白底和阅读版式，另附原创紫色题签版及离线渲染样页。保留 `rosepine/LICENSE` 与 `rosepine/NOTICE` |
 | [MathTranslations](https://mathtranslations.org/guide/) 与 [libinyam/mathtranslations-skill](https://github.com/libinyam/mathtranslations-skill) | MIT，© 2026 MathTranslations and mathtranslations-skill contributors，参见[模板及标志授权](https://github.com/libinyam/mathtranslations-skill/blob/main/NOTICE.md) | 数译书籍及文章示例、授权标志与预览缩略图。保留 `mathtranslations/LICENSE` 与 `mathtranslations/NOTICE.md`。工作台的项目图标来自自身「翻译」入口 |
 | [Lobe Icons](https://github.com/lobehub/lobe-icons) 的 [@lobehub/icons-static-png 2.13.0](https://www.npmjs.com/package/@lobehub/icons-static-png/v/2.13.0) | MIT，商标归各所有者 | 随包附 14 个未经修改的透明 PNG，仅标示用户选定并填写型号的公司或模型系列。来源、SHA-256、完整许可与商标声明见 [aiLogos/NOTICE.md](packages/core/flow/templates/aiLogos/NOTICE.md)。不表示关联或背书。 |
 | 模组、词表、规格和自制样张 | 维护者提供并按本项目许可发布 | 领域分类、辨义、工作台提示词及示例排版。引用文献和原有译名见词条备注、来源索引与模组说明。未附原书 |
@@ -29,7 +29,7 @@
 | [React 和 React DOM](https://github.com/facebook/react) · [Zod](https://github.com/colinhacks/zod) | 18.3.1、4.6.6，MIT | UI 与契约校验。版本为开发树锁定值，插件从宿主获取共享实例 |
 | [noble-hashes](https://github.com/paulmillr/noble-hashes) | 2.0.1，MIT | 浏览器内容校验，随包保留 `noble-hashes-LICENSE` |
 | [xmldom](https://github.com/xmldom/xmldom) | 0.9.12，MIT | XML 与 SVG 处理，随包保留 `xmldom-LICENSE` |
-| [modern-tar](https://github.com/ayuhito/modern-tar) | 0.8.7，MIT | 在内存中读取更新包清单，随包保留 `modern-tar-LICENSE` |
+| [modern-tar](https://github.com/ayuhito/modern-tar) | 0.8.7，MIT | 在内存中读取更新包清单与 arXiv 源码包，随包保留 `modern-tar-LICENSE` |
 | [semver](https://github.com/npm/node-semver) | 7.8.6，ISC | 比较发布版本及依赖范围，随包保留 `semver-LICENSE` |
 | [MathJax](https://github.com/mathjax/MathJax-src) | mathjax-full 3.2.2，Apache-2.0 | 公式解析和渲染，打入宿主、客户端与离线作业。随包保留 `workers/export/MathJax-LICENSE` |
 | [Node.js](https://github.com/nodejs/node) · [SQLite](https://sqlite.org/copyright.html) | Node.js 主体 MIT 并含独立第三方许可，SQLite 公有领域 | Node 内置 SQLite 管理本地数据。未打包运行时 |

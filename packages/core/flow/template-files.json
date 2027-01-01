@@ -66,12 +66,20 @@
   "rosepine": {
     "LICENSE": "9d46a45d1a368b52a26ca2c4c5d1dc1dbfc25397acc5afef272319e374facf92",
     "NOTICE": "6cbee3bcb8abe159b578386cdb46bfbe4b92a55f58fe1a1ae1d520fe41a93318",
-    "README.md": "8625e927adb4acf56b6cbad25af031f7e9824e56e50b22fabb0679c1bbd11735",
+    "README.md": "f9d2746324eb2b7474718cb5bce62e38b21fd39021d57f8af6e1e9d27e8e18ee",
     "article/main.tex": "3d438f08a6b3c2ba4bf958d02d9beec4e73538d710098a864831cff468324314",
+    "article/violet-sample.tex": "eeb76d0f9d33091573722e2e50d5bf66bc6f192c043d8226e653addc4a3e81bb",
+    "article/violet-style.tex": "34dbee63b88857fb9466a16a5d13a611df67ec5db3e503ca11f601c9a202d258",
+    "article/violet-warm.tex": "9859472f43d3b579fd581dbcf69acf547fba6fab55f0ba4acd63ce5150921bd4",
+    "article/violet.tex": "fed3f99b62da47ba7e6c6991da1c4d43478ca75dd501675b9a9a6e0c39eba30b",
     "article/white.tex": "4ecfbec0b0307c848595b3798de229ea536272d84b7f45c0a3ed313b8c86ed88",
     "book/main.tex": "7dca88f277a515cb60ff5791c00cc01f24c49b375011af44d4b3522f011cded1",
     "book/reading-sample.tex": "cd2b2630d7a7960f1252a4c7e75ac24895fb03466cff2c08e7cf91bd8f541f32",
     "book/reading-style.tex": "4682d185c19a18714b7f37d159e53ce96a74fd1cc19c0c8f76aaa39f2d089efb",
+    "book/violet-sample.tex": "eeb76d0f9d33091573722e2e50d5bf66bc6f192c043d8226e653addc4a3e81bb",
+    "book/violet-style.tex": "34dbee63b88857fb9466a16a5d13a611df67ec5db3e503ca11f601c9a202d258",
+    "book/violet-warm.tex": "9859472f43d3b579fd581dbcf69acf547fba6fab55f0ba4acd63ce5150921bd4",
+    "book/violet.tex": "7271c1dd71387e2d556f6d8408fd4cea35a0b240b84a4a5db269f15e2f7fed6c",
     "book/white.tex": "110deea98e1a77ce1eada7982fe5e2c11dd9e31696228439422d6c4a21505dc8"
   },
   "manuscript": {
@@ -108,5 +116,30 @@
     "tencent.png": "dc11c354f1d7c55df90318d435916b0dacf3b2a435bb36563c8d793c42287a87",
     "xai.png": "402a3e4a6f8fc8b07cd22a24c11d94631cfcdbd02399787f8f1916a06cab47e6",
     "zhipu.png": "612dca42bba94fd6e760eea79bb34ee8f40f23e24944e58075d6a9ff43b6801a"
+  },
+  "preview": {
+    "academic.webp": "4f345fcdfa8bcc245662b0b2cf20a431466cc07a7704be86e362de26a6dc90b1",
+    "epub.academic.webp": "e955cccf1e6a2ece407f719a0840314d5d95033518d85d6b9cec302250b11755",
+    "epub.essays.webp": "ab826247e6b74315b122c00aeba90436cc1026ba30d9d4e54b42a8f618f35327",
+    "epub.manuscript.webp": "62cc306b1b70d4e14af10a5b7fea923c8d3adb8b41075d197b58ee5539a45a7f",
+    "epub.webp": "be91727d2abbba693f18bd16914cb781263415874d80cc57a9b34d1714cf89e7",
+    "essays.webp": "794c8166c4f96374afd2bf6ba6f052fe13926ab529af258d95267a2c1348a078",
+    "manuscript.webp": "997a95b58856deebd7ca26c3783adcfa721cef726398941c38bc22a290c7a4f4",
+    "mathtranslations.article.2.webp": "76e5b157fc7df2efae7eb9be42e724ca5e37e8e8dd8d9142f8195b368667f558",
+    "mathtranslations.article.webp": "62c44e8bc566f0ae60a581bce5fe37fa366636224ccf618d73c8775067747a58",
+    "mathtranslations.book.2.webp": "99ebe4626194d75fd038684bf449933e68d0c1b632ae69843b7a800d2261a0ee",
+    "mathtranslations.book.webp": "ae1cddcfaee90207f7c842751fb82395eb59424d6ba60852df8522ee84a0ffeb",
+    "rosepine.article.2.webp": "a12c43db48ace3c3f40ff8cfb628fbe73c0e9a4045130f2f1b3f174bfd609d11",
+    "rosepine.article.webp": "b3b32eb398814e3a980b93c5d0025b270082d976fea4a92fbc10570c65b52c3b",
+    "rosepine.book.2.webp": "d314a7ea1b5318106e934ddb17222c1048b23838d78d6e4753a5d5ab3f1acd02",
+    "rosepine.book.webp": "a771d323eea5793d35e73005b4fdb6b76a4fb2a568d146b6d0dd0df3b5b3e19d",
+    "rosepine.violet.article.webp": "b43aa63cbc6da6aebb219500e6b1d6a0a33bdfddaca5bb28f2dc835e97b42afe",
+    "rosepine.violet.book.webp": "75917916beb2520d176f2bc8819f47f4c5260b6c5455ff21ed2a5c28ad3b8756",
+    "rosepine.white.article.2.webp": "87fa08ac68ad94321baab77f9af1f75ba42aa62d1a2102c7682b7e504b248aa9",
+    "rosepine.white.article.webp": "4e2b038c187ecd1e1c5838863b8edcdec4e9d15015c7280b90787f9a847d4f30",
+    "rosepine.white.book.2.webp": "dd0a52e18bc3e5cb3edea8d7e136a2483c89deb8e5c4d8c2381c1682748ea2f2",
+    "rosepine.white.book.webp": "7c46842fa05b60bc5d1f5393251b53eb9ae86cb4f734f6a9616bf4a903143e31",
+    "rosepine.white.violet.article.webp": "c28409ee3429a3ebf593e45bfa9e8746e3fe2fc085ce89ebd6a378a328cb547c",
+    "rosepine.white.violet.book.webp": "70aebd201183f24147d182f283f53a7f6dc3334129c5484f98dcab7789dad28c"
   }
 }

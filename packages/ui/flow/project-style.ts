@@ -57,6 +57,7 @@ export const projectStyles=`
 .dwt .q-compose .q-fold{border-block:1px solid var(--line);font-size:14px}
 .dwt .q-compose .q-fold+.q-fold{border-top:0;margin-top:-15px}
 .dwt .q-compose .q-fold>summary,.dwt .q-compose .q-rule summary{list-style:none;display:flex;gap:8px;align-items:center;color:var(--ink);padding-block:12px;font-weight:500}
+.dwt .q-compose .q-fold>summary{justify-content:space-between}
 .dwt .q-compose .q-fold>summary::-webkit-details-marker,.dwt .q-rule summary::-webkit-details-marker{display:none}
 .dwt .q-compose .q-fold>summary>small,.dwt .q-compose .q-rule summary small{margin-left:auto;font-size:12px;font-weight:400;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;max-width:62%}
 .dwt .q-compose .q-fold>summary:after{content:'';width:7px;height:7px;border:solid var(--mute);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:-4px 6px 0 2px}
@@ -132,6 +133,20 @@ export const projectStyles=`
 .dwt .q-math-brand small{flex:1 1 124px;min-width:0;line-height:1.55}
 .dwt .q-compose label.q-inline{display:flex;align-items:center;gap:12px}
 .dwt .q-compose .q-inline select{margin:0;flex:1}
+.dwt .q-compose .q-writing-fields .q-marker-raise{display:flex;align-self:end;gap:8px;min-height:38px;flex-wrap:wrap}
+.dwt .q-compose .q-marker-raise .q-note-sample{padding:3px 0 3px 10px;border-left:1px solid var(--line);color:var(--mute)}
+.dwt .q-preset-controls{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;padding-bottom:12px}
+.dwt .q-preset-controls label:not(.q-tick){display:flex;align-items:center;gap:10px;max-width:100%;white-space:nowrap}
+.dwt .q-compose .q-preset-controls select{margin:0;width:auto;min-width:0}
+.dwt .q-reference{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding-bottom:14px}
+.dwt .q-reference>.row{justify-content:center}
+.dwt .q-reference .quiet[aria-pressed=true]{background:var(--paperwash);color:var(--pine);font-weight:600}
+.dwt .q-reference-scroll{overflow:auto;max-height:min(69vh,720px);padding:12px;background:var(--soft);border-radius:var(--round);scrollbar-width:thin}
+.dwt .q-compose .q-reference-open{display:block;margin:auto;width:min(100%,460px);height:auto;padding:0;border:0;border-radius:0;cursor:zoom-in;box-shadow:0 1px 6px #15152721}
+.dwt .q-compose .q-reference-open img{width:100%;height:auto;display:block}
+.dwt .q-reference-scroll.enlarged .q-reference-open{width:850px;max-width:none;cursor:zoom-out}
+.dwt .q-quote-family{grid-column:1/-1}
+.dwt .q-compose .q-controls input[type=color]{appearance:auto;padding:4px;cursor:pointer;width:100%;height:40px}
 .dwt .q-preview-grid{display:grid;gap:16px;align-items:start;padding-bottom:16px}
 .dwt .q-proof-box{display:grid;gap:8px;justify-items:center}
 .dwt .q-proof{width:100%;background:var(--soft);display:flex;justify-content:center;padding:16px;border-radius:var(--round)}

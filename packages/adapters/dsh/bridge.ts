@@ -28,14 +28,15 @@ type Scope=Pick<SessionAccess,'draft'|'weReadSkill'|'creator'>&{
   }
 }
 export function createClient(run: Remote,scope?:Scope): Workbench {
-  type BookRequest=import('../../contracts/workshop.ts').WorkshopRequest | FlowRequest | PublicationRequest | StudioRequest | DraftRequest | MaterialRequest | {type:'workspace.v1'|'workspace-check.v1'}
+  type BookRequest=import('../../contracts/workshop.ts').WorkshopRequest | FlowRequest | PublicationRequest | StudioRequest | DraftRequest | MaterialRequest | {type:'workspace.v1'|'workspace-check.v1'} | {type:'template-preview.v1',key:string} | import('../../contracts/paper.ts').PaperRequest
   type Workspace=SessionInfo&WorkspaceBinding
   let workspace:WorkspaceBinding|undefined,opening:Promise<Workspace>|undefined
   let bookRootKey:string|undefined
   // A hidden tab may only release an upload it started. These receipts never
   // replace the host's owner, session, binding and material-source checks.
-  const attachments=new Map<string,string>(),pdfs=new Set<string>()
+  const attachments=new Map<string,string>(),pdfs=new Set<string>(),papers=new Set<string>()
   function release(payload:BookRequest){
+    if(payload.type==='paper.v1'&&payload.command==='cancel')return papers.delete(payload.id)
     if(payload.type==='publication.v1'&&payload.command==='cancel')return pdfs.delete(payload.id)
     if(payload.type==='book-material.v1'&&payload.action.command==='cancel'&&
       attachments.get(payload.action.id)===JSON.stringify(payload.source))return attachments.delete(payload.action.id)
@@ -102,6 +103,11 @@ export function createClient(run: Remote,scope?:Scope): Workbench {
           attachments.set(data.id,JSON.stringify(source))
           cleanup={type:payload.type,source,action:{command:'cancel',id:data.id}}
         }else if(action.command==='finish')attachments.delete(action.id)
+      }else if(payload.type==='paper.v1'){
+        if(payload.command==='begin'&&data?.state!=='saved'){
+          papers.add(payload.id)
+          cleanup={type:payload.type,command:'cancel',id:payload.id}
+        }else if(data?.state==='saved')papers.delete(payload.id)
       }else if(payload.type==='publication.v1'){
         if(payload.command==='begin'&&data?.id===payload.id&&data.state==='uploading'){
           pdfs.add(payload.id)
@@ -143,6 +149,8 @@ export function createClient(run: Remote,scope?:Scope): Workbench {
   return {
     session:scope?{get bookRootKey(){return bookRootKey},
       info:()=>book({type:'workspace.v1'}),prepare:selection=>book({...selection,type:'book-draft.v1'}),
+      templatePage:key=>book({type:'template-preview.v1',key}),
+      paper:action=>book({...action,type:'paper.v1'}),
       workshop:request=>book(request),
       materials:(source,action)=>book({type:'book-material.v1',source,action}),draft,
       weReadSkill:scope.weReadSkill,creator:creator&&{

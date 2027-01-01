@@ -19,6 +19,8 @@ export type SessionAccess={
   creator?:CreatorMode
   weReadSkill?:(signal:AbortSignal)=>Promise<WeReadSkillState>
   info:()=>Promise<SessionInfo>
+  templatePage?:(key:string)=>Promise<string>
+  paper?:import('./paper.ts').PaperImport
   workshop?:(request:WorkshopRequest)=>Promise<WorkshopResult>
   materials:Materials
   prepare:(selection:DraftSelection)=>Promise<DraftFiles>
