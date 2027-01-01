@@ -33,7 +33,7 @@ function examples(rows:ReviewRow[],choices:Decisions){
   }
   for(const r of rows){
     const vote=choices[r.id],final=resolved(r,vote)
-    if(!vote||vote.mode==='keep'||final===null)continue
+    if(!vote||final===null)continue
     if(final!==r.baseline)add(excerpt(r.baseline,final))
     for(const a of approvedActions(r,vote)??[])add(actionLabels[a.kind]+'　'+a.instruction)
   }

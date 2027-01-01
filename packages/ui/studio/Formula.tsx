@@ -9,10 +9,10 @@ export const FormulaText=React.memo(function FormulaText({text,proof=false}:{tex
   return <>{notation(text).map((part,index)=>{
     if ('text' in part) return part.text
     try {
-      const plain=proof?undefined:textFormula(part.expression)
-      if(plain)return <span key={index} className={part.display?'s-equation':'s-text-formula'}
+      const plain=textFormula(part.expression)
+      if(plain&&!proof)return <span key={index} className={part.display?'s-equation':'s-text-formula'}
         data-kind={plain.kind} title={plain.kind==='chemistry'?'化学式 · EPUB 文字':'数学式 · EPUB 文字'}>{plain.unicode}</span>
-      const {svg,width,height,baseline,alt}=renderFormula(part.expression,part.display)
+      const {svg,width,height,baseline,alt}=renderFormula(plain?.tex??part.expression,part.display)
       const graphic=<img className="s-formula" alt={alt} title={proof?part.source:undefined}
         src={'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)}
         style={{width:width+'em',height:'auto',maxWidth:'100%',aspectRatio:width/height,

@@ -287,6 +287,10 @@ export const projectStyles=`
 .dwt .q-review-detail blockquote{border-left:2px solid color-mix(in srgb,var(--pine) 45%,var(--line));padding:2px 10px;color:var(--mute)}
 .dwt .q-review-detail small,.dwt .q-review-detail summary{font-size:12px;line-height:1.55}
 .dwt .q-review-detail :is(.q-evidence,.q-speech,.q-context){display:grid;gap:3px}
+.dwt .q-context blockquote+blockquote{margin-top:5px}
+.dwt .q-source-passage{display:grid;gap:8px;min-width:0}
+.dwt .q-source-passage>div{display:grid;gap:3px;min-width:0}
+.dwt .q-source-passage blockquote{font-size:14px}
 .dwt .q-ref-group{
   display:grid;gap:8px;padding:8px 10px;border-radius:8px;
   background:color-mix(in srgb,var(--ink) 2.5%,var(--paper));

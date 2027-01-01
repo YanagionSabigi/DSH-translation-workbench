@@ -78,6 +78,7 @@ export const policies={
     foot:['脚注','印刷稿用当页脚注。EPUB 用 noteref 关联独立的 footnote 注释块，提供回链，不把注释排成正文段落。弹窗显示取决于阅读器。'],
     chapter:['章节尾注','在各章末集中列出该章注释，逐条回链至正文。'],
     book:['全书尾注','在全书正文结束后按章节和引用次序汇集尾注，保留章名、注号与逐条回链，区分各章重号。'],
+    hybrid:['短注随文，长注章末','30 字以内的译者注紧随所注内容，写成〔译者注：注释正文〕。超过 30 字的注释置于本章章末，保留注号、锚点和逐条回链。按最终注释正文的可见字符计数，标点计入，不计空白、注号、标签、外层六角括号和排版标记。原注、编者注同样按长度分流，短注分别用〔原注：…〕或〔编者注：…〕，不得改署译者。随文短注不另加注号，不重复收入尾注，注号样式和回链仅适用于独立注释。'],
     source:['沿用原稿','沿用原稿的注释位置。'],
   },
   noteMarker:{
@@ -275,6 +276,7 @@ export function checkText(id:Check,options:Options,layoutOnly=false,bookMarks:Tr
       if(!validMode('marks',marks))throw Error('请重新选择核查模式。')
       rule=followQuotes[marks]
     }
+    if(key==='notePosition'&&value==='hybrid')return prefix+rule+'分别核对恰好 30 字和 31 字的归属，检查是否重复、误署或断链。'
     return prefix+rule+text
   })
   return '**'+checklist[id][0]+'**　'+checklist[id][1]+texts.join('')

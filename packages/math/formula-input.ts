@@ -1,3 +1,4 @@
+import {textFormula} from './unicode.ts'
 import {displayExpression} from './notation.ts'
 import {renderFormula} from './renderer.ts'
 
@@ -110,7 +111,8 @@ export function formulaInput(input:FormulaInput,display:boolean){
     throw Error('请填写一条不超过 4096 字的公式。')
   const text=raw.trim()
   const expr=input.syntax==='typst'?typst(text.startsWith('$')&&text.endsWith('$')?text.slice(1,-1):text):text
-  const tex=displayExpression(expr)
+  const expression=displayExpression(expr)
+  const tex=expression&&(textFormula(expression)?.tex??expression)
   if(!tex||/(?<!\\)%/.test(tex))throw Error('请检查公式定界符、括号和长度。')
   return {...input,tex,graphic:renderFormula(tex,display)}
 }

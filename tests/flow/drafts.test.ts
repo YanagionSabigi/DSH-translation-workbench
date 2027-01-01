@@ -65,6 +65,10 @@ test('direct output keeps captions with their images and puts notes at chapter e
     assert.match(custom,/图片位置采用「原位置」/)
     assert.match(custom,/注释位置采用「全书尾注」.*全书正文/)
     assert.doesNotMatch(custom,/章节尾注|顺延至自然段之间/)
+    const hybrid=composeBookPrompt({...task,options:restoreSpecs({notePosition:'hybrid'})},paths)
+    assert.match(hybrid,/注释位置采用「短注随文，长注章末」.*30 字以内.*〔译者注：.*〕.*超过 30 字.*章末.*回链/)
+    assert.match(hybrid,/不计.*空白.*注号/)
+    assert.doesNotMatch(text,/短注随文|30 字以内/)
   }
   const legacy=restoreSpecs({notePosition:'source'})
   assert.equal(selectedSpecs(legacy).notePosition,'source')
@@ -289,6 +293,9 @@ test('EPUB checks never request OCR inventory or rewrite the book, and unchecked
   options.fields.notes=['notePosition','noteMarker']
   assert.match(check(),/章节尾注.*纯数字上标.*\^\{1\}/)
   assert.doesNotMatch(check(),/nav\.xhtml|MathML|EPUB 格式|核查清单/)
+  options.modes.notePosition='hybrid'
+  assert.match(check(),/30 字以内.*〔译者注：.*〕.*超过 30 字.*章末/)
+  assert.doesNotMatch(check(),/查注释是否混入正文/)
   options.modes.noteMarker='unknown'
   assert.throws(check,/选择核查模式/)
 })

@@ -579,3 +579,23 @@ test('Local configuration uses revision-bound choices, preserves other edits, an
   await page.getByLabel('PaddleOCR 识别模型').waitFor()
   await fits(page,'.tg-group,.tool-settings,.tg-install,.tg-save,.tg-install dl,.tg-install dd')
 })
+
+test('automatic installation waits for the user to finish custom module editing and return home',async t=>{
+  let prepared=false,finished=false
+  const {page,click,requests}=await home(t,375,850,{after(q,data){
+    if(q.type!=='update.v1')return
+    if(q.command==='status')prepared=true
+    if(q.command==='apply')finished=true
+    Object.assign(data,{enabled:true,latest:'1.2.1',phase:finished?'installed':prepared?'prepared':'downloading'})
+  }})
+  await click('创建模组')
+  await page.getByLabel('创建要求').fill('沿用选中的规则。')
+  await page.waitForTimeout(1600)
+  assert.equal(prepared,true)
+  assert.equal(requests.filter(q=>q.type==='update.v1'&&q.command==='apply').length,0)
+  assert.equal(await page.getByLabel('创建要求').inputValue(),'沿用选中的规则。')
+  await click('返回主页')
+  await page.locator(tools).click()
+  await page.getByText(/已安装 1\.2\.1/).waitFor()
+  assert.equal(requests.filter(q=>q.type==='update.v1'&&q.command==='apply').length,1)
+})

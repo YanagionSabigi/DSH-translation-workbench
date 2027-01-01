@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react'
 import type {Material} from '../../contracts/book-material.ts'
 import type {PdfNotes,ZoteroBook,ZoteroFile,ZoteroOperation,ZoteroResult} from '../../contracts/reader-sources.ts'
+import {ReviewText} from './ReviewMarkup.tsx'
 import {message,type Library} from './library.ts'
 
 const pdfMarks:Record<string,string>={Highlight:'高亮',Underline:'下划线',StrikeOut:'删除线',Squiggly:'波浪线',
@@ -19,8 +20,8 @@ export function PdfPreview({library:l,file}:{library:Library,file:Material}){
           <summary>查看前 {notes.sample.length} 条</summary>
           {notes.sample.map((n,i)=><article key={i}>
             <small>第 {n.page} 页 · {pdfMarks[n.kind]??n.kind}{n.reply?' · 回复':''}</small>
-            {n.quote&&<blockquote>{n.quote}</blockquote>}
-            <p>{n.comment||'仅标记，请对照原页。'}</p>
+            {n.quote&&<blockquote><ReviewText text={n.quote}/></blockquote>}
+            <p><ReviewText text={n.comment||'仅标记，请对照原页。'}/></p>
           </article>)}
         </details>:<small>未检测到嵌入批注。请检查是否另存了带批注副本。压平的批注需由会话对照原页。</small>}
       </>}
@@ -116,8 +117,8 @@ export function ZoteroPicker({library:l,choose,selected}:{library:Library,choose
       <b>共 {preview.total} 条 · 符合范围 {preview.count} 条</b>
       {preview.sample.map(note=><article key={note.key}>
         <small>{[note.location?'位置 '+note.location:'位置待核',...note.tags].join(' · ')}</small>
-        {note.quote&&<blockquote>{note.quote}</blockquote>}
-        <p>{note.comment||'仅标记，待核对'}</p>
+        {note.quote&&<blockquote><ReviewText text={note.quote}/></blockquote>}
+        <p><ReviewText text={note.comment||'仅标记，待核对'}/></p>
       </article>)}
       {preview.count>preview.sample.length&&<small>仅预览前 {preview.sample.length} 条。导入包含全部符合范围的批注。</small>}
       {!!preview.count&&(saved&&selected?.key===saved?<small className="good" role="status">已导入 {preview.count} 条批注，可生成审校提示词。</small>:

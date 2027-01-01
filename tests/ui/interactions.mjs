@@ -1312,6 +1312,7 @@ test('title page · independent local company and model pairs, exact logo flag a
   await page.evaluate(id=>{
     const key='dwt:book-prompt:'+id
     const saved=JSON.parse(localStorage.getItem(key))
+    for(const slot of Object.keys(localStorage))if(slot.startsWith(key+':declaration:'))localStorage.removeItem(slot)
     localStorage.setItem(key,JSON.stringify({...saved,titlePage:{enabled:true,initial:'  Qwen  ',polish:'bad\nname',layout:'x'.repeat(161),cover:17}}))
   },b.source.id)
   await openBook()
@@ -1362,7 +1363,7 @@ for(const mode of ['quick','reflow'])test('placement · '+mode+' shares layout, 
   await fold.click()
   const image=label('图片位置'),note=label('注释位置')
   assert.deepEqual(await image.locator('option').allTextContents(),['原位置','顺延至自然段之间'])
-  assert.deepEqual(await note.locator('option').allTextContents(),['脚注','章节尾注','全书尾注'])
+  assert.deepEqual(await note.locator('option').allTextContents(),['脚注','章节尾注','全书尾注','短注随文，长注章末'])
   assert.equal(await image.inputValue(),'afterParagraph')
   assert.equal(await note.inputValue(),'chapter')
   await image.selectOption('source')
@@ -1393,6 +1394,18 @@ for(const mode of ['quick','reflow'])test('placement · '+mode+' shares layout, 
   await fold.click()
   assert.equal(await image.inputValue(),'afterParagraph')
   assert.equal(await note.inputValue(),'book')
+  await note.selectOption('hybrid')
+  await page.locator('.q-layout-specs').getByText(/30 字以内/).waitFor()
+  await page.locator('summary').filter({hasText:'模板预览与微调'}).click()
+  await page.locator('.q-leaf').getByText(/〔译者注：潮时依地点而异。〕/).waitFor()
+  assert.match(await page.locator('.q-leaf .q-footnote').innerText(),/本章注释/)
+  await click('规格检查')
+  await label('展开注释与回链').click()
+  assert.equal(await note.inputValue(),'hybrid')
+  await label('检查注释位置').check()
+  await click('生成检查提示词')
+  await page.waitForFunction(()=>document.getElementById('chat').value.includes('超过 30 字'))
+  assert.match(await chat.inputValue(),/短注随文.*〔译者注：.*章末/)
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
 })
 
@@ -2104,4 +2117,80 @@ test('offline snapshots · repeated runs show the same edition labels, expected 
     const first=await capture(scene)
     assert.deepEqual(await capture(scene),first,scene)
   }
+})
+
+test('context labels split single-line legacy summaries and keep full locations, math and plain prose intact',async t=>{
+  const u=await start(t,{width:360},b=>{
+    const file=join(b.cwd,b.review.path),sheet=JSON.parse(readFileSync(file,'utf8'))
+    sheet.items[0].context='前段摘要（第九章正文末段，因注释区接续）：先看 $\\ce{H2O}$…… 后段摘要（第九章注释 2）：请见附录。'
+    sheet.items[1].context='这句话里的后段没有标签。'
+    writeFileSync(file,JSON.stringify(sheet))
+  })
+  await inspect(u,false)
+  const lines=u.page.locator('.q-context blockquote')
+  assert.equal(await lines.count(),2)
+  assert.match(await lines.first().innerText(),/前段摘要（第九章正文末段，因注释区接续）/)
+  assert.match(await lines.last().innerText(),/后段摘要（第九章注释 2）：请见附录。/)
+  assert.equal(await lines.first().locator('img.s-formula').count(),1)
+  await lines.first().getByTitle('查看公式').click()
+  await lines.first().locator('.v-equation img').waitFor()
+  const a=await lines.first().boundingBox(),b=await lines.last().boundingBox()
+  assert.ok(b.y>a.y+a.height)
+  await u.click('下一条')
+  assert.equal(await lines.count(),1)
+  assert.equal(await lines.innerText(),'这句话里的后段没有标签。')
+})
+
+test('title page · same source id across workspaces never carries a byline or opt-in',async t=>{
+  const u=await start(t)
+  await u.click('排版')
+  await u.page.locator('summary').filter({hasText:'模型使用声明'}).click()
+  await u.label('启用模型使用声明').check()
+  await u.label('初翻公司').selectOption('human')
+  await u.label('初翻署名').fill('秋山')
+  const other=await openInOtherWorkspace(t,u)
+  await other.click('排版')
+  await other.page.locator('summary').filter({hasText:'模型使用声明'}).click()
+  assert.equal(await other.label('启用模型使用声明').isChecked(),false)
+  await other.label('启用模型使用声明').check()
+  await other.label('初翻公司').selectOption('human')
+  assert.equal(await other.label('初翻署名').inputValue(),'')
+})
+
+test('bilingual review keeps previous, original and next source paragraphs distinct and searchable',async t=>{
+  const u=await start(t,{width:455},b=>{
+    const file=join(b.cwd,b.review.path),sheet=JSON.parse(readFileSync(file,'utf8'))
+    Object.assign(sheet.items[0],{context:'前段：风停了。 后段：钟响了。',evidence:'核对第一章第 2 段。',
+      passage:{before:'The wind dropped.',text:'The tide rose.',after:'A bell rang.'}})
+    writeFileSync(file,JSON.stringify(sheet))
+  })
+  await inspect(u,false)
+  const ref=u.page.locator('.q-ref-group')
+  assert.deepEqual(await ref.locator('.q-source-passage blockquote').allInnerTexts(),['The wind dropped.','The tide rose.','A bell rang.'])
+  assert.match(await ref.innerText(),/核对第一章/)
+  await u.click('返回列表')
+  await u.label('搜索审校建议').fill('bell rang')
+  assert.equal(await u.page.locator('.q-row-toggle').count(),1)
+})
+
+test('review carries an approved note and changed wording into working memory after a follow-up',async t=>{
+  const u=await start(t,{},b=>{
+    const {review,round}=b
+    round(review,{kind:'choose',id:'r1',token:round(review).token,choice:{mode:'edit',text:'水面升高了。',
+      actions:[{kind:'translator_note',instruction:'译者注保留测量单位。'}]}})
+    prepareQuestions(b,false)
+    b.reply()
+    const state=round(review)
+    round(review,{kind:'receive',token:state.token,answer:state.waiting.answer})
+  })
+  await inspect(u,false)
+  await u.page.locator('.q-compare').getByText('译者注保留测量单位。',{exact:true}).waitFor()
+  await u.click('沿用上一版')
+  await u.click('下一条')
+  await u.click('接受')
+  await u.click('沉淀')
+  const examples=await u.label('工作记忆内容').inputValue()
+  assert.match(examples,/水面升高了。/)
+  assert.match(examples,/译者注保留测量单位。/)
+  assert.doesNotMatch(examples,/涨潮能不能说得更自然/)
 })

@@ -56,7 +56,7 @@ export function issue(home:Home,file:Material,sha:string,sheet:Sheet,choices:Dec
     const term=sheet.terms?.terms[i]
     return [{id:r.id,target_id:r.target_id,source:r.source,source_display:term?.source,location:r.location,context:r.context,
       ...term?.scope,module_ref:term?.module_ref,note:term?.note,
-      baseline:r.baseline,before:wording(r,mark),comment:r.comment,evidence:r.evidence,
+      baseline:r.baseline,before:wording(r,mark),passage:r.passage,comment:r.comment,evidence:r.evidence,
       proofs:anchoredProofs(file.path,r.proofs),previous_actions:mark.prior?approvedActions(r,mark.prior):r.actions,
       previous_question:r.question,previous_proposal:r.proposal,previous_reply:r.rationale,question:mark.comment}]
   })
@@ -107,7 +107,7 @@ export function nextEdition(home:Home,file:Material,sheet:Sheet,rows:ReviewRow[]
 export function publish(home:Home,file:Material,sha:string,sheet:Sheet,choices:Decisions){
   const approved=sheet.rows.flatMap(row=>{
     const final=resolved(row,choices[row.id])
-    return final===null?[]:[{...row,proofs:anchoredProofs(file.path,row.proofs),actions:approvedActions(row,choices[row.id]),decision:choices[row.id].mode,final}]
+    return final===null?[]:[{...row,before_actions:undefined,proofs:anchoredProofs(file.path,row.proofs),actions:approvedActions(row,choices[row.id]),decision:choices[row.id].mode,final}]
   })
   ensure(approved.length,'EMPTY','请先选择需要保留或修改的条目。')
   if(sheet.profile==='terms'){

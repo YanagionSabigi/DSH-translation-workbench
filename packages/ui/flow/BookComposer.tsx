@@ -37,7 +37,7 @@ type SavedRefs=Partial<Record<RefSlot,SavedRef>>&{inheritLexicon?:true}
 type FollowUp={outputs:ReturnType<typeof draftOutputs>,needsToolTip:boolean}
 type Expectation=FollowUp&{createdAt:number,baselineKeys:Set<string>}
 
-function settings(key:string):Preferences{
+function settings(key:string,declaration?:string):Preferences{
   const defaults:Preferences={domain:'general',format:'epub',tex:'rosepine',article:false,white:false,titlePage:defaultTitlePage()}
   try{
     const value=JSON.parse(localStorage.getItem(key)??'null')
@@ -45,8 +45,13 @@ function settings(key:string):Preferences{
       typeof value.format==='string'&&Object.hasOwn(formats,value.format)){
       const tex=value.tex==='mathtranslations'||isClassic(value.tex)?value.tex:'rosepine'
       const epub=isClassic(value.epub)?value.epub:undefined
+      const scoped=declaration&&localStorage.getItem(declaration)
+      // Older versions only stored model credits. Never import a byline from an unscoped key.
+      const legacy=value.titlePage
+      const compatible=legacy?.people||Object.values(legacy?.companies??{}).includes('human')?undefined:legacy
+      const titlePage=restoreTitlePage(scoped?JSON.parse(scoped):compatible)
       return {domain:value.domain,format:value.format,tex,epub,article:value.article===true,
-        white:tex==='rosepine'&&value.white===true,titlePage:restoreTitlePage(value.titlePage)}
+        white:tex==='rosepine'&&value.white===true,titlePage}
     }
   }catch{/* Private browsing can disable storage. */}
   return defaults
@@ -126,8 +131,9 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
   const [chosen,setTranslation]=useState<{value:TranslationSpecs,persistent:boolean}>()
   const {value:translation,persistent}=chosen??saved
   const refsKey=key+':refs'
+  const declaration=root?key+':declaration:'+root:undefined
   const [prefs,save]=useState(()=>{
-    const last=settings(key)
+    const last=settings(key,declaration)
     if(initial==='repair'&&failure&&failure.format!=='all')last.format=failure.format
     return last
   })
@@ -171,7 +177,7 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
   const [expectation,setExpectation]=useState<Expectation>()
   const checks=active(options)
   const withGlossary=usesGlossary({stage,checks,options,layoutOnly})
-  const attachment=review.source==='pdf'||review.source==='weread'||review.source==='zotero'?review[review.source]:undefined
+  const attachment=fileFeedback(review.source)?review[review.source]:undefined
   const [start,from]=useState(String(suggested?.first??range?.first??1))
   const [end,to]=useState(String(suggested?.last??Math.min((range?.first??1)+2,range?.last??3)))
   const [busy,wait]=useState(false)
@@ -275,7 +281,9 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
     save(next)
     try{
       if(!changed&&savedStyles.migratedReader)localStorage.setItem(key+':styles',JSON.stringify(styles))
-      localStorage.setItem(key,JSON.stringify(next))
+      const {titlePage,...general}=next
+      if(declaration)localStorage.setItem(declaration,JSON.stringify(titlePage))
+      localStorage.setItem(key,JSON.stringify(general))
     }catch{/* Session-only settings. */}
   }
   function task(s:Stage){status();inspectInventory(undefined);choose(s);view('tasks');library.clear()}
@@ -321,7 +329,7 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
     inspectInventory({...options,fields:next.fields,inventory:'all'})
   }
   const missingReview=stage==='review'&&(review.source==='terminology'?!lexicon||library.loading:
-    fileFeedback(review)&&(!attachment||library.loading||!library.items.some(item=>item.key===attachment.key)))
+    fileFeedback(review.source)&&(!attachment||library.loading||!library.items.some(item=>item.key===attachment.key)))
   const missingLexicon=withGlossary&&!!savedRefs.lexicon&&
     (!lexicon||lexicon.key!==savedRefs.lexicon.key||!termFiles.some(f=>f.key===lexicon.key))
   const missingBasis=stage!=='repair'&&!!savedRefs.basis&&basis?.key!==savedRefs.basis.key

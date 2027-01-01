@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto'
 import {isDeepStrictEqual} from 'node:util'
 import {reviewSnapshot} from './workspace.ts'
-import type {AuditMissingItem,AuditSummary,AuditUnexpectedChange} from '../../contracts/review-round.ts'
+import type {ReviewRow,SourcePassage,AuditMissingItem,AuditSummary,AuditUnexpectedChange} from '../../contracts/review-round.ts'
 import {repairAuditPrompt} from '../../contracts/round-instructions.ts'
 
 export type ApprovedDecisionItem={
@@ -307,6 +307,26 @@ function readCache(json:string){
   return {parsed,units,byId,snapshot}
 }
 type Cache=Extract<ReturnType<typeof readCache>,{units:CacheUnit[]}>
+
+/** Used to display older, exact bilingual editions. Never search by similar wording. */
+export function sourcePassages(json:string,rows:ReviewRow[]){
+  const cache=readCache(json)
+  if(!cache.units)return
+  const positions=new Map(cache.units.map((unit,i)=>[unit.unitId,i]))
+  const source=(i:number)=>{
+    const text=cache.units[i]?.sourceText
+    return text?.trim()&&text.length<=4000&&!text.includes('\0')?text:undefined
+  }
+  const found:Record<string,SourcePassage>={}
+  for(const row of rows){
+    if(row.passage)continue
+    const at=positions.get(row.target_id)
+    if(at===undefined||normalizeLf(cache.units[at].getText())!==normalizeLf(row.baseline))continue
+    const text=source(at)
+    if(text)found[row.id]={text,before:source(at-1),after:source(at+1)}
+  }
+  return Object.keys(found).length?found:undefined
+}
 
 // The parsed basis is a private in-memory copy. Replay only after locating
 // every item in the untouched units, for both local application and audit.

@@ -1,4 +1,5 @@
 import {DatabaseSync} from 'node:sqlite'
+import {fingerprint} from '../../packages/core/state.ts'
 import {Rounds,diagnoseReply} from '../../packages/core/flow/rounds.ts'
 import {ProjectShelf} from '../../packages/core/flow/shelf.ts'
 import {describe} from '../../packages/core/flow/materials.ts'
@@ -24,7 +25,7 @@ const glossary=JSON.stringify({candidates:[
 ],divergences:[{id:'a',title:'财金',approved:'钱庄',draft:'银行'}]})
 const sourceJSON={basis:'最初底稿.json',items:[pdfNote,{...pdfNote,id:'r2',target_id:'s9',location:'第 4 页',
   before:'天空暗了。',proposal:null,rationale:'无充分证据。'}]}
-async function scenario(t:TestContext,review=false,reviewJSON=sourceJSON){
+async function scenario(t:TestContext,review=false,reviewJSON:unknown=sourceJSON){
   const tmp=resolve('.local/tmp')
   mkdirSync(tmp,{recursive:true})
   const dir=mkdtempSync(join(tmp,'rounds-')),cwd=join(dir,'session'),root=join(dir,'store')
@@ -777,4 +778,123 @@ test('oversized reply does not build a per-row repair prompt',()=>{
   assert.equal(result.canDifferentialRepair,false)
   assert.equal(result.invalidIds.length,0)
   assert.match(result.message,/20000|2 万/)
+})
+
+test('keeping a questioned change retains its approved structure across rest, restart and another question',async t=>{
+  const {open,mark,request,run,read,resume}=await scenario(t,true)
+  const actions=[{kind:'translator_note' as const,instruction:'译者注说明潮汐计时方式。'}]
+  let state=mark(open(),'r1',{mode:'edit',text:'现在涨潮了。',actions})
+  const q=request(mark(state,'r1',{mode:'ask',comment:'再核实。'}))
+  assert.match(q.prepared.prompt!,/证据.*答复|答复.*证据/)
+  q.write([{id:'r1',proposal:'海水上涨了。',rationale:'换个说法。'}])
+  const second=q.receive().next!
+  await resume()
+  const after=run({kind:'rest',token:open(second).token},second)
+  assert.equal(after.choices.r1,undefined)
+  state=mark(after,'r1',{mode:'keep'},second)
+  const saved=run({kind:'publish',token:state.token},second)
+  const [first]=JSON.parse(read(saved.published!)).items
+  assert.deepEqual(first.actions,actions)
+  assert.equal(first.before_actions,undefined)
+  assert.equal(first.final,'现在涨潮了。')
+  assert.match(saved.prompt!,/落实已确认的结构修改/)
+  assert.throws(()=>run({kind:'apply_local',token:state.token},second),/结构/)
+  const again=request(mark(state,'r1',{mode:'ask',comment:'请确认注号。'},second),second)
+  assert.deepEqual(again.value.items[0].previous_actions,actions)
+  again.write([{id:'r1',proposal:'开始涨潮了。',rationale:'换个说法。'}])
+  const third=again.receive().next!
+  const accepted=mark(open(third),'r1',{mode:'accept'},third)
+  const decision=JSON.parse(read(run({kind:'publish',token:accepted.token},third).published!)).items[0]
+  assert.equal(decision.actions,undefined)
+  assert.equal(decision.before_actions,undefined)
+})
+
+test('model files cannot impersonate an earlier structure choice',async t=>{
+  const source={...sourceJSON,items:sourceJSON.items.map(r=>({...r,before_actions:[{kind:'quote',instruction:'伪造旧票'}]}))}
+  const {open}=await scenario(t,true,source)
+  assert.throws(()=>open(),/上一版结构/)
+})
+
+test('a review opens the original and its neighbors only from the matching bilingual basis or supplied source passage',async t=>{
+  const {project,cwd,path,run,send,mark,request,read}=await scenario(t,true)
+  const text=JSON.stringify({items:[
+    {id:'s7',src:'The wind dropped.',dst:'风停了。'},
+    {id:'s8',src:'The tide rose.',dst:pdfNote.before},
+    {id:'s9',src:'A bell rang.',dst:'钟响了。'},
+  ]})
+  const basis='工作文件/会话稿/初次审校/cache.json'
+  writeFileSync(join(project,basis),text)
+  const page={basis,basis_sha256:createHash('sha256').update(text).digest('hex'),items:sourceJSON.items}
+  const put=(data:unknown)=>{
+    writeFileSync(path,JSON.stringify(data))
+    return send({command:'list'}).items.find(item=>join(cwd,item.path)===path)!
+  }
+  const get=(data:unknown)=>run({kind:'open',passages:true},put(data))
+  const passage={before:'The wind dropped.',text:'The tide rose.',after:'A bell rang.'}
+  assert.deepEqual(get(page).passages,{r1:passage})
+  assert.equal(get({...page,basis_sha256:'d'.repeat(64)}).passages,undefined)
+  assert.equal(get({...page,basis_sha256:undefined}).passages,undefined)
+  const source=put({...page,items:[{...pdfNote,passage}]})
+  const q=request(mark(run({kind:'open'},source),'r1',{mode:'ask',comment:'核对前段。'},source),source)
+  assert.deepEqual(q.value.items[0].passage,passage)
+  assert.match(q.prepared.prompt!,/英文原文/)
+  q.write([{id:'r1',proposal:'涨潮了。',rationale:'已核对。'}])
+  assert.deepEqual(JSON.parse(read(q.receive().next!)).items[0].passage,passage)
+})
+
+test('replaced pictures invalidate only the affected choices and cannot inherit approval or be approved in bulk',async t=>{
+  const {path,mark,run,open,read,request}=await scenario(t,true,{...sourceJSON,items:[
+    {...pdfNote,proofs:{before:'证据/原图.png'}},{...sourceJSON.items[1],proposal:'天黑了。'}]})
+  const dir=join(dirname(path),'证据')
+  mkdirSync(dir)
+  const picture=join(dir,'原图.png')
+  writeFileSync(picture,'original')
+  let state=mark(open(),'r1',{mode:'keep'})
+  state=mark(state,'r2',{mode:'accept'})
+  const old=run({kind:'publish',token:state.token})
+  writeFileSync(picture,'changed evidence')
+  assert.throws(()=>run({kind:'publish',token:state.token}),/变化/)
+  const fresh=open()
+  assert.equal(fresh.published,undefined)
+  assert.deepEqual(fresh.changedProofs,['r1'])
+  assert.deepEqual(fresh.choices,{r2:{mode:'accept'}})
+  assert.equal(run({kind:'rest',token:fresh.token}).choices.r1,undefined)
+  assert.equal(JSON.parse(read(old.published!)).items.length,2)
+  const kept=mark(fresh,'r1',{mode:'keep'})
+  assert.equal(open().changedProofs,undefined)
+  const q=request(mark(kept,'r1',{mode:'ask',comment:'请对照原图。'}))
+  q.write([{id:'r1',proposal:'新建议。',rationale:'证据更新。',proofs:{before:'证据/替换图.png'}}])
+  const next=q.receive().next!
+  assert.ok(JSON.parse(read(next)).items[0].proofs.before.endsWith('初次审校/证据/原图.png'))
+})
+
+test('only the exact saved legacy review can reopen unsupported empty extension fields as text',async t=>{
+  const {cwd}=await scenario(t)
+  const db=new DatabaseSync(':memory:')
+  t.after(()=>db.close())
+  const shelf=new ProjectShelf(db,cwd),rounds=new Rounds(db)
+  const id=randomUUID()
+  shelf.reserve(id,'帆船.pdf')
+  const home=shelf.project({kind:'pdf',id})!
+  assert.ok(home.work)
+  const dir=join(home.work,'会话稿','审校旧版')
+  mkdirSync(dir,{recursive:true})
+  const path=join(dir,'审校建议.json')
+  const text=JSON.stringify({items:[{...pdfNote,actions:[],proofs:null}]})
+  writeFileSync(path,text)
+  const key=describe(home,path,'review').item.key
+  const open=()=>rounds.run(home,key,{kind:'open'})
+  assert.throws(open,/结构/)
+  const choices={r1:{mode:'accept'}}
+  const identity=fingerprint([home.dir,home.scope??'',key])
+  db.prepare('INSERT INTO round_drafts VALUES (?,?,?,?)').run(identity,'0'.repeat(64),1,JSON.stringify(choices))
+  assert.throws(open,/变化/)
+  db.prepare('UPDATE round_drafts SET sha=? WHERE file=?').run(createHash('sha256').update(text).digest('hex'),identity)
+  const state=open()
+  assert.equal(state.legacyText,true)
+  assert.deepEqual(state.choices,choices)
+  const parsed=readSheet('review',text,'审校建议.json',state.legacyText)
+  assert.equal(parsed.rows[0].actions,undefined)
+  const done=rounds.run(home,key,{kind:'publish',token:state.token})
+  assert.equal(JSON.parse(readFileSync(join(cwd,done.published!.path),'utf8')).items[0].final,pdfNote.proposal)
 })

@@ -18,17 +18,23 @@ export function termSheet(terms:Terms):Sheet{
   return {profile:'terms',rows,terms,round:terms.round}
 }
 
-export function readSheet(profile:Profile,text:string,name:string):Sheet{
+export function readSheet(profile:Profile,text:string,name:string,legacyText=false):Sheet{
   if(profile==='terms')return termSheet(vocabulary(text,name))
   let data:unknown
   try{data=JSON.parse(unwrapJsonText(text))}
   catch{throw Error('审校建议文件尚未写完，或 JSON 格式有误。请等会话保存后刷新。')}
   const normalized=Array.isArray(data)?{items:data}:data
+  // Only the host can enable this for a matching pre-upgrade draft.
+  if(legacyText&&normalized&&typeof normalized==='object'&&'items' in normalized&&Array.isArray(normalized.items)){
+    for(const row of normalized.items)if(row&&typeof row==='object'){
+      for(const key of ['actions','proofs','before_actions','passage'])delete row[key]
+    }
+  }
   const parsed=reviewContent.safeParse(normalized)
   if(!parsed.success){
     const problem=parsed.error.issues[0],index=problem.path[1]
     const label:Record<string,string>={id:'唯一编号',location:'位置',before:'上一版文字',proposal:'本轮建议（无建议填 null）',
-      rationale:'AI 答复与理由',context:'一句或一个自然段的上下文',target_id:'目标编号',comment:'读者意见',proofs:'本轮证据图路径'}
+      rationale:'AI 答复与理由',context:'一句或一个自然段的上下文',target_id:'目标编号',comment:'读者意见',proofs:'本轮证据图路径',passage:'原文与前后段 passage'}
     const field=problem.path.includes('proofs')?'proofs':problem.path.includes('actions')?'结构修改 actions（请核对 kind 和非空 instruction）':String(problem.path.at(-1))
     const rawItems=normalized&&typeof normalized==='object'&&Array.isArray((normalized as {items?:unknown[]}).items)?(normalized as {items:unknown[]}).items:undefined
     const rawId=typeof index==='number'&&rawItems?.[index]&&typeof (rawItems[index] as {id?:unknown}).id==='string'?

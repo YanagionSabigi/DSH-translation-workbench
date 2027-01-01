@@ -119,6 +119,10 @@
                     "kind": {
                       "type": "string",
                       "const": "open"
+                    },
+                    "passages": {
+                      "type": "boolean",
+                      "const": true
                     }
                   },
                   "required": [

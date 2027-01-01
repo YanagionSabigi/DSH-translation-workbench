@@ -15,7 +15,7 @@ const choice=z.discriminatedUnion('mode',[
   z.strictObject({mode:z.literal('ask'),comment:line}),
 ])
 const operation=z.discriminatedUnion('kind',[
-  z.strictObject({kind:z.literal('open')}),
+  z.strictObject({kind:z.literal('open'),passages:z.literal(true).optional()}),
   z.strictObject({kind:z.literal('choose'),token:sha,id:rowId,choice:choice.nullable()}),
   // IDs are assigned by termSheet within this exact edition, never by a model.
   z.strictObject({kind:z.literal('accept_terms'),token:sha,ids:z.array(z.string().regex(/^t[1-9]\d{0,4}$/)).min(1).max(reviewRowLimit)}),
@@ -74,6 +74,9 @@ export type AuditSummary={
 export type RoundState={
   token:string
   choices:Decisions
+  passages?:Record<string,SourcePassage>
+  changedProofs?:string[]
+  legacyText?:true
   waiting?:{output:string,ticket:string,answer?:string,problem?:string,repairPrompt?:string}
   next?:Material
   published?:Material
@@ -88,9 +91,11 @@ export type RoundState={
 export type Profile='terms'|'review'
 
 const text=z.string().max(4000)
+const passage=z.strictObject({before:line.optional(),text:line,after:line.optional()})
+export type SourcePassage=z.infer<typeof passage>
 export const revisionLine=z.object({
   id:rowId, target_id:rowId.optional(), location:line,
-  before:line,proposal:line.nullable(),actions:actions.optional(),proofs:proofs.optional(),context:line,comment:text.default(''),
+  before:line,passage:passage.optional(),before_actions:actions.optional(),proposal:line.nullable(),actions:actions.optional(),proofs:proofs.optional(),context:line,comment:text.default(''),
   evidence:text.default(''),rationale:line,baseline:line.optional(),question:text.default(''),
   turn:z.int().positive().optional(),
 })
@@ -101,7 +106,7 @@ export const reviewContent=z.object({
   basis_sha256:z.string().trim().toLowerCase().regex(/^[0-9a-f]{64}$/).optional().catch(undefined),
 })
 export const answerItem=z.object({
-  id:rowId,proposal:line.nullable(),actions:actions.optional(),proofs:proofs.refine(localProofs).optional(),rationale:line,evidence:text.default(''),
+  id:rowId,proposal:line.nullable(),passage:passage.optional(),actions:actions.optional(),proofs:proofs.refine(localProofs).optional(),rationale:line,evidence:text.default(''),
 })
 export const answerContent=z.object({
   request_id:z.string().min(1).max(100),
@@ -110,7 +115,7 @@ export const answerContent=z.object({
 export type AnswerItem=z.infer<typeof answerItem>
 export type ReviewRow={
   id:string,target_id:string,source:string,location:string,
-  baseline:string,before:string,proposal:string|null,actions?:EditorialAction[],proofs?:ReviewProofs,
+  baseline:string,before:string,passage?:SourcePassage,before_actions?:EditorialAction[],proposal:string|null,actions?:EditorialAction[],proofs?:ReviewProofs,
   context:string,comment:string,evidence:string,rationale:string,question:string,turn:number,
 }
 export function resolved(row:ReviewRow,decision?:Decision){
@@ -129,8 +134,9 @@ export const reviewDecisionLabel={...decisionLabel,keep:'沿用上一版',accept
 export function canAccept(row:ReviewRow){
   return !!row.proposal?.trim()||!!row.actions?.length
 }
-export const bulkEligible=(row:ReviewRow)=>canAccept(row)&&!row.actions?.length
+export const bulkEligible=(row:ReviewRow)=>canAccept(row)&&!row.actions?.length&&!row.before_actions?.length
 export function approvedActions(row:ReviewRow,decision?:SavedDecision){
+  if(decision?.mode==='keep')return row.before_actions
   return decision?.mode==='accept'&&decision.structure?row.actions:decision?.mode==='edit'?decision.actions:undefined
 }
 export const hasStructure=(rows:ReviewRow[],choices:Decisions)=>rows.some(r=>approvedActions(r,choices[r.id])?.length)

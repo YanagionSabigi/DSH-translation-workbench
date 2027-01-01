@@ -27,8 +27,14 @@ export function LayoutSettings({value,change}:{value:Options,change:(value:Optio
             change={mode=>change({...value,modes:{...value.modes,[field]:mode}})}/>
         </label>
       })}
-    </div></div>
+    </div>
+      {value.modes.notePosition==='hybrid'&&<InlineNotes/>}
+    </div>
   </details>
+}
+
+function InlineNotes(){
+  return <small>30 字以内用〔译者注：……〕，超过 30 字放到章末。原注保留原署名。</small>
 }
 
 export function TranslationSettings({value,change,persistent}:{value:TranslationSpecs,change:(value:TranslationSpecs)=>void,persistent:boolean}){
@@ -66,6 +72,7 @@ function checkChoices(key:RulePolicy,layoutOnly=false):Choices{
 }
 function CheckHelp({field,tip,mode,layoutOnly,spacing}:{field:string,tip:string,mode:string,layoutOnly?:boolean,spacing:boolean}){
   const title=(id:string,name:string)=><b>{name}{mode===id?'（当前）':''}</b>
+  if(field==='notePosition'&&mode==='hybrid')return <p>{policies.notePosition.hybrid[1]}</p>
   if(field==='person')return <div className="q-check-explanation">
     <p>{personScope}</p>
     <p>{title('D',policies.person.D[0])}　{nameDecision}</p>
@@ -144,6 +151,7 @@ function RuleGroup({id,value,change,temporary,layoutOnly,spacing}:CheckProps&{id
         })}
         {id==='notes'&&picked.includes('noteMarker')&&(marker==='number'||marker==='bracket')&&
           <div className="q-note-sample" aria-label="注号示例">海岸的潮汐<NoteSample marker={marker}/>随月相变化。</div>}
+        {id==='notes'&&picked.includes('notePosition')&&value.modes.notePosition==='hybrid'&&<InlineNotes/>}
         {id==='notes'&&picked.includes('notePosition')&&value.modes.notePosition==='foot'&&
           <small>纸书用当页脚注。EPUB 使用独立注释块和回链，弹窗效果由阅读器决定。</small>}
       </div>

@@ -2,6 +2,7 @@ import React,{useEffect,useRef,useState} from 'react'
 import {domains,type Domain,type DraftSelection} from '../../contracts/book-draft.ts'
 import type {SessionAccess} from '../../contracts/session.ts'
 import type {Recipe,Resource,Workshop} from '../../contracts/workshop.ts'
+import {useInstallationLock} from '../home/PluginUpdates.tsx'
 import {HomeButton} from '../HomeButton.tsx'
 import {message} from './library.ts'
 import {Mini} from './Materials.tsx'
@@ -99,6 +100,7 @@ export function WorkshopEntry({open}:{open:()=>void}){
 }
 
 export function ModuleWorkshop({session,close}:{session:SessionAccess,close:()=>void}){
+  useInstallationLock(true)
   const {modules,memories,refresh,notice,busy}=useWorkshop(session)
   const [form,set]=useState<Recipe>({name:'',instruction:'',builtins:[],modules:[],memories:[]})
   const [receipt,ack]=useState<Receipt>(),[error,warn]=useState(''),[working,wait]=useState(false)

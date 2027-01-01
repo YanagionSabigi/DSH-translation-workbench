@@ -90,8 +90,8 @@ export function FormulaEditor({library,row,choice,close,save,busy}:{library:Libr
       <div className="v-panel">
         <div className="v-editor-head"><h4>原始 OCR</h4></div>
         <Proof library={library} row={row}/>
-        {row.reason&&<p className="v-warn">{row.reason}</p>}
-        {row.suggestion&&<p>{row.suggestion}</p>}
+        {row.reason&&<p className="v-warn"><ReviewText text={row.reason}/></p>}
+        {row.suggestion&&<p><ReviewText text={row.suggestion}/></p>}
       </div>
       <div className="v-panel">
         <div className="row spread wrapRow v-editor-head"><h4>修改后</h4>

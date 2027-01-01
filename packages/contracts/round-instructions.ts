@@ -5,15 +5,16 @@ import type {AuditSummary,Profile} from './review-round.ts'
 export const code=(s:string)=>'\x60'+s.replace(/[\u0000-\u001f\u007f\u2028\u2029\u202a-\u202e\u2066-\u2069<>\x60]/g,
   c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'))+'\x60'
 export const sanitizeInline=(s:string)=>s.replace(/[\u0000-\u001f\u007f\u2028\u2029\u202a-\u202e\u2066-\u2069<>\x60]/g,' ').replace(/\s+/g,' ').trim()
-export const shortContext='每条保留适量上下文，通常一个完整句子，必要时一个自然段。只把要改的原句放入 before，context 单独保存，不能把旁文一起替换。'
+export const shortContext='每条保留适量上下文，通常一个完整句子，必要时一个自然段。只把要改的原句放入 before，context 单独保存，不能把旁文一起替换。前后都有旁文时，分别用「前段」和「后段」标明出处，在 JSON 字符串中用 \\n 分段。若原书为英文，同时列出逐字核对的英文原文和英文上下文，其他语种保留原语。用 passage 对象，text 抄当前原句或原段，before、after 分别抄前后相邻的原文句或段。不得回译或用页码、文件路径替代。缺一侧就省略该侧，找不到原文时省略 passage 并在 evidence 说明。'
 export const reviewGuide=[
   '## 交回工作台','',
   shortContext+' 上下文须来自对应版本，不能编造。原文证据和模型推断要分清。',
   '在指定工作稿中另存 UTF-8 的 审校建议.json，结构如下。','',
   '\x60\x60\x60json',JSON.stringify({basis:'核对过的项目内底稿相对路径或版次',items:[{
     id:'p12-3',target_id:'s122',location:'第 2 章 · 第 12 页第 3 段',
-    before:'该船于黄昏抵达。',proposal:'该船于黎明抵达。',context:'远处的灯塔仍亮着。',
-    comment:'这里是天亮还是天黑？',evidence:'The ship arrived at dawn.',rationale:'原文 dawn 指黎明，故改为黎明。',
+    before:'该船于黄昏抵达。',proposal:'该船于黎明抵达。',context:'前段：远处的灯塔仍亮着。\n后段：晨雾开始散去。',
+    passage:{before:'The distant lighthouse was still lit.',text:'The ship arrived at dawn.',after:'The mist began to lift.'},
+    comment:'这里是天亮还是天黑？',evidence:'第 12 页第 3 段。',rationale:'原文 dawn 指黎明，故改为黎明。',
   }]},null,2),'\x60\x60\x60','',
   '- basis 填本次实际核对的项目内底稿相对路径。用工具计算该底稿的 SHA-256，填在同层 basis_sha256。不能核实就省略摘要并单独说明，不能用建议文件代替底稿。首轮不填写 baseline、round、turn。填写的 before 必须与底稿完全一致。',
   '- 这是结构示例，请替换为实际材料。id 与 target_id 使用 1 至 96 个英文字母、数字、点、短横线或下划线，分别唯一。底稿是双语缓存时，target_id 必须沿用实际单元编号，before 摘自对应单元的译文。相同位置合并意见，保留不同读者原话。不能定位的意见在报告单列。',
@@ -34,7 +35,7 @@ export function requestPrompt(profile:Profile,round:number,input:string,output:s
     '3. rationale 直接回答我的疑问，说明改动或维持原版的理由。evidence 尽量引用对应原文，没有原文时留空并说明判断依据。即使沿用原文也要解释。无法确定时 proposal 写 null。','',
     ...term?[]:[actionGuide,'结合 previous_actions 复核，逐项返回完整的新建议。省略 actions 表示本轮不再建议结构修改。',''],
     '## 另存答复','',
-    '只写到 '+code(output)+'。按以下结构生成一份纯 UTF-8 JSON（不要在外层包裹 Markdown 代码块围栏），把示例值换成实际编号和内容。','',
+    (term?'只写到 ':'除必要的证据图片可在本次答复旁的「证据」目录另存外，答复 JSON 只写到 ')+code(output)+'。按以下结构生成一份纯 UTF-8 JSON（不要在外层包裹 Markdown 代码块围栏），把示例值换成实际编号和内容。','',
     '\x60\x60\x60json',JSON.stringify({request_id:'沿用请求号',items:[{id:'沿用条目编号',proposal:term?'新译名':'新译句',rationale:'答复与理由',evidence:'原文依据'}]},null,2),'\x60\x60\x60','',
     '回读核对每个编号恰好出现一次，无增删、无重号。每项文本不超过 4000 字符。报告文件位置和数量，等我在工作台选择。'].join('\n')
 }

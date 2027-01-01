@@ -4,7 +4,7 @@ import {basename,extname,join} from 'node:path'
 import {ensure,WorkbenchError} from '../../contracts/index.ts'
 import {textLimit,type Material} from '../../contracts/book-material.ts'
 import {anchoredProofs,localProofs} from '../../contracts/review-actions.ts'
-import {answerContent,answerItem,bulkEligible,canAccept,hasStructure,type AnswerItem,reviewRowLimit,unwrapJsonText,wording,type AuditSummary,type Decisions,type Profile,type RoundOperation,type RoundState} from '../../contracts/review-round.ts'
+import {approvedActions,answerContent,answerItem,bulkEligible,canAccept,hasStructure,type AnswerItem,reviewRowLimit,unwrapJsonText,wording,type AuditSummary,type Decisions,type Profile,type RoundOperation,type RoundState} from '../../contracts/review-round.ts'
 import {applyPrompt,repairReplyPrompt,requestPrompt} from '../../contracts/round-instructions.ts'
 import {readSheet,type Sheet} from '../../contracts/round-sheet.ts'
 import {fingerprint,hash} from '../state.ts'
@@ -12,7 +12,8 @@ import {child} from './shelf.ts'
 import {describe,checkedText,reviewSource,reviewManuscripts,stamp,type ProjectMaterials,type Home,type Local} from './materials.ts'
 import {saveMemory} from './workshop.ts'
 import {glossaryUpdate,issue,nextEdition,publish,reply,type Artifact,type Ticket} from './round-files.ts'
-import {applyDecisionsLocally,auditAppliedRevision,type PublishedDecisionFile} from './apply-audit.ts'
+import {reviewEvidence} from './round-evidence.ts'
+import {sourcePassages,applyDecisionsLocally,auditAppliedRevision,type PublishedDecisionFile} from './apply-audit.ts'
 
 type AuditProof={basisSha:string,candidateSha:string,decisionKey:string,decisionSha:string}
 type Outputs={request?:Ticket,next?:Artifact,published?:Artifact,applied?:Artifact,audit?:AuditSummary,proof?:AuditProof,answer?:string}
@@ -111,9 +112,9 @@ export function diagnoseReply(rawText:string,expectedRequestId:string,choices:De
       for(const issue of parsed.error.issues)if(issue.path[0])invalidFields.add(String(issue.path[0]))
       continue
     }
-    if(profile==='terms'&&(parsed.data.actions||parsed.data.proofs)){
+    if(profile==='terms'&&(parsed.data.actions||parsed.data.proofs||parsed.data.passage)){
       invalid.add(id)
-      invalidFields.add('术语答复不含结构修改 actions 或 proofs')
+      invalidFields.add('术语答复不含结构修改 actions、proofs 或原文段落 passage')
       continue
     }
     validAnswers.set(id,parsed.data)
@@ -215,12 +216,33 @@ export class Rounds{
     const identity=keyOf(home,file)
     const draft=this.db.prepare('SELECT * FROM round_drafts WHERE file=?').get(identity)
     ensure(!draft||draft.sha===sha,'STALE',changed)
-    const choices:Decisions=draft?JSON.parse(String(draft.choices)):{}
+    let sheet:Sheet,legacyText=false
+    try{sheet=readSheet(file.group==='terms'?'terms':'review',text,file.name)}
+    catch(e){
+      // An exact pre-upgrade text draft may have unrelated extension fields.
+      // Never relax validation on a fresh file, a changed digest or a reply.
+      const failure=new WorkbenchError('INPUT',e instanceof Error?e.message:'无法核对该版本。')
+      if(!draft||file.group!=='review')throw failure
+      try{sheet=readSheet('review',text,file.name,true);legacyText=true}catch{throw failure}
+    }
+    const long=sheet.terms?.terms.findIndex(t=>t.truncated)??-1
+    ensure(long===-1,'SIZE','第 '+(long+1)+' 个词条的文字、编号或领域信息超过 4000 字符。这里只显示预览，请缩短该条并另存后刷新。')
+    const externalProof=sheet.profile==='review'&&sheet.rows.some(row=>!localProofs(row.proofs))
+    const priorActions=sheet.profile==='review'&&sheet.rows.some(row=>row.before_actions)
+    if(priorActions||externalProof||sheet.profile==='review'&&sheet.rows.some(row=>row.baseline!==row.before)){
+      const local=this.db.prepare('SELECT sha FROM round_editions WHERE file=?').get(file.key)
+      ensure(local?.sha===sha,'STALE',priorActions?'无法核实上一版结构，请打开工作台保存的原轮次。':externalProof?'请使用本轮「证据」目录下的相对路径。':'无法核实这份审校文件的最初底稿。请让会话对照原句重建第一轮建议。')
+    }
+    const evidence=reviewEvidence(home,file.path,sheet.rows,draft?String(draft.choices):undefined)
+    const {choices,stale}=evidence
+    const version=(rev:number)=>fingerprint(evidence.stamp?[identity,sha,rev,evidence.stamp]:[identity,sha,rev])
     const rev=Number(draft?.rev??0)
-    const token=fingerprint([identity,sha,rev])
+    const token=version(rev)
     const old=this.db.prepare('SELECT data FROM round_outputs WHERE token=?').get(token)
     const out:Outputs=old?JSON.parse(String(old.data)):{}
     const state:RoundState={token,choices}
+    if(legacyText)state.legacyText=true
+    if(stale.size)state.changedProofs=[...stale]
     if(op.kind!=='open')ensure(op.token===token,'STALE',changed)
     const current=(saved:Artifact)=>{
       const local=describe(home,join(home.root,saved.item.path),saved.item.group)
@@ -261,20 +283,18 @@ export class Rounds{
       if(created.item.group==='review')this.db.prepare('INSERT INTO round_editions VALUES (?,?)')
         .run(created.item.key,created.sha)
       if(Object.keys(carry).length)this.db.prepare('INSERT INTO round_drafts VALUES (?,?,?,?)')
-        .run(keyOf(home,created.item),created.sha,0,JSON.stringify(carry))
+        .run(keyOf(home,created.item),created.sha,0,evidence.encode(carry,true))
       store()
     })
-    let sheet:Sheet
-    try{sheet=readSheet(file.group==='terms'?'terms':'review',text,file.name)}
-    catch(e){throw new WorkbenchError('INPUT',e instanceof Error?e.message:'无法核对该版本。')}
-    const long=sheet.terms?.terms.findIndex(t=>t.truncated)??-1
-    ensure(long===-1,'SIZE','第 '+(long+1)+' 个词条的文字、编号或领域信息超过 4000 字符。这里只显示预览，请缩短该条并另存后刷新。')
-    const externalProof=sheet.profile==='review'&&sheet.rows.some(row=>!localProofs(row.proofs))
-    if(externalProof||sheet.profile==='review'&&sheet.rows.some(row=>row.baseline!==row.before)){
-      const local=this.db.prepare('SELECT sha FROM round_editions WHERE file=?').get(file.key)
-      ensure(local?.sha===sha,'STALE',externalProof?'请使用本轮「证据」目录下的相对路径。':'无法核实这份审校文件的最初底稿。请让会话对照原句重建第一轮建议。')
-    }
     if(op.kind==='open'){
+      if(op.passages&&sheet.profile==='review'&&sheet.basis_sha256&&sheet.basis?.toLowerCase().endsWith('.json')&&
+          sheet.rows.some(r=>!r.passage)){
+        try{
+          const basis=reviewManuscripts(home).basis(sheet.basis)
+          if(basis.sha===sheet.basis_sha256)
+            state.passages=sourcePassages(new TextDecoder('utf-8',{fatal:true}).decode(basis.bytes),sheet.rows)
+        }catch{/* No trusted bilingual edition. Leave the supplied evidence visible. */}
+      }
       if(out.request&&!out.next){
         state.waiting=this.buildWaiting(home,sheet.profile,sheet.round,out.request,choices)
       }
@@ -293,6 +313,7 @@ export class Rounds{
         if(op.choice?.mode==='edit'&&op.choice.actions)ensure(sheet.profile==='review','INPUT','术语表不支持结构修改。')
         if(op.choice?.mode==='keep')ensure(row.before,'EMPTY','上一版没有可保留的内容。')
         if(op.choice?.mode==='accept')ensure(canAccept(row),'EMPTY','本项没有可采用的建议。')
+        if(op.choice)stale.delete(op.id)
         const previous=choices[op.id]
         const prior=previous?.mode==='ask'?previous.prior:previous
         if(op.choice?.mode==='ask'&&prior)choices[op.id]={...op.choice,prior}
@@ -309,12 +330,12 @@ export class Rounds{
         ensure(selected.every(row=>!choices[row.id]&&canAccept(row)),'INPUT','只能批量通过尚未处理且有译名的词条。')
         for(const row of selected)choices[row.id]={mode:'accept'}
       }else{
-        for(const r of sheet.rows)if(!choices[r.id]&&bulkEligible(r))choices[r.id]={mode:'accept'}
+        for(const r of sheet.rows)if(!choices[r.id]&&!stale.has(r.id)&&bulkEligible(r))choices[r.id]={mode:'accept'}
       }
-      const data=JSON.stringify(choices)
+      const data=evidence.encode(choices)
       if(data===(draft?.choices??'{}'))return this.run(home,key,{kind:'open'})
       ensure(Buffer.byteLength(data)<=8*1024*1024,'SIZE','本轮意见过多，请分批保存。')
-      const updated=fingerprint([identity,sha,rev+1])
+      const updated=version(rev+1)
       const pending=out.request&&!out.next&&!changedQuestions?out.request:undefined
       this.commit(()=>{
         const written=this.db.prepare('INSERT INTO round_drafts VALUES (?,?,?,?) ON CONFLICT(file) DO UPDATE SET '+
@@ -324,7 +345,7 @@ export class Rounds{
         if(pending)store({request:pending},updated)
       })
       if(pending)return this.run(home,key,{kind:'open'})
-      return {token:updated,choices,previousRequest:!!out.request}
+      return {token:updated,choices,previousRequest:!!out.request,...(stale.size?{changedProofs:[...stale]}:{})}
     }
 
     if(op.kind==='request'){
@@ -363,8 +384,9 @@ export class Rounds{
         const answer=answers.get(r.id)!
         const proof=anchoredProofs(file.path,r.proofs)
         const nextProof=anchoredProofs(request.output,answer.proofs)
-        const before=nextProof?.before??(vote.prior?.mode==='keep'?proof?.before:proof?.proposal??proof?.before)
-        return {...r,before:wording(r,vote),proposal:answer.proposal,actions:answer.actions,question:vote.comment,
+        const before=(vote.prior?.mode==='keep'?proof?.before:proof?.proposal??proof?.before)??nextProof?.before
+        return {...r,before:wording(r,vote),before_actions:approvedActions(r,vote.prior),
+          proposal:answer.proposal,actions:answer.actions,question:vote.comment,passage:r.passage??answer.passage,
           proofs:before||nextProof?.proposal?{before,proposal:nextProof?.proposal}:undefined,
           rationale:answer.rationale,evidence:answer.evidence.trim()?answer.evidence:r.evidence,turn:sheet.round+1}
       })

@@ -111,7 +111,8 @@ function Rows({library:l,file,sheet,open,state,useBasis}:{
   const rows=sheet.rows.filter(r=>{
     const vote=ctx.choices[r.id]
     return ctx.match(r)&&(!query||[r.location,r.before,r.context,r.proposal,r.rationale,r.question,r.comment,r.evidence,
-      ...[...r.actions??[],...approvedActions(r,vote)??[]].flatMap(a=>[a.instruction,actionLabels[a.kind]]),
+      r.passage?.before,r.passage?.text,r.passage?.after,
+      ...[...r.before_actions??[],...r.actions??[],...approvedActions(r,vote)??[]].flatMap(a=>[a.instruction,actionLabels[a.kind]]),
       wording(r,vote),vote?.mode==='ask'?vote.comment:''].some(s=>s?.toLowerCase().includes(query)))
   })
   const current=Math.min(page,Math.max(0,Math.ceil(rows.length/12)-1))
@@ -135,6 +136,8 @@ function Rows({library:l,file,sheet,open,state,useBasis}:{
   }:undefined
   return <>
     <RoundBar ctx={ctx} reset={reset}/>
+    {state.legacyText&&<small role="status">已恢复旧版文字审校。此前未支持的附加字段不参与决定。</small>}
+    {ctx.state?.changedProofs?.length&&<small role="alert">有 {ctx.state.changedProofs.length} 项证据图已变化，请重新核对后逐项决定。</small>}
     {!ctx.distilling&&<>
     {ctx.state?.published&&!ctx.structured&&<RevisionAuditPanel ctx={ctx} useBasis={useBasis}/>}
     <input type="search" disabled={ctx.locked} aria-label="搜索审校建议" value={q} placeholder="搜索原句、位置、意见或答复"
@@ -147,7 +150,8 @@ function Rows({library:l,file,sheet,open,state,useBasis}:{
         <ReviewProgress decided={ctx.decided} total={sheet.rows.length}/>
       </div>
       <b>{row.location}</b>
-      <Comparison before={row.before} after={row.proposal} actions={row.actions}
+      {ctx.state?.changedProofs?.includes(row.id)&&<small role="alert">证据图已变化，之前的决定未套用。</small>}
+      <Comparison before={row.before} after={row.proposal} prior={row.before_actions} actions={row.actions}
         left={<ReviewPicture library={l} owner={file.path} refPath={row.proofs?.before} alt="上一版证据图"/>}
         right={<ReviewPicture library={l} owner={file.path} refPath={row.proofs?.proposal} alt="本轮建议图"/>}/>
       <Dialogue row={row} includeContext/>
@@ -184,8 +188,12 @@ export function ReviewReader({library:l,initial,useBasis}:{library:Library,initi
     set(undefined);show(undefined)
     if(!file||l.loading)return
     const ctl=new AbortController()
-    Promise.all([l.text(file,ctl.signal),l.round(file,{kind:'open'})]).then(([text,state])=>{
-      if(!ctl.signal.aborted)set({key:file.key,sheet:readSheet('review',text,file.name),state})
+    Promise.all([l.text(file,ctl.signal),l.round(file,{kind:'open',passages:true})]).then(([text,state])=>{
+      if(ctl.signal.aborted)return
+      const sheet=readSheet('review',text,file.name,state.legacyText)
+      // Cache excerpts are read-only display data, never replacement text or an approval.
+      if(state.passages)for(const row of sheet.rows)row.passage??=state.passages[row.id]
+      set({key:file.key,sheet,state})
     }).catch(e=>{if(!ctl.signal.aborted)set({key:file.key,error:message(e)})})
     return ()=>ctl.abort()
   },[file?.key,l.text,l.loading,l.round])

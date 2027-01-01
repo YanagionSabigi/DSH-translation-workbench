@@ -9,7 +9,7 @@ import {PdfPreview,SavedZotero,ZoteroPicker} from './ReaderNotes.tsx'
 export type ReviewDraft={source:Exclude<ReviewSource,'issues'>,pdf?:Material,weread?:Material,zotero?:Material,
   reading:string,allNotes:boolean,wereadScope?:WereadScope}
 type Props={library:Library,value:ReviewDraft,change:(v:ReviewDraft)=>void}
-export const fileFeedback=(v:ReviewDraft)=>v.source==='pdf'||v.source==='weread'||v.source==='zotero'
+export const fileFeedback=(source:ReviewDraft['source'])=>source==='pdf'||source==='weread'||source==='zotero'
 export const emptyReview:ReviewDraft={source:'pdf',reading:'',allNotes:false,wereadScope:{kinds:['wave'],colors:['blue']}}
 const previewColors:Record<WereadColor,string>={blue:'#3978a8',yellow:'#c28a00',red:'#bd4040',green:'#32845c',purple:'#8156a3'}
 function StylePreview({kind,color}:{kind:WereadKind,color:WereadColor}){
@@ -54,7 +54,7 @@ export function ReviewPanel({library:l,value:v,change}:Props){
   const scopeErrors=wereadScopeErrors(scope)
   // Checked items append in click order. Only the last pair is previewed, the draft keeps the full scope.
   const previewKind=selectedKinds.at(-1),previewColor=selectedColors.at(-1)
-  const picked=source==='pdf'||source==='weread'||source==='zotero'?v[source]:undefined
+  const picked=fileFeedback(source)?v[source]:undefined
   const items=l.items.filter(item=>item.group==='feedback'&&(source==='zotero'?zoteroSnapshot(item.name):
     source==='pdf'?/\.pdf$/i.test(item.name):!zoteroSnapshot(item.name)&&/\.(?:json|md|txt)$/i.test(item.name)))
   const stale=picked&&!items.some(i=>i.key===picked.key)&&!l.loading

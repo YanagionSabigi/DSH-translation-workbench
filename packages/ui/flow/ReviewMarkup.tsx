@@ -31,7 +31,7 @@ function ReviewFormula({source,expression,display}:{source:string,expression:str
   </>
 }
 
-const bareTex=/^\s*\\(?:d?frac|sqrt|sum|int|lim|prod|begin|binom|text|mathrm|mathbf|operatorname)\b/
+const bareTex=/^\s*\\(?:ce|d?frac|sqrt|sum|int|lim|prod|begin|binom|text|mathrm|mathbf|operatorname)\b/
 // Keep complete TeX expressions atomic when aligning the two editions.
 const reviewUnits=(text:string)=>bareTex.test(text)?[text]:notation(text).flatMap(part=>
   'text' in part?graphemes(part.text):[part.source])

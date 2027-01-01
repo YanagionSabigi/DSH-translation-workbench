@@ -17,7 +17,7 @@ type Buffer={mode?:'edit'|'ask',edit?:string,ask?:string,structure?:boolean,acti
 
 function initialActions(row:ReviewRow,vote?:SavedDecision){
   const picked=vote?.mode==='ask'?vote.prior:vote
-  return approvedActions(row,picked)??(!picked?row.actions:undefined)??[{kind:'quote' as const,instruction:''}]
+  return approvedActions(row,picked)??(!picked?row.actions??row.before_actions:undefined)??[{kind:'quote' as const,instruction:''}]
 }
 
 const AUTO_NEXT_KEY='dwt:round:auto-next'
@@ -176,7 +176,8 @@ export function useRound(l:Library,file:Material|undefined,sheet:Sheet,open:(ite
 
   const asked=Object.values(choices).filter(x=>x.mode==='ask').length
   const decided=Object.keys(choices).length-asked
-  const remaining=sheet.rows.filter(r=>!choices[r.id]&&bulkEligible(r)).length
+  const changedProofs=new Set(state?.changedProofs)
+  const remaining=sheet.rows.filter(r=>!choices[r.id]&&!changedProofs.has(r.id)&&bulkEligible(r)).length
   const structured=hasStructure(sheet.rows,choices)
   function match(row:ReviewRow){
     const choice=choices[row.id]
@@ -321,7 +322,7 @@ export function RoundBar({ctx:c,reset,useFile}:{ctx:Round,reset:()=>void,useFile
       </div>
       {c.structured&&<small>结构修改由会话在副本中落实并核验。</small>}
       {confirm&&!!remaining&&<div className="q-bulk">
-        <small>对整份{terms?'词表':'审校稿'}中尚未处理的 {remaining} 项{terms?'采用':'接受'}本轮建议。保留已有选择和提问。{!terms&&sheet.rows.some(r=>r.actions?.length)?'结构修改需逐项确认。':''}</small>
+        <small>对整份{terms?'词表':'审校稿'}中尚未处理的 {remaining} 项{terms?'采用':'接受'}本轮建议。保留已有选择和提问。{!terms&&sheet.rows.some(r=>r.actions?.length||r.before_actions?.length)?'结构修改需逐项确认。':''}</small>
         <div className="flow-actions"><button onClick={()=>{ask(false);void c.send({kind:'rest',token})}}>{terms?'确认采用':'确认接受'}</button>
           <button className="quiet" onClick={()=>ask(false)}>取消</button></div>
       </div>}
@@ -331,13 +332,13 @@ export function RoundBar({ctx:c,reset,useFile}:{ctx:Round,reset:()=>void,useFile
   </div>
 }
 
-export function Comparison({before,after,first='上一版',last='本轮建议',actions,left,right}:{
-  before:string,after:string|null,first?:string,last?:string,actions?:EditorialAction[],left?:React.ReactNode,right?:React.ReactNode
+export function Comparison({before,after,first='上一版',last='本轮建议',prior,actions,left,right}:{
+  before:string,after:string|null,first?:string,last?:string,prior?:EditorialAction[],actions?:EditorialAction[],left?:React.ReactNode,right?:React.ReactNode
 }){
   const changes=reviewChanges(before,after)
   return <div className="q-compare">
     <div><small>{first}</small>{left}
-      <p>{after===null?<ReviewText text={before}/>:changes('remove',before)}</p></div>
+      <p>{after===null?<ReviewText text={before}/>:changes('remove',before)}</p><ActionList items={prior}/></div>
     <div><small>{last}{after===before?' · 文字未改':''}</small>{right}
       {after===null?(!actions?.length&&<p>暂未给出改法</p>):<p>{changes('add',after)}</p>}
       <ActionList items={actions}/>
@@ -345,13 +346,31 @@ export function Comparison({before,after,first='上一版',last='本轮建议',a
   </div>
 }
 
+// Older reviews often joined the two labelled excerpts with a single space.
+// Split labels only, preserving their locations, unlabelled prose and inline math.
+function contextParagraphs(text:string){
+  const label=/(?:前|后|上|下)(?:一)?(?:段落?|句|文)(?:摘要)?\s*(?:[（(][^（）()\n]*[）)])?\s*[:：]/gu
+  const lead=label.exec(text)
+  if(!lead||!/[前上]/.test(lead[0][0]))return [text]
+  const tail=label.exec(text)
+  if(!tail||!/[后下]/.test(tail[0][0]))return [text]
+  return [text.slice(0,tail.index).trimEnd(),text.slice(tail.index)]
+}
+
 export function Dialogue({row:r,includeContext=false}:{row:ReviewRow,includeContext?:boolean}){
-  const hasRefs=Boolean((includeContext&&r.context)||r.evidence||(r.baseline&&r.baseline!==r.before))
+  const source=includeContext?r.passage:undefined
+  const evidence=r.evidence?.trim()!==source?.text.trim()?r.evidence:''
+  const hasRefs=Boolean(source||(includeContext&&r.context)||evidence||(r.baseline&&r.baseline!==r.before))
   const hasChat=Boolean(r.comment||r.question||r.rationale)
   return <>
     {hasRefs&&<div className="q-ref-group">
-      {includeContext&&r.context&&<div className="q-context"><small>上下文</small><blockquote><ReviewText text={r.context}/></blockquote></div>}
-      {r.evidence&&<div className="q-evidence"><small>原文依据</small><blockquote><ReviewText text={r.evidence}/></blockquote></div>}
+      {includeContext&&r.context&&<div className="q-context"><small>上下文</small>
+        {contextParagraphs(r.context).map((part,i)=><blockquote key={i}><ReviewText text={part}/></blockquote>)}</div>}
+      {source&&<div className="q-source-passage">
+        {([['前段原文',source.before],['原文',source.text],['后段原文',source.after]] as const).map(([label,value])=>
+          value&&<div key={label}><small>{label}</small><blockquote dir="auto"><ReviewText text={value}/></blockquote></div>)}
+      </div>}
+      {evidence&&<div className="q-evidence"><small>原文依据</small><blockquote><ReviewText text={evidence}/></blockquote></div>}
       {r.baseline&&r.baseline!==r.before&&<Speech label="最初底稿" text={r.baseline}/>}
     </div>}
     {hasChat&&<div className="q-chat-group">
@@ -415,7 +434,7 @@ export function ChoiceFields({ctx:c,row:r,onNext}:{ctx:Round,row:ReviewRow,onNex
         onChange={e=>c.input(r.id,{edit:e.target.value})}/></label>
       {structural&&edit!==r.before&&<div><button type="button" className="quiet" onClick={()=>c.input(r.id,{edit:r.before})}>使用上一版文字</button></div>}
       {structural?<StructuralEdits items={local.actions??initialActions(r,vote)} change={actions=>c.input(r.id,{actions})}/>:
-        !!(r.actions?.length||approvedActions(r,vote)?.length)&&<small>只保存文字。要同时编辑结构，请点「修改结构」。</small>}
+        !!(r.before_actions?.length||r.actions?.length||approvedActions(r,vote)?.length)&&<small>只保存文字。要同时编辑结构，请点「修改结构」。</small>}
       <div className="flow-actions q-edit-actions">
         <button type="button" className="primary" disabled={!draft}
           onClick={()=>draft&&void c.choose(r,draft)}>{structural?'保存修改':'保存'+name}</button>

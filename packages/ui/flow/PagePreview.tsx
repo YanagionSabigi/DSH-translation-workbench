@@ -20,11 +20,15 @@ function Sheet({value:v,template,epub,white,article,notes}:Style){
   const number=design?.number==='total'?'17 / 128':design?.number==='dash'?'– 17 –':'17'
   const [title,chapter,paragraph,quote,tail]=template==='mathtranslations'?math:tide
   const showNote=notes.notePosition||notes.noteMarker
+  const hybrid=notes.notePosition==='hybrid'
+  const short=template==='mathtranslations'?'此处讨论平面上的椭圆。':'潮时依地点而异。'
+  const long=template==='mathtranslations'?'这里所说的距离是平面上两点之间的直线距离，改变两个焦点的位置也会改变椭圆的形状。':
+    '海岸的形状、水深和当地风向都会影响潮时，实际观测还需结合当地潮汐表核对。'
   const mark=<NoteSample marker={notes.noteMarker}/>
   const footnote=showNote&&<div className="q-footnote">
-    {notes.notePosition==='chapter'&&<strong>本章注释　</strong>}
+    {(hybrid||notes.notePosition==='chapter')&&<strong>本章注释　</strong>}
     {notes.notePosition==='book'&&<strong>全书注释　</strong>}
-    {mark}　{template==='mathtranslations'?'此处讨论平面上的椭圆。':'潮时依地点而异。'} ↩
+    {mark}　{hybrid?long:short} ↩
   </div>
   const paper=epub?pages.reader:pages[v.paper]
   const spot=palette?.accent??(rose?'#286983':epub?'#426b58':'#252635')
@@ -46,7 +50,7 @@ function Sheet({value:v,template,epub,white,article,notes}:Style){
         {(!epub||!design)&&<div className="q-section-name">{!epub&&article?'一　·　引言':'第一章'}</div>}
         <div className="q-leaf-title" style={{fontSize:v.heading,color:!epub?palette?.ink:undefined,
           borderBottom:epub&&design?'1px solid':undefined,paddingBottom:epub&&design?'.6em':undefined}}>{chapter}</div>
-        <p>{paragraph}</p>
+        <p>{paragraph}{hybrid&&<>〔译者注：{short}〕</>}</p>
         <blockquote style={design?{fontFamily:'inherit',borderColor:spot,
           borderLeft:v.quote==='tint'?'2px solid '+spot:undefined,background:v.quote==='frame'?'transparent':undefined}:
           epub?{fontFamily:fontList.fang.css}:undefined} className={'q-quote-'+v.quote}>{quote}</blockquote>
