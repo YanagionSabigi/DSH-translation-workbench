@@ -148,20 +148,42 @@ function firstPassItem(key:z.ZodType<string>){
     z.strictObject({...restore,kind:z.literal('table'),rows:textAnswer.shape.rows.unwrap(),header:z.boolean().optional()}),
   ])
 }
-export const firstPassAnswer=z.strictObject({
-  request_id:id,items:z.array(firstPassItem(visualId)).min(1).max(visualInventoryLimit),
-})
-export function screenAnswerSchema(requestId:string,ids:string[]){
-  return z.toJSONSchema(z.strictObject({
-    request_id:z.literal(requestId),items:z.array(firstPassItem(boundIds(ids))).length(ids.length)
-      .describe('每个 ID 一次。表格各行等宽。行内项只能还原为行内公式、字形或单行文字。'),
+// A formula already in the manuscript may be verified, never replaced
+// by the screening pass. Only pictures can be transcribed or removed.
+function formulaPassItem(key:z.ZodType<string>){
+  const base={id:key,reason:screened.shape.reason}
+  return z.union([
+    z.strictObject({...base,kind:z.literal('formula'),action:z.literal('keep')}),
+    z.strictObject({...base,kind:z.enum(['formula','uncertain']),action:z.literal('review'),
+      issue:z.enum(['uncertain','suspect','error']).optional()}),
+  ])
+}
+
+// Parsing a mixed batch must not build enum errors listing all picture
+// IDs for every valid formula (or vice versa). Only the exported JSON
+// Schema needs the literal ID lists.
+function matchingIds(ids:string[]){
+  const allowed=new Set(ids)
+  return z.string().refine(value=>allowed.has(value))
+}
+export function firstPassAnswer(images:string[],formulas:string[],bind:(ids:string[])=>z.ZodType<string>=matchingIds){
+  const picture=images.length?firstPassItem(bind(images)):undefined
+  const math=formulas.length?formulaPassItem(bind(formulas)):undefined
+  const item=picture&&math?z.union([math,picture]):picture??math??z.never()
+  return z.strictObject({request_id:id,items:z.array(item).min(1).max(visualInventoryLimit)})
+}
+export function screenAnswerSchema(requestId:string,images:string[],formulas:string[]=[]){
+  const answer=firstPassAnswer(images,formulas,boundIds)
+  return z.toJSONSchema(answer.extend({
+    request_id:z.literal(requestId),items:answer.shape.items.length(images.length+formulas.length)
+      .describe('每个 ID 一次。已有公式仅可确认或交回复核。图片还原的表格各行等宽，行内项仅还原为行内公式、字形或单行文字。'),
   }),{reused:'ref'})
 }
 type WithoutId<T>=T extends unknown?Omit<T,'id'>:never
 export type ScreenFinding=(Omit<z.infer<typeof screened>,'id'>&{action?:never})|
-  WithoutId<z.infer<typeof firstPassAnswer>['items'][number]>
+  WithoutId<z.infer<ReturnType<typeof firstPassAnswer>>['items'][number]>
 export type VisualScreen={requestId:string,directory:string,prompt:string,ids:string[],answerKey?:string,
-  workflow?:'draft-v1',results?:Record<string,ScreenFinding>,firstPass?:true,issues?:Record<string,string>,problem?:string}
+  workflow?:'draft-v1'|'draft-v2',results?:Record<string,ScreenFinding>,firstPass?:true,issues?:Record<string,string>,problem?:string}
 export type ScreenChoice={requestId:string,reason:string,kind:ScreenFinding['kind']}&(
   {mode:'keep'}|{mode:'omit'}|{mode:'restore',candidate:Extract<VisualCandidate,{kind:'text'}>}
 )

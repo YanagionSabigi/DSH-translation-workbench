@@ -1,4 +1,4 @@
 interface:
   display_name: "DSH 翻译工作台"
-  short_description: "接手工作台的书稿与论文任务，核对术语、模板和审校决定后另存交付"
+  short_description: "接手书稿与论文翻译、图片与公式初筛、排版及审校，核验后另存"
   default_prompt: "使用 $dsh-translation-workbench 执行我粘贴的工作台任务，核对版次和范围，按本轮规格另存并验证结果。"

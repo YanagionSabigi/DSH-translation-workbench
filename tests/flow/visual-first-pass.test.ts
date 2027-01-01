@@ -429,3 +429,159 @@ test('a tightly encoded snapshot remains reusable after the model result is over
     assert.deepEqual(JSON.parse(snapshot),JSON.parse(expected))
   }
 })
+
+const scanned={kind:'formula',page:3,asset:{path:'media/scan.png',candidate_tex:'z_1',tex_verified:false}}
+const equation=(text:string,page=4)=>({kind:'formula',page,inline:[{text:'\\['+text+'\\]'}]})
+const checked=(id:string)=>({id,kind:'formula',action:'keep',reason:'已核对原页、渲染和上下文，符号相符。'})
+
+test('first pass checks native scan crops, digital inline and display formulas separately from pictures',async t=>{
+  const p=await setup(t,[main,image(1),scanned,{kind:'paragraph',page:3,inline:[{text:'令 $v_i$ 表示流速。'}]},equation('1+1=3'),equation('u^x')])
+  const sent=p.start(),order=sent.screen!
+  const [img,scan,inline,error,maybe]=order.ids
+  assert.deepEqual(order.ids,sent.rows.map(r=>r.id))
+  const root=join(p.cwd,order.directory)
+  const task=json(join(root,'初筛任务.json'))
+  assert.equal(task.workflow,'draft-v2')
+  assert.deepEqual(task.items.map((r:any)=>r.kind),['image','formula','formula','formula','formula'])
+  assert.equal(task.items[1].page,3)
+  assert.equal(task.items[1].quote,'z_1')
+  assert.equal(task.items[1].syntax,'tex')
+  assert.match(task.items[1].original,/scan\.png$/)
+  assert.equal(task.items[1].original_sha256,task.items[0].original_sha256)
+  assert.match(task.items[1].reason,/OCR/)
+  assert.equal(task.items[2].display,false)
+  assert.equal(task.items[2].original,undefined)
+  assert.match(task.items[2].context,/流速/)
+  assert.equal(task.items[3].display,true)
+  for(const word of ['扫描','电子版','行内','原页','上下文','上下标','内容错误','formula + keep','formula + review'])assert.ok(order.prompt.includes(word),word)
+  const schema=json(join(root,'初筛答复.schema.json'))
+  assert.equal(schema.properties.items.minItems,5)
+  assert.equal(schema.properties.items.maxItems,5)
+  const results=[
+    {id:img,kind:'formula',action:'restore',expression:'x',reason:'误切为图的公式'},
+    checked(scan),checked(inline),
+    {id:error,kind:'formula',action:'review',issue:'error',reason:'原页为 2，识别结果为 3。'},
+    {id:maybe,kind:'formula',action:'review',issue:'uncertain',reason:'指数模糊。'},
+  ]
+  const after=p.send(sent,[...results].reverse())
+  assert.deepEqual(after.choices,{})
+  assert.deepEqual(Object.keys(after.model!),[img,scan,inline])
+  assert.equal(after.model![img].mode,'restore')
+  assert.equal(after.model![scan].mode,'keep')
+  assert.equal(after.progress!.view.filter,'screenPending')
+  assert.deepEqual(after.progress!.items,[])
+  const out=join(p.cwd,after.published!.directory)
+  assert.deepEqual(json(join(out,'初筛记录.json')).items,results)
+  const blocks=json(join(out,'book.json')).chapters[0].blocks
+  assert.equal(blocks[2].asset.candidate_tex,'z_1')
+  assert.equal(blocks[2].asset.tex_verified,false)
+  assert.equal(blocks[4].inline[0].text,'\\[1+1=3\\]')
+  assert.equal(readFileSync(p.source,'utf8'),p.original)
+  await p.resume()
+  const resume=p.open()
+  assert.deepEqual(resume.model,after.model)
+  const undo=p.run({kind:'mark',token:resume.token,id:scan,choice:null})
+  const vote=p.run({kind:'mark',token:undo.token,id:maybe,choice:{mode:'keep'}})
+  assert.deepEqual(p.start(vote).screen!.ids,[scan,error])
+})
+
+test('a formula cannot be removed, altered or mixed with an image action even in a manual answer',async t=>{
+  const p=await setup(t,[main,equation('y'),image(1)])
+  const sent=p.start(),order=sent.screen!
+  const [eq,img]=order.ids
+  assert.equal(order.ids.length,2)
+  const accepted={id:img,kind:'image',action:'keep',reason:'照片'}
+  const read=(...items:unknown[])=>p.run({kind:'readScreen',token:sent.token,reply:JSON.stringify({request_id:order.requestId,items})})
+  for(const fields of [{action:'omit',kind:'decoration'},{kind:'image'},{action:'redraw',kind:'image',note:'重绘'},
+    {action:'restore',expression:'z'},{action:'review',issue:'delete'},{expression:'z'},{approve:true},{issue:'error'}]){
+    assert.throws(()=>read({...checked(eq),...fields},accepted),/初筛/)
+  }
+  assert.throws(()=>read(checked(eq),checked(img)),/初筛/)
+  assert.throws(()=>read({id:eq,kind:'decoration',reason:'误判'},{id:img,kind:'image',reason:'图片'}),/初筛/)
+  assert.throws(()=>read(checked(eq)),/初筛/)
+  assert.deepEqual(p.open().token,sent.token)
+  const saved=read({id:eq,kind:'formula',action:'review',issue:'suspect',reason:'符号与上文不一致'},accepted)
+  assert.deepEqual(Object.keys(saved.model!),[img])
+  assert.deepEqual(saved.choices,{})
+})
+
+test('formula-only screening keeps unrenderable, empty or conflicted entries and human notes in the queue',async t=>{
+  const p=await setup(t,[main,equation('y'),equation('\\notARealMathCommand{1}'),
+    {kind:'formula',page:7,asset:{path:'media/scan.png'}},{...scanned,inline:[{text:'different'}]},equation('a+b'),equation('b+c')])
+  const sent=p.start(),order=sent.screen!
+  assert.equal(order.ids.length,6)
+  assert.doesNotMatch(order.prompt,/image \+ redraw|decoration \+ omit/)
+  const schema=JSON.stringify(json(join(p.cwd,order.directory,'初筛答复.schema.json')))
+  assert.doesNotMatch(schema,/"(?:omit|redraw|restore)"/)
+  const [valid,broken,empty,conflict,noted,manual]=order.ids
+  const view={page:0,filter:'formula' as const,query:'',suspects:false,compare:false}
+  p.save(sent,{view,put:[{id:noted,note:'核对下标',mode:'redraw'}],remove:[],imageNote:'',formulaNote:''})
+  const voted=p.run({kind:'mark',token:sent.token,id:manual,choice:{mode:'edit',expression:'c+b',syntax:'tex'}})
+  const after=p.send(voted,order.ids.map(checked))
+  assert.deepEqual(Object.keys(after.model!),[valid])
+  assert.deepEqual(Object.keys(after.screen!.issues!),[broken,empty,conflict])
+  assert.deepEqual(after.choices,voted.choices)
+  assert.equal(after.progress!.items[0].note,'核对下标')
+  assert.equal(after.progress!.view.filter,'formula')
+  assert.equal(readFileSync(p.source,'utf8'),p.original)
+})
+
+test('a full formula-only Markdown order can be recovered, with no 200-item boundary or rewriting',async t=>{
+  const text=Array.from({length:501},(_,i)=>'流速 $v_{'+i+'}$。').join('\n\n')
+  const p=await setup(t,text),sent=p.start(),order=sent.screen!
+  assert.equal(order.ids.length,501)
+  const stop=p.run({kind:'cancelScreen',token:sent.token})
+  const items=order.ids.map(checked)
+  writeFileSync(join(p.cwd,order.directory,'初筛答复.json'),JSON.stringify({request_id:order.requestId,items}))
+  const archive=p.open().screenArchives![0]
+  assert.equal(archive.count,501)
+  const after=p.run({kind:'recoverScreen',token:stop.token,key:archive.key})
+  assert.equal(Object.keys(after.model!).length,501)
+  assert.equal(readFileSync(p.source,'utf8'),text)
+  assert.equal(readFileSync(join(p.cwd,after.published!.file!.path),'utf8'),text)
+  assert.throws(()=>p.start(after),/没有可初筛/)
+})
+
+test('mixed checklist IDs are bound by the source types, not prefixes, and stale crops fail closed',async t=>{
+  const p=await project(t),dir=join(p.chat,'规格检查'),evidence=join(dir,'证据')
+  mkdirSync(evidence,{recursive:true})
+  const crop=join(evidence,'eq-picture.png')
+  writeFileSync(crop,png)
+  const list={inventory:'all',items:[
+    {id:'img-equation',kind:'formula',page:2,quote:'x+1',display:false,reason:'检查符号'},
+    {id:'eq-picture',kind:'image',page:3,display:true,reason:'插图'},
+  ]}
+  writeFileSync(join(dir,'核查清单.json'),JSON.stringify(list))
+  const key=p.send({command:'visual_sources'}).items.find(i=>i.group==='issues')!.key
+  const run=(operation:VisualOperation)=>p.send({command:'visual',key,operation})
+  const start=run({kind:'screen',token:run({kind:'open'}).token}),order=start.screen!
+  const keep={id:'eq-picture',kind:'image',action:'keep',reason:'原图清晰'}
+  const read=(items:unknown[])=>run({kind:'readScreen',token:start.token,reply:JSON.stringify({request_id:order.requestId,items})})
+  assert.throws(()=>read([checked('eq-picture'),{...keep,id:'img-equation'}]),/初筛/)
+  const valid=[checked('img-equation'),keep]
+  writeFileSync(crop,Buffer.concat([png,Buffer.from('changed')]))
+  assert.throws(()=>read(valid),/变化|重新|刷新/)
+  writeFileSync(crop,png)
+  const result=read(valid)
+  assert.equal(result.model!['img-equation'].kind,'formula')
+  assert.equal(result.model!['eq-picture'].kind,'image')
+  assert.equal(result.published!.file,undefined)
+  assert.deepEqual(json(join(dir,'核查清单.json')),list)
+})
+
+test('a v1 order from a mixed book remains image-only after an upgrade',async t=>{
+  const p=await setup(t,[main,image(1),equation('x')])
+  const sent=p.start(),order=sent.screen!,old='88888888-1111-4111-8111-111111111111'
+  const stop=p.run({kind:'cancelScreen',token:sent.token})
+  const task=json(join(p.cwd,order.directory,'初筛任务.json'))
+  const {kind,...imageOnly}=task.items[0]
+  const dir=join(p.chat,'图文初筛-'+old.replaceAll('-','').slice(0,16))
+  mkdirSync(dir)
+  writeFileSync(join(dir,'初筛任务.json'),JSON.stringify({...task,request_id:old,workflow:'draft-v1',items:[imageOnly]},null,2)+'\n')
+  writeFileSync(join(dir,'初筛答复.json'),JSON.stringify({request_id:old,items:[{id:imageOnly.id,kind:'image',action:'keep',reason:'已核对照片'}]}))
+  const archive=p.open().screenArchives![0]
+  assert.equal(archive.count,1)
+  const after=p.run({kind:'recoverScreen',token:stop.token,key:archive.key})
+  assert.deepEqual(Object.keys(after.model!),[imageOnly.id])
+  assert.deepEqual(p.start(after).screen!.ids,[sent.rows[1].id])
+})

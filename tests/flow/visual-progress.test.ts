@@ -171,24 +171,24 @@ test('answer schema and prompt bind the request ID, only the requested modes and
   assert.equal(p.send({command:'list'}).items.some(row=>row.name==='图文答复.schema.json'),false)
 })
 
-test('model screening is bounded to unresolved image evidence and never approves or replaces content',async t=>{
+test('label-only screening covers images and formulas without approving or replacing content',async t=>{
   const p=await manuscript(t,7),before=readFileSync(p.source),start=p.open()
   const marked=p.run({kind:'mark',token:start.token,choice:{mode:'keep'},id:start.rows[0].id})
   const send=p.run({kind:'screen',token:marked.token}),order=send.screen!
-  assert.equal(order.ids.length,6)
-  assert.deepEqual(order.ids,start.rows.slice(1,7).map(t=>t.id))
+  assert.equal(order.ids.length,7)
+  assert.deepEqual(order.ids,start.rows.slice(1).map(t=>t.id))
   assert.equal(send.current,undefined)
   assert.match(order.prompt,/MinerU/)
   assert.match(order.prompt,/位图/)
   assert.match(order.prompt,/初筛答复\.schema\.json/)
   const dir=join(p.cwd,order.directory),path=join(dir,'初筛答复.json')
   const task=json(join(dir,'初筛任务.json'))
-  assert.equal(task.items.length,6)
+  assert.equal(task.items.length,7)
   assert.equal(task.request_id,order.requestId)
   assert.equal(json(join(dir,'初筛答复.schema.json')).properties.request_id.const,order.requestId)
   const signal=()=>p.send({command:'visual_signal',key:p.key,token:send.token,requestId:order.requestId})
   assert.deepEqual(signal(),{})
-  const kinds=['formula','table','text','image','decoration','uncertain']
+  const kinds=['formula','table','text','image','decoration','uncertain','formula']
   const items=order.ids.map((id,i)=>({id,kind:kinds[i],reason:'依据 '+i}))
   const read=()=>p.run({kind:'readScreen',token:send.token})
   for(const bad of [
@@ -220,7 +220,7 @@ test('manually selected screen JSON is bound to the active task, full ID set and
   const p=await manuscript(t,5),send=p.run({kind:'screen',token:p.open().token}),order=send.screen!
   const task=join(p.cwd,order.directory,'初筛任务.json'),original=readFileSync(task)
   const read=(reply:string)=>p.run({kind:'readScreen',token:send.token,reply})
-  const data={request_id:order.requestId,items:order.ids.map(id=>({id,kind:'image',reason:'正文插图'}))}
+  const data={request_id:order.requestId,items:send.rows.map(({id,kind})=>({id,kind,reason:'核对原页'}))}
   assert.throws(()=>read('{}'),/格式/)
   assert.throws(()=>read(JSON.stringify({...data,items:data.items.slice(1)})),/全部 ID/)
   const reply=JSON.stringify(data)
@@ -244,7 +244,7 @@ test('a matching initial screen can be recovered after reissuing, without changi
   assert.equal(pending.screenArchives,undefined)
   const dir=join(p.cwd,order.directory),answer=join(dir,'初筛答复.json'),task=join(dir,'初筛任务.json')
   const data=json(task),original=readFileSync(task)
-  const items=order.ids.map(id=>({id,kind:'decoration',reason:'重复的页眉'}))
+  const items=order.ids.map(id=>({id,kind:id===start.rows.at(-1)!.id?'formula':'decoration',reason:'核对原页'}))
   const write=(v:unknown)=>writeFileSync(answer,JSON.stringify(v))
   for(const bad of [{request_id:pending.screen!.requestId,items},{request_id:order.requestId,items:items.slice(1)},
     {request_id:order.requestId,items:items.map(v=>({...v,approve:true}))}]){
@@ -260,7 +260,7 @@ test('a matching initial screen can be recovered after reissuing, without changi
   writeFileSync(task,original)
   await p.resume()
   const opened=p.open(),match=opened.screenArchives![0]
-  assert.equal(match.count,6)
+  assert.equal(match.count,7)
   assert.equal(opened.screen!.results,undefined)
   assert.equal(opened.screen!.requestId,pending.screen!.requestId)
   assert.throws(()=>p.run({kind:'readScreen',token:opened.token}),/初筛答复/)
@@ -281,7 +281,7 @@ test('decoration removal is explicit, limited to classified and unclaimed images
   const p=await manuscript(t,6),before=readFileSync(p.source)
   const sent=p.run({kind:'screen',token:p.open().token}),order=sent.screen!
   const [a,b,c,d,e,f]=order.ids,path=join(p.cwd,order.directory,'初筛答复.json')
-  const items=order.ids.map((id,i)=>({id,kind:i<4?'decoration':i===4?'uncertain':'image',reason:'逐页检查'}))
+  const items=order.ids.map((id,i)=>({id,kind:i<4?'decoration':i===4?'uncertain':i===5?'image':'formula',reason:'逐页检查'}))
   assert.match(order.prompt,/污渍/)
   assert.match(order.prompt,/页眉/)
   assert.match(order.prompt,/副本/)

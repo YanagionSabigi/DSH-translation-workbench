@@ -33,6 +33,8 @@ const activity:Record<Mutation['kind']|'layout',string>={
 const defaultSelection=(row:VisualRow):Selection=>({note:'',mode:row.kind==='image'?'auto':'redraw'})
 const rowEditable=(item:VisualRow,v?:VisualChoice)=>!v&&!item.editIssue&&(!!item.original||item.kind==='formula'&&!!item.quote.trim())
 
+const flagged=(row:VisualRow,screen?:VisualState['screen'])=>row.suspect||!!screen?.issues?.[row.id]||screen?.results?.[row.id]?.action==='review'
+
 export function VisualReview(props:Props){
   const {library:l,initial,select,version,prepare}=props
   const [files,list]=useState<Material[]>([]),[chosen,choose]=useState<Material>()
@@ -108,9 +110,9 @@ export function VisualReview(props:Props){
   </div>
 }
 
-type CardProps={task?:VisualTask,model?:ScreenChoice,issue?:string,finding?:ScreenFinding,decision?:NonNullable<VisualState['translations']>[string],undoTranslation:()=>void,library:Library,row:VisualRow,value?:VisualChoice,busy:boolean,selected?:Selection,
+type CardProps={suspect:boolean,task?:VisualTask,model?:ScreenChoice,issue?:string,finding?:ScreenFinding,decision?:NonNullable<VisualState['translations']>[string],undoTranslation:()=>void,library:Library,row:VisualRow,value?:VisualChoice,busy:boolean,selected?:Selection,
   select:(v?:Selection)=>void,edit:()=>void,mark:(choice:{mode:'keep'|'omit'}|null)=>void,upload:(key:string)=>void}
-function Item({library,row,model,task,issue,finding,decision,undoTranslation,value,busy,selected,select,edit,mark,upload}:CardProps){
+function Item({library,row,suspect,model,task,issue,finding,decision,undoTranslation,value,busy,selected,select,edit,mark,upload}:CardProps){
   const image=row.kind==='image'
   const [removing,askRemove]=useState(false)
   const active=selected!==undefined
@@ -123,13 +125,13 @@ function Item({library,row,model,task,issue,finding,decision,undoTranslation,val
   return <article className={'v-card v-item '+(image?'v-image':'v-math')+status} data-visual-id={row.id}>
     <div className="v-heading">
       <SourceLine row={row}/>
-      <span className={'v-badge '+(decisionMode==='omit'||!decisionMode&&row.suspect?'v-suspect':decisionMode?'v-done':'')}>
-        {redo?'已打回':value?labels[value.mode]:model?modelLabels[model.mode]:active||requested?'待修改':row.suspect?'可疑':'待审'}
+      <span className={'v-badge '+(decisionMode==='omit'||!decisionMode&&suspect?'v-suspect':decisionMode?'v-done':'')}>
+        {redo?'已打回':value?labels[value.mode]:model?modelLabels[model.mode]:active||requested?'待修改':suspect?'可疑':'待审'}
       </span>
     </div>
     <Proof library={library} row={row} manual={value?.mode==='edit'?value:undefined} candidate={value?.mode==='accepted'?value.candidate:model?.mode==='restore'?model.candidate:undefined}/>
     {model?<div className="v-screen-label"><span><ReviewText text={evidenceText(model.reason)??''}/></span></div>:
-      !value&&finding&&<ScreenLabel finding={finding}/>}
+      !value&&finding&&<ScreenLabel finding={finding} formula={!image}/>}
     {!value&&issue&&<p className="v-warn">{issue}</p>}
     <Translation {...{row,decision,busy}} translate={undoTranslation}/>
     {changed&&<details><summary>查看原始 OCR</summary><Proof library={library} row={row}/></details>}
@@ -220,7 +222,6 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
     returnTo.current=undefined
   },[editor,data.token])
   const backToTop=()=>top.current?.scrollIntoView({block:'start'})
-  function reset(){progress.view(startView)}
   function toggle(next:boolean,filter:typeof kind='all'){
     progress.view({...startView,filter,compare:next,anchor:undefined});warn('');notify('');show(undefined)
   }
@@ -273,7 +274,6 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
       if(automatic)show(undefined)
       if(op.kind==='screen'){
         fill(result.screen!.prompt)
-        if(diff||['screenPending','model','mathImage','restore','decoration','realImage','uncertain'].includes(kind))reset()
         return
       }
       if((op.kind==='readScreen'||op.kind==='recoverScreen')&&result.screen?.firstPass){
@@ -287,7 +287,7 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
         notify(result.token===data.token?'已重新读取，本轮结果没有变化。':'已重新读取，请复核更新后的候选。')
       if(op.kind==='mark'||op.kind==='decide'||op.kind==='translation'){
         if(op.kind==='mark'&&!op.choice&&model?.[op.id]){
-          const next=rows.filter(r=>r.kind==='image'&&!result.choices[r.id]&&!result.model?.[r.id])
+          const next=rows.filter(r=>!result.choices[r.id]&&!result.model?.[r.id])
           const page=Math.floor(next.findIndex(r=>r.id===op.id)/pageSize)
           returnTo.current=op.id
           progress.view({...startView,filter:'screenPending',page,anchor:op.id})
@@ -322,10 +322,9 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
   }
   const searchText=query.trim().toLocaleLowerCase()
   const filtered=useMemo(()=>rows.filter(r=>
-    (!suspects||r.suspect)&&(kind==='all'||kind===r.kind||kind==='selected'&&r.id in selected||
-      kind==='unreviewed'&&!choices[r.id]&&!model?.[r.id]||
-      kind==='screenPending'&&r.kind==='image'&&!choices[r.id]&&!model?.[r.id]||
-      kind==='model'&&model?.[r.id]||kind===screenGroup(screen?.results?.[r.id]))&&
+    (!suspects||flagged(r,screen))&&(kind==='all'||kind===r.kind||kind==='selected'&&r.id in selected||
+      (kind==='unreviewed'||kind==='screenPending')&&!choices[r.id]&&!model?.[r.id]||
+      kind==='model'&&model?.[r.id]||r.kind==='image'&&kind===screenGroup(screen?.results?.[r.id]))&&
     (!searchText||[r.id,r.caption,r.quote,r.location,r.reason,r.page,r.current_translation,r.previous_translation,
       model?.[r.id]?.reason,screen?.results?.[r.id]?.reason].join(' ').toLocaleLowerCase().includes(searchText))),
     [rows,suspects,kind,selected,searchText,choices,model,screen])
@@ -338,7 +337,6 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
     backToTop()
   }
   const remaining=rows.filter(r=>!choices[r.id]&&!model?.[r.id]).length
-  const pendingImages=rows.filter(r=>r.kind==='image'&&!choices[r.id]&&!model?.[r.id]).length
   const hasModel=!!Object.keys(model??{}).length
   const slice=<T,>(items:T[])=>items.slice(at*pageSize,(at+1)*pageSize)
   const visible=slice(filtered)
@@ -346,7 +344,8 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
   const graphics=[...Object.values(choices),...Object.values(model??{})].filter(c=>c.mode!=='keep').length
   const changed=approvedTranslations+graphics
   const images=rows.filter(r=>r.kind==='image').length
-  const issueCount=rows.filter(r=>r.suspect).length
+  const issueCount=rows.filter(r=>flagged(r,screen)).length
+  const screenFormulas=useMemo(()=>screen?.ids.filter(id=>catalog.get(id)?.kind==='formula').length??0,[catalog,screen])
   const selectedImages=Object.keys(selected).filter(id=>catalog.get(id)?.kind==='image').length
   const outside=count-visible.filter(r=>r.id in selected).length
   const copy=data.coverage==='structure'||data.coverage==='markdown'
@@ -367,7 +366,7 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
       }}>继续审核 {remaining} 项</button>}
       {current?.status==='compare'&&current.requestId?.startsWith('user-upload-')!==true&&
         <button type="button" disabled={busy||!!reject||!!l.progress} onClick={()=>void act({kind:'receive'})}>重新读取本轮结果</button>}
-      {!blocked&&(!screen||screen.results)&&rows.some(r=>r.kind==='image'&&!model?.[r.id]&&rowEditable(r,choices[r.id]))&&
+      {!blocked&&(!screen||screen.results)&&rows.some(r=>!model?.[r.id]&&!choices[r.id]&&(r.kind==='formula'||rowEditable(r)))&&
         <button type="button" disabled={locked} onClick={()=>void act({kind:'screen'})}>{screen?'重新初筛':'模型初筛'}</button>}
       {rows.length>0&&<>
         {progress.error?<>
@@ -453,7 +452,7 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
           decide={(vote,note)=>void act({kind:'decide',id:task.id,vote,note})}/>)}
       </div>:<>
         {blocked&&!waiting&&<small>当前仅供对照。请在「前后对比」中完成本轮决定。</small>}
-        {screen?.firstPass&&<FirstPass order={screen} model={model} pending={pendingImages} disabled={locked}
+        {screen?.firstPass&&<FirstPass order={screen} model={model} pending={remaining} disabled={locked}
           filter={kind} pick={filter=>{toggle(false,filter);backToTop()}}/>}
         <div className="v-filters">
           <div className="v-switch" role="group" aria-label="图文范围">
@@ -468,7 +467,7 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
             <option value="unreviewed">仅看未审</option>
             {(screen?.firstPass||kind==='screenPending')&&<option value="screenPending">待我处理</option>}
             {(hasModel||kind==='model')&&<option value="model">模型已处理</option>}
-            {screen?.results&&<>
+            {screen?.results&&screenFormulas<screen.ids.length&&<>
               <option value="mathImage">疑似公式</option><option value="restore">表格与文字</option>
               <option value="realImage">初筛为图片</option><option value="decoration">页饰与污渍</option>
               <option value="uncertain">待判断</option>
@@ -484,7 +483,7 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
         </div>)}
         {!blocked&&data.screenFrom&&<button type="button" disabled={locked}
           onClick={()=>void moreScreens()}>继续查找同版初筛答复</button>}
-        {screen&&!screen.firstPass&&!blocked&&<ScreenPanel order={screen} busy={locked} eligible={filtered.filter(r=>!model?.[r.id]&&rowEditable(r,choices[r.id]))}
+        {screen&&!screen.firstPass&&!blocked&&<ScreenPanel order={screen} formulas={screenFormulas} busy={locked} eligible={filtered.filter(r=>r.kind==='image'&&!model?.[r.id]&&rowEditable(r,choices[r.id]))}
           allowFile={failedScreen===screen.requestId} loadFile={loadFile} omit={ids=>void act({kind:'omitDecorations',ids})}
           selected={selected} select={chooseItems} fill={()=>fill(screen.prompt)}
           read={()=>void act({kind:'readScreen'})} cancel={()=>void act({kind:'cancelScreen'})}/>}
@@ -503,15 +502,15 @@ function VisualSheet({library:l,initial,useBasis,onCopy,reload}:{
           <button type="button" className="primary" disabled={!count||busy} onClick={()=>void act({kind:'submit'})}>生成修改提示词</button>
         </div>}
         {total?<div className="v-grid">
-          {visible.map(row=><Item key={row.id} row={row} task={tasks.get(row.id)} library={l} finding={screen?.results?.[row.id]} value={choices[row.id]} selected={selected[row.id]}
+          {visible.map(row=><Item key={row.id} row={row} suspect={flagged(row,screen)} task={tasks.get(row.id)} library={l} finding={screen?.results?.[row.id]} value={choices[row.id]} selected={selected[row.id]}
             model={model?.[row.id]} issue={screen?.issues?.[row.id]}
             decision={data.translations?.[row.id]} undoTranslation={()=>void act({kind:'translation',id:row.id,vote:null})}
             busy={busy||blocked||!!l.progress} edit={()=>{returnTo.current=row.id;edit(row);backToTop()}}
             mark={choice=>void act({kind:'mark',id:row.id,choice})}
             upload={key=>void act({kind:'upload',id:row.id,key})}
             select={value=>{const next={...selected};if(value===undefined)delete next[row.id];else next[row.id]=value;chooseItems(next,row.id)}}/>)}
-        </div>:<div className="v-empty"><b>{kind==='screenPending'&&!pendingImages?screen?.problem?'请核对未能写入副本的图文':'图片已全部处理':rows.length?'当前条件下没有匹配项':'此稿没有识别出图片或公式'}</b>
-          {rows.length?<button type="button" onClick={reset}>清除筛选</button>:
+        </div>:<div className="v-empty"><b>{kind==='screenPending'&&!remaining?screen?.problem?'请核对未能写入副本的图文':'图文已全部处理':rows.length?'当前条件下没有匹配项':'此稿没有识别出图片或公式'}</b>
+          {rows.length?<button type="button" onClick={()=>toggle(false)}>清除筛选</button>:
             <p>试试其他版本。若书中仍有图或公式，可用「生成全书清单」逐页核对。</p>}</div>}
       </>}
       <Pager total={total} index={at} pageSize={pageSize} go={go} disabled={locked} label="图文页码"/>

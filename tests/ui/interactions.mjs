@@ -347,9 +347,22 @@ test('Mathemagic and Rose Pine remember their own paper and per-kind manual sett
 test('translation steps open the existing panels and keep the project selection',async t=>{
   const {page,label,click,chat}=await start(t,{width:430})
   const task=label('翻译任务')
+  const steps=task.locator('optgroup[label="分步与返工"] option')
+  assert.deepEqual((await steps.allTextContents()).slice(0,4),[
+    '第 1 步 · 只提取术语表','审校术语表','审校图片与公式','第 2 步 · 采用词表并继续翻译',
+  ])
+  await task.selectOption('terms')
+  await chat.fill('保留这份未发送的草稿')
+  for(const [option,heading] of [['审校术语表','术语表'],['审校图片与公式','图片与公式']]){
+    await task.selectOption({label:option})
+    await page.getByRole('heading',{name:heading,exact:true}).waitFor()
+    await click('返回任务')
+    assert.equal(await task.inputValue(),'terms')
+    assert.equal(await chat.inputValue(),'保留这份未发送的草稿')
+  }
+  await chat.fill('')
   for(const [id,title,tab] of [['checks','第 4 步 · 微调规格','规格检查'],['layout','第 5 步 · 排版出书','排版'],['review','第 6 步 · 审校返工','审校']]){
-    const steps=task.locator('optgroup[label="分步与返工"] option')
-    assert.equal(await steps.count(),6)
+    assert.equal(await steps.count(),8)
     assert.equal(await task.locator('option[value="'+id+'"]').innerText(),title)
     await task.selectOption(id)
     assert.equal(await page.locator('.q-tabs button[aria-pressed=true]').innerText(),tab)

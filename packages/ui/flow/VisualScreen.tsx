@@ -23,9 +23,12 @@ export function screenGroup(finding?:ScreenFinding){
   }
 }
 
-export function ScreenLabel({finding}:{finding:ScreenFinding}){
+const issueLabels={uncertain:'待核实',suspect:'公式可疑',error:'公式有误'}
+export function ScreenLabel({finding,formula}:{finding:ScreenFinding,formula:boolean}){
   const reason=evidenceText(finding.reason)
-  return <div className="v-screen-label"><b>{finding.action==='redraw'?'建议重绘':finding.action==='review'?'请复核':names[finding.kind]}</b>{reason&&<span><ReviewText text={reason}/></span>}</div>
+  const title=formula?('issue' in finding&&finding.issue?issueLabels[finding.issue]:'请复核'):
+    finding.action==='redraw'?'建议重绘':finding.action==='review'?'请复核':names[finding.kind]
+  return <div className="v-screen-label"><b>{title}</b>{reason&&<span><ReviewText text={reason}/></span>}</div>
 }
 
 type PassFilter='screenPending'|'model'|'all'
@@ -52,17 +55,19 @@ export function FirstPass({order,model,pending,disabled,filter,pick}:{
 }
 
 type Props={
-  order:VisualScreen,busy:boolean,selected:Record<string,Selection>,eligible:VisualRow[],
+  order:VisualScreen,formulas:number,busy:boolean,selected:Record<string,Selection>,eligible:VisualRow[],
   fill:()=>void,read:()=>void,cancel:()=>void,select:(next:Record<string,Selection>)=>void,
   allowFile:boolean,loadFile:(file:File)=>void,omit:(ids:string[])=>void,
 }
 
-export function ScreenPanel({order,busy,eligible,selected,fill,read,cancel,select,allowFile,loadFile,omit}:Props){
+export function ScreenPanel({order,formulas,busy,eligible,selected,fill,read,cancel,select,allowFile,loadFile,omit}:Props){
   const picker=useRef<HTMLInputElement>(null)
   const [confirm,ask]=useState<string>()
   const {results}=order
   if(!results)return <div className="v-notice">
-    <div><b>等待初筛 · {order.ids.length} 项</b><small>请求 {order.requestId.slice(0,8)}</small>
+    <div><b>等待初筛 · {order.ids.length} 项</b>
+      {formulas>0&&<small>{order.ids.length>formulas?'图片 '+(order.ids.length-formulas)+'　':''}公式 {formulas}</small>}
+      <small>请求 {order.requestId.slice(0,8)}</small>
       <details><summary>查看输出位置</summary><small>{order.directory}/初筛答复.json</small></details>
     </div>
     <div className="v-actions">
@@ -99,7 +104,7 @@ export function ScreenPanel({order,busy,eligible,selected,fill,read,cancel,selec
   return <div className="v-screen">
     <small>这份答复只有分类。要生成正文副本，请重新初筛。</small>
     <small>初筛 {order.ids.length} 项　{(Object.keys(names) as ScreenFinding['kind'][]).filter(k=>count(k))
-      .map(k=>names[k]+' '+count(k)).join(' · ')}</small>
+      .map(k=>(k==='formula'&&formulas?'公式类':names[k])+' '+count(k)).join(' · ')}</small>
     <div className="v-actions">
       {add('mathImage','疑似公式')}
       {add('restore','表格与文字')}

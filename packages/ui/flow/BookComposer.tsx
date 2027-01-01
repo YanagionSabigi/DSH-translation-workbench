@@ -301,7 +301,13 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
     }catch{/* Session-only settings. */}
   }
   function task(s:Stage){status();inspectInventory(undefined);choose(s);view('tasks');library.clear()}
-  function switchTask(next:Stage,fromMenu=false){
+  function openReview(target:'lexicon'|'visuals'){
+    if(target==='lexicon')inspect(lexicon)
+    view(target)
+  }
+  function switchTask(next:Stage|'lexicon'|'visuals',fromMenu=false){
+    // These shortcuts must leave the selected translation stage and draft intact.
+    if(next==='lexicon'||next==='visuals')return openReview(next)
     task(next==='layout'&&failure&&!basis?'repair':next)
     if(fromMenu&&(next==='layout'||next==='checks'||next==='review')){
       // The translation selector unmounts. Transfer keyboard focus to the destination.
@@ -453,8 +459,8 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
       <b>会话任务</b>
       <div className="row q-shortcuts">
         <button className="quiet" disabled={lock} onClick={()=>view('versions')}><Mini name="history"/>历史版本</button>
-        {!layoutOnly&&<button className="quiet" disabled={lock} onClick={()=>{inspect(lexicon);view('lexicon')}}><Mini name="glossary"/>术语表</button>}
-        <button className="quiet" disabled={lock} onClick={()=>view('visuals')}><Mini name="visual"/>图片与公式</button>
+        {!layoutOnly&&<button className="quiet" disabled={lock} onClick={()=>openReview('lexicon')}><Mini name="glossary"/>术语表</button>}
+        <button className="quiet" disabled={lock} onClick={()=>openReview('visuals')}><Mini name="visual"/>图片与公式</button>
       </div>
     </div>
     <div className={layoutOnly?'q-tabs q-layout-tabs':'q-tabs'} role="group" aria-label="会话任务">
@@ -505,13 +511,15 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
       </div>:basis&&stage!=='repair'&&chip('底稿',basis,()=>setRef('basis',undefined))}
       {lexicon&&withGlossary&&stage!=='resume'&&chip('参考词表',lexicon,()=>setRef('lexicon',undefined))}
       {cover&&needsOutput(stage)&&chip('封面',cover,()=>setRef('cover',undefined))}
-      {group==='quick'&&<label>翻译任务<select aria-label="翻译任务" value={stage} onChange={e=>switchTask(e.target.value as Stage,true)}>
+      {group==='quick'&&<label>翻译任务<select aria-label="翻译任务" value={stage} onChange={e=>switchTask(e.target.value as Stage|'lexicon'|'visuals',true)}>
         <optgroup label="一键直达">
           {(range||stage==='trial')&&<option value="trial">选页试译（快速看几页排版效果）</option>}
           <option value="quick">整书翻译（一次性做完）</option>
         </optgroup>
         <optgroup label="分步与返工">
           <option value="terms">第 1 步 · 只提取术语表</option>
+          <option value="lexicon">审校术语表</option>
+          <option value="visuals">审校图片与公式</option>
           <option value="resume">第 2 步 · 采用词表并继续翻译</option>
           <option value="polish">第 3 步 · 润色校对（生成逐句建议）</option>
           <option value="checks">第 4 步 · 微调规格</option>
@@ -528,7 +536,7 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
         </select></label>
         <div className="row spread wrapRow">
           <small>{lexicon?(verifiedSelection?'已绑定人工修订词表':'已选作参考词表'):termFiles.length?'可从上方下拉选择一份项目词表':'尚无项目词表，可先提取术语'}</small>
-          <button type="button" className="quiet" onClick={()=>{inspect(lexicon);view('lexicon')}}>去术语表修改 →</button>
+          <button type="button" className="quiet" onClick={()=>openReview('lexicon')}>去术语表修改 →</button>
         </div>
       </div>}
       {stage==='polish'&&<div className="q-stage-guide row spread wrapRow">

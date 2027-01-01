@@ -814,7 +814,7 @@ test('after a missing reply, an exact checked screen file can be chosen and deco
   await click('读取初筛结果')
   await page.getByRole('alert').filter({hasText:/初筛答复/}).waitFor()
   const upload=async id=>label('选择初筛答复文件').setInputFiles({name:'初筛答复.json',mimeType:'application/json',
-    buffer:Buffer.from(JSON.stringify({request_id:id,items:screen.ids.map(id=>({id,kind:'decoration',reason:'页眉纹饰'}))}))})
+    buffer:Buffer.from(JSON.stringify({request_id:id,items:screen.ids.map(id=>({id,kind:id.startsWith('eq-')?'formula':'decoration',reason:'核实页面'}))}))})
   await upload('10000000-0000-4000-8000-000000000000')
   await page.getByRole('alert').filter({hasText:/请求编号/}).waitFor()
   assert.equal(v.open().screen.results,undefined)
@@ -853,7 +853,7 @@ test('a late duplicate screen is shown by request number for explicit recovery',
   // Each probe is bounded. Earlier incomplete jobs cannot permanently hide a later reply.
   for(let n=0;n<66;n++)mkdirSync(join(dirname(join(b.cwd,old.directory)),'图文初筛-'+n.toString(16).padStart(16,'0')))
   writeFileSync(join(b.cwd,old.directory,'初筛答复.json'),JSON.stringify({request_id:old.requestId,
-    items:old.ids.map(id=>({id,kind:'table',reason:'列出两类数字'}))}))
+    items:old.ids.map(id=>({id,kind:id.startsWith('eq-')?'formula':'table',reason:'列出两类数字'}))}))
   await click('读取初筛结果')
   await button('继续查找同版初筛答复').waitFor({timeout:3500})
   await click('继续查找同版初筛答复')
@@ -872,7 +872,7 @@ test('an updated screening reply refreshes classifications but cannot change a h
   await page.getByText(/等待初筛/).waitFor()
   const order=v.open().screen
   const respond=(kind,reason)=>writeFileSync(join(b.cwd,order.directory,'初筛答复.json'),
-    JSON.stringify({request_id:order.requestId,items:order.ids.map(id=>({id,kind,reason}))}))
+    JSON.stringify({request_id:order.requestId,items:order.ids.map(id=>({id,kind:id.startsWith('eq-')?'formula':kind,reason}))}))
   respond('image','画面')
   await button('重新初筛').waitFor()
   const accept=card('img-0001').getByRole('button',{name:'接受',exact:true})
@@ -896,9 +896,10 @@ test('screening groups probable formulas without replacing user notes or selecti
   const state=v.open(),order=state.screen
   assert.match(await chat.inputValue(),/初筛任务\.json/)
   assert.equal(state.current,undefined)
-  assert.deepEqual(order.ids,['img-0001','img-0003'])
+  assert.deepEqual(order.ids,['img-0001','eq-0002','img-0003','eq-0004'])
   const output=join(b.cwd,order.directory,'初筛答复.json')
   writeFileSync(output,JSON.stringify({request_id:order.requestId,items:[
+    {id:'eq-0002',kind:'formula',reason:'独立式'},{id:'eq-0004',kind:'formula',reason:'行内式'},
     {id:'img-0001',kind:'image',reason:'折线与图例'},{id:'img-0003',kind:'formula',reason:'分数线及上下标'}]}))
   await card('img-0003').getByText('疑似公式',{exact:true}).waitFor()
   assert.equal(await label('修改说明 img-0001').inputValue(),'手工说明优先')
@@ -920,7 +921,48 @@ test('screening groups probable formulas without replacing user notes or selecti
   assert.deepEqual(sent.choices,{})
 })
 
-test('first pass opens just the remaining images, seeds redraw, and lets the reader reverse a removal',async t=>{
+test('a formula-only pass shows only uncertain or wrong expressions and keeps a manual change on rescreen',async t=>{
+  const {click,label,page,card,v,b,button,chat}=await setup(t,375)
+  for(const id of ['img-0001','img-0003']){
+    await card(id).getByRole('button',{name:'接受',exact:true}).click()
+    await card(id).getByText('已接受',{exact:true}).waitFor()
+  }
+  await click('模型初筛')
+  await page.getByText(/等待初筛 · 2 项/).waitFor()
+  const order=v.open().screen
+  assert.deepEqual(order.ids,['eq-0002','eq-0004'])
+  assert.match(await chat.inputValue(),/扫描版.*电子版/)
+  await chat.fill('')
+  const respond=(job,items)=>writeFileSync(join(b.cwd,job.directory,'初筛答复.json'),JSON.stringify({request_id:job.requestId,items}))
+  respond(order,[
+    {id:'eq-0002',kind:'formula',action:'keep',reason:'上下标与原页一致'},
+    {id:'eq-0004',kind:'formula',action:'review',issue:'suspect',reason:'变量与定义不一致，请核对。'},
+  ])
+  await button('待我处理 1').waitFor()
+  assert.equal(await label('图文类型').inputValue(),'screenPending')
+  assert.equal(await page.locator('[data-visual-id]').count(),1)
+  await card('eq-0004').getByText('公式可疑',{exact:true}).waitFor()
+  await click('可疑内容')
+  assert.equal(await card('eq-0004').count(),1)
+  await click('模型已处理 1')
+  await card('eq-0002').getByRole('button',{name:'改判'}).click()
+  await button('待我处理 2').waitFor()
+  assert.equal(await label('图文类型').inputValue(),'screenPending')
+  await card('eq-0002').getByRole('button',{name:'接受',exact:true}).click()
+  await button('待我处理 1').waitFor()
+  await click('重新初筛')
+  await page.getByText(/等待初筛 · 1 项/).waitFor()
+  const next=v.open().screen
+  assert.deepEqual(next.ids,['eq-0004'])
+  respond(next,[{id:'eq-0004',kind:'formula',action:'keep',reason:'复查同版原页，变量正确。'}])
+  await page.getByText('图文已全部处理',{exact:true}).waitFor()
+  assert.equal(await button('重新初筛').count(),0)
+  assert.equal(v.open().choices['eq-0002'].mode,'keep')
+  assert.equal(v.open().model['eq-0004'].mode,'keep')
+  assert.ok(await page.locator('.q-visual').evaluate(e=>e.scrollWidth<=e.clientWidth+1))
+})
+
+test('first pass opens only flagged formulas and remaining images, seeds redraw, and lets the reader reverse a removal',async t=>{
   const {click,label,card,v,b,page,chat,button}=await setup(t,640)
   const original=readFileSync(v.file)
   await click('模型初筛')
@@ -930,7 +972,9 @@ test('first pass opens just the remaining images, seeds redraw, and lets the rea
   await chat.fill('')
   const items=[
     {id:'img-0001',kind:'image',action:'redraw',note:'翻译坐标轴。',reason:'曲线图标注为英文'},
+    {id:'eq-0002',kind:'formula',action:'review',issue:'error',reason:'原页为数字 1，底稿误作字母 l。'},
     {id:'img-0003',kind:'decoration',action:'omit',reason:'各页重复的页眉图案'},
+    {id:'eq-0004',kind:'formula',action:'keep',reason:'变量与原页一致'},
   ]
   const reply=join(b.cwd,order.directory,'初筛答复.json')
   writeFileSync(reply,JSON.stringify({request_id:order.requestId,items}))
@@ -939,8 +983,10 @@ test('first pass opens just the remaining images, seeds redraw, and lets the rea
   assert.equal(await label('图文类型').inputValue(),'screenPending')
   assert.equal(await label('修改说明 img-0001').inputValue(),'翻译坐标轴。')
   assert.equal(await card('img-0001').getByRole('button',{name:'重绘并翻译'}).getAttribute('aria-pressed'),'true')
-  assert.equal(await page.locator('[data-visual-id]').count(),1)
-  assert.equal(await button('待我处理 1').getAttribute('aria-pressed'),'true')
+  assert.equal(await page.locator('[data-visual-id]').count(),2)
+  await card('eq-0002').getByText('公式有误',{exact:true}).waitFor()
+  assert.equal(await card('eq-0004').count(),0)
+  assert.equal(await button('待我处理 2').getAttribute('aria-pressed'),'true')
   const copy=join(b.cwd,v.open().published.file.path)
   const blocks=file=>JSON.parse(readFileSync(file,'utf8')).chapters[0].blocks
   assert.equal(blocks(copy).length,3)
@@ -954,7 +1000,7 @@ test('first pass opens just the remaining images, seeds redraw, and lets the rea
   await click('图片与公式')
   await label('修改说明 img-0001').waitFor()
   assert.equal(await label('修改说明 img-0001').inputValue(),'保留图例，翻译坐标轴。')
-  await click('模型已处理 1')
+  await click('模型已处理 2')
   assert.match(await card('img-0003').innerText(),/模型排除/)
   assert.ok(await card('img-0003').evaluate(e=>e.classList.contains('is-omitted')))
   await click('恢复原图')
@@ -967,7 +1013,7 @@ test('first pass opens just the remaining images, seeds redraw, and lets the rea
   assert.equal(blocks(join(b.cwd,after.published.file.path)).length,4)
   assert.equal(blocks(copy).length,3)
   assert.deepEqual(readFileSync(v.file),original)
-  await click('待我处理 1')
+  await click('待我处理 2')
   await click('生成修改提示词')
   await page.getByText(/等待 1 项结果/).waitFor()
   assert.equal(v.open().current.items[0].note,'保留图例，翻译坐标轴。')
@@ -982,12 +1028,14 @@ test('first pass renders restored math, allows a manual reclassification, and op
   writeFileSync(join(b.cwd,order.directory,'初筛答复.json'),JSON.stringify({request_id:order.requestId,items:[
     {id:'img-0001',kind:'image',action:'keep',reason:'保留图像'},
     {id:'img-0003',kind:'formula',action:'restore',expression:'\\frac{1}{2}',reason:'分数'},
+    {id:'eq-0002',kind:'formula',action:'keep',reason:'确认分数'},
+    {id:'eq-0004',kind:'formula',action:'keep',reason:'已核对'},
   ]}))
   await button('用初筛稿排版').waitFor()
-  await page.getByText('图片已全部处理',{exact:true}).waitFor()
+  await page.getByText('图文已全部处理',{exact:true}).waitFor()
   assert.equal(await button('生成修改提示词').count(),0)
-  await page.getByText(/模型接受 1.*还原 1.*排除 0/).waitFor()
-  await click('模型已处理 2')
+  await page.getByText(/模型接受 3.*还原 1.*排除 0/).waitFor()
+  await click('模型已处理 4')
   await card('img-0001').getByText('模型已接受',{exact:true}).waitFor()
   const item=card('img-0003')
   await item.getByRole('img',{name:'还原公式 img-0003'}).waitFor()

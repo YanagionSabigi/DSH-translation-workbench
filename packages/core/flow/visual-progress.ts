@@ -30,6 +30,14 @@ export class VisualProgressStore{
     const {prefilled,...progress}=draft
     return progress
   }
+  // Clear a comparison or an obsolete classification filter before taking
+  // the stamp. A UI reset afterwards would look like new reader activity.
+  beginScreen(scope:string,comparing:boolean){
+    const draft=this.stored(scope)
+    if(draft?draft.view.compare||['mathImage','restore','decoration','realImage','uncertain'].includes(draft.view.filter):comparing)
+      return this.write(scope,{...(draft??empty),view:empty.view},'',draft?.stamp).stamp
+    return draft?.stamp
+  }
   // A second screening may replace only untouched model annotations.
   // Never send this bookkeeping to the browser or a drawing task.
   forScreen(scope:string,ids:string[]){

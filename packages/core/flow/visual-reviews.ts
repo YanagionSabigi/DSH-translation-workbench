@@ -118,8 +118,8 @@ function edit(home:Home,book:Inventory,state:RecordState,op:Action,library:Proje
     return
   }
   if(op.kind==='readScreen'||op.kind==='cancelScreen'){
-    ensure(state.screen,'STALE','当前没有图片初筛。')
-    if(op.kind==='readScreen')readScreen(home,state.screen,op.reply)
+    ensure(state.screen,'STALE','当前没有进行中的图文初筛。')
+    if(op.kind==='readScreen')readScreen(home,book,state.screen,op.reply)
     else{
       ensure(!state.screen.results,'STALE','本轮初筛已经完成。')
       delete state.screen
@@ -345,7 +345,7 @@ export class VisualReviews{
           const previous=state.current
           const mutation:Action=op.kind==='submit'?{kind:'request',token:op.token,...this.progress.forSubmission(scope,op.stamp)}:op
           output=edit(home,book,state,mutation,library,expectedSha,answerSha)
-          if(op.kind==='screen'&&state.screen)state.screen.progressStamp=this.progress.read(scope)?.stamp
+          if(op.kind==='screen'&&state.screen)state.screen.progressStamp=this.progress.beginScreen(scope,previous?.status==='compare')
           if(op.kind==='cancelScreen'){
             // Restore access to the last frozen reply, but never replay its
             // actions over subsequent human edits or pending annotations.

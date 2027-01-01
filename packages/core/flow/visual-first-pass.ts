@@ -37,10 +37,20 @@ export function prepareFirstPass(book:Inventory,order:VisualScreen,state:Decisio
   const {requestId}=order
   for(const id of order.ids){
     const row=rows.get(id),finding=order.results?.[id]
-    ensure(row?.kind==='image'&&book.files.has(id)&&!row.editIssue&&finding?.action,'STALE','初筛范围或原图已变化，请重新初筛。')
+    ensure(row&&finding?.action&&(row.kind==='formula'?order.workflow==='draft-v2':book.files.has(id)&&!row.editIssue),
+      'STALE','初筛范围或原件已变化，请重新初筛。')
     if(state.choices[id]||state.model?.[id]||state.translations?.[id]||occupied.has(id)||finding.action==='review')continue
     const source={requestId,kind:finding.kind,reason:finding.reason}
     try{
+      if(row.kind==='formula'){
+        ensure(finding.kind==='formula'&&finding.action==='keep','INPUT','公式初筛只能确认或交回复核。')
+        ensure(!row.editIssue&&!row.missing&&row.quote.trim(),'MATH',row.editIssue||row.reason||'公式证据不足，请核对原页。')
+        // Validate displayability without rewriting the original expression,
+        // normalising TeX, or changing the OCR verification flags.
+        compileMath({syntax:row.syntax??'tex',expression:row.quote},row.display)
+        model[id]={...source,mode:'keep'}
+        continue
+      }
       if((finding.action==='restore'||finding.action==='omit')&&row.replacementIssue)
         throw new WorkbenchError('IMAGE',row.replacementIssue)
       if(finding.action==='redraw')queued.push({id,note:finding.note,mode:'redraw'})
