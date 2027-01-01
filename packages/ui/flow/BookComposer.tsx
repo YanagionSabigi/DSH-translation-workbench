@@ -3,7 +3,7 @@ import {classics,domains,hasPaperChoices,isClassic,type Classic,type DraftSelect
 import {canDelegate,defaultDelegation,composeBookPrompt,copyName,draftOutputs,matchDraftOutput,failureLocation,formats,needsDomain,needsOutput,usesGlossary,stages,wereadScopeErrors,
   defaultTitlePage,needsTitleLogos,restoreTitlePage,type Stage,type Choice,type Format,type TitlePageChoice} from '../../contracts/compose-book.ts'
 import type {Material} from '../../contracts/book-material.ts'
-import {active,checkIds,defaultOptions,publicationSpecs,restoreSpecs,selectedSpecs,restoreTranslation,translationDefaults,
+import {active,checkIds,defaultOptions,publicationSpecs,restoreSpecs,selectedSpecs,restoreTranslation,translationDefaults,translationDefaultsFor,
   withTranslation,type TranslationSpecs,type Options} from '../../contracts/check-options.ts'
 import {layoutKey,pageDefaults,typography,type Typography} from '../../contracts/typography.ts'
 import {PaperVersion} from './PresetReference.tsx'
@@ -67,12 +67,16 @@ function savedChecks(key:string,layoutOnly:boolean,source:string,legacy:string){
   }
   catch{return defaultOptions(layoutOnly)}
 }
-function savedTranslation(key?:string,fallback?:string){
+type WritingPreference={value:TranslationSpecs,persistent:boolean,manualMarks:boolean}
+function savedTranslation(key?:string,fallback?:string):WritingPreference{
   if(key)try{
     const raw=localStorage.getItem(key)??(fallback&&localStorage.getItem(fallback))
-    return {value:restoreTranslation(JSON.parse(raw??'null')),persistent:true}
+    const saved=JSON.parse(raw??'null')
+    // Older projects stored the whole selection. Respect any previously saved width.
+    const manualMarks=saved?.marks==='full'||saved?.marks==='half'
+    return {value:restoreTranslation(saved),persistent:true,manualMarks}
   }catch{/* Storage can be disabled. Keep this book usable in memory. */}
-  return {value:translationDefaults,persistent:false}
+  return {value:translationDefaults,persistent:false,manualMarks:false}
 }
 function samples(key:string,book?:string,source?:string){
   const out:Record<string,Typography>={}
@@ -132,8 +136,8 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
   const fallback=!layoutOnly&&root?key+':translation:'+root:undefined
   const translationKey=fallback?project+':translation:'+root:undefined
   const saved=useMemo(()=>savedTranslation(translationKey,fallback),[translationKey,fallback])
-  const [chosen,setTranslation]=useState<{value:TranslationSpecs,persistent:boolean}>()
-  const {value:translation,persistent}=chosen??saved
+  const [chosen,setTranslation]=useState<WritingPreference>()
+  const {value:writing,persistent,manualMarks}=chosen??saved
   const refsKey=key+':refs'
   const declaration=root?key+':declaration:'+root:undefined
   const [prefs,save]=useState(()=>{
@@ -141,6 +145,11 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
     if(initial==='repair'&&failure&&failure.format!=='all')last.format=failure.format
     return last
   })
+  const format=prefs.format
+  const epub=format==='epub'
+  const template=epub?(prefs.epub??'epub'):prefs.tex
+  const defaults=translationDefaultsFor(template)
+  const translation=useMemo(()=>manualMarks?writing:{...writing,marks:defaults.marks},[manualMarks,writing,defaults])
   const [requested,choose]=useState<Stage>(initial??(failure?'repair':layoutOnly?'layout':'quick'))
   const stage=layoutOnly&&requested!=='checks'&&requested!=='repair'?'layout':requested
   const [resources,pickResources]=useState<ResourceChoice>({})
@@ -152,10 +161,13 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
   const bookSpecs=root?project+':specs:'+root:sourceSpecs
   const preset=useMemo(()=>{
     const previous=savedChecks(bookSpecs,layoutOnly,sourceSpecs,legacySpecs)
+    if(layoutOnly)previous.modes.marks=translation.marks
     return layoutOnly?previous:withTranslation(previous,translation)
   },[bookSpecs,sourceSpecs,legacySpecs,layoutOnly,translation])
-  const [overrides,pick]=useState<Options>()
-  const checksForBook=overrides??preset
+  const [overrides,pick]=useState<{options:Options,followMarks:boolean}>()
+  // A change to another check (e.g. the note marker) must not pin the old template's punctuation.
+  const checksForBook=!overrides?preset:overrides.followMarks?
+    {...overrides.options,modes:{...overrides.options.modes,marks:translation.marks}}:overrides.options
   const [inventoryOnly,inspectInventory]=useState<Options>()
   const options=stage==='checks'&&inventoryOnly?inventoryOnly:checksForBook
   const [delegated,delegate]=useState<Partial<Record<Stage,boolean>>>({})
@@ -270,9 +282,6 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
   const first=Number(start),last=Number(end)
   const valid=stage!=='trial'||!!range&&Number.isInteger(first)&&Number.isInteger(last)&&
     first>=range.first&&last>=first&&last<=range.last
-  const format=prefs.format
-  const epub=format==='epub'
-  const template=epub?(prefs.epub??'epub'):prefs.tex
   const white=template==='mathemagic'?prefs.magicWhite!==false:prefs.white
   const styleKey=layoutKey(template,epub,white,prefs.article)
   // Saved pre-preset styles stay in manual mode, including per-book font overrides.
@@ -301,22 +310,22 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
       tab?.scrollIntoView({block:'nearest'})
     }
   }
-  function changeTranslation(next:TranslationSpecs){
+  function changeTranslation(next:TranslationSpecs,manualMarks:boolean){
     status()
     let stored=false
     try{
       if(translationKey){
-        localStorage.setItem(translationKey,JSON.stringify(next))
+        localStorage.setItem(translationKey,JSON.stringify(manualMarks?next:{...next,marks:undefined}))
         stored=true
       }
     }catch{/* Show the storage limitation next to the settings. */}
-    setTranslation({value:next,persistent:stored})
-    pick(withTranslation(checksForBook,next,translation))
+    setTranslation({value:next,persistent:stored,manualMarks})
+    pick({options:withTranslation(checksForBook,next,translation),followMarks:true})
   }
   function changeChecks(next:Options){
     status()
     if(stage==='checks'&&inventoryOnly){inspectInventory(next);return}
-    pick(next)
+    pick({options:next,followMarks:next.modes.marks===translation.marks})
     try{localStorage.setItem(bookSpecs,JSON.stringify(selectedSpecs(next)))}catch{/* Session only. */}
   }
   useEffect(()=>{
@@ -535,7 +544,7 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
       {stage==='layout'&&failure&&!basis&&<button type="button" className="quiet" onClick={()=>task('repair')}>恢复上次排版范围</button>}
       {needsDomain(stage,layoutOnly)&&<ModulePicker session={session} domain={prefs.domain} choice={resources}
         update={(domain,selection)=>{pickResources(selection);update({domain})}}/>}
-      {group==='quick'&&<TranslationSettings value={translation} persistent={persistent} change={changeTranslation}/>}
+      {group==='quick'&&<TranslationSettings value={translation} {...{defaults,manualMarks,persistent}} change={changeTranslation}/>}
       {stage==='trial'&&!range&&<small role="alert">旧稿缺少可靠页码。请重新打开原 PDF 试译，或切换为整书翻译。</small>}
       {stage==='trial'&&range&&<div>
         <small>PDF 物理页码，含封面{range?' · '+range.first+'–'+range.last:''}</small>
@@ -585,7 +594,7 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
       {group==='layout'&&<>
         <LayoutSettings value={checksForBook} change={changeChecks}/>
         <TitlePage value={prefs.titlePage} change={titlePage=>update({titlePage})}/>
-        <PagePreview {...{template,epub,selectVersion}} load={session.templatePage} article={prefs.article} white={white}
+        <PagePreview {...{template,epub,selectVersion}} marks={translation.marks} load={session.templatePage} article={prefs.article} white={white}
           notes={selectedSpecs(checksForBook,epub)} value={style} change={adjust}/>
         <CoverGallery library={library} value={cover} reveal={reveal} shown={()=>showCover(undefined)}
           change={file=>{status();setRef('cover',file)}} generate={()=>void draft('cover')}/>

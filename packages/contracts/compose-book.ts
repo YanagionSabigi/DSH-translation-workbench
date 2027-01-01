@@ -2,7 +2,7 @@
 import {domains,templates,templateLabel,isClassic,taskNames,type Stage,type Domain,type Template,type DraftFiles} from './book-draft.ts'
 import type {TrialPages,FlowView} from './flow.ts'
 import type {Material,MaterialGroup} from './book-material.ts'
-import {checkText,checkSpacing,checkGroups,checkIds,allFields,defaultOptions,publicationSpecs,raisedMarker,selectedSpecs,reviewNotes,translationDefaults,translationText,withTranslation,
+import {checkText,checkSpacing,checkGroups,checkIds,allFields,defaultOptions,publicationSpecs,raisedMarker,selectedSpecs,reviewNotes,translationDefaultsFor,translationText,punctuationText,withTranslation,
   type TranslationSpecs,type Options,type Check} from './check-options.ts'
 import {describePage,type Typography,printEntry} from './typography.ts'
 import {code,shortContext} from './round-instructions.ts'
@@ -217,6 +217,9 @@ function layout(o:Choice,files:DraftFiles){
     describePage(o.template,o.style,o.format==='epub'),
     o.format==='epub'?'':(o.article?'文章采用单栏目录。':'书籍采用双栏目录。')+'正文不随目录分栏，保留原有公式、定理编号和交叉引用，校对目录超链接。',
     specificationGuide(o),
+    o.template==='mathemagic'&&(o.stage==='layout'||o.stage==='repair')?
+      'Mathemagic 排版的'+punctuationText(o.translation??translationDefaultsFor(o.template))+
+      '只调整另存排版稿的普通中文排印，保护原文引录、公式、TeX 命令、小数和网址，保留人工指定写法。':'',
     titlePageGuide(o,files),
     files.cover?'使用指定封面，保持比例，核对缩略图、正文首屏和封面元数据。SVG 先检查静态内容，有外链或脚本时不得执行，另存安全副本。':'',
     files.reviewedVectors&&files.reviewedVectorManifest?'先核对底稿同目录的「图文决定.json」的 SHA-256 为 '+code(files.reviewedVectorManifest)+'。'+
@@ -283,16 +286,18 @@ function review(o:Choice,files:DraftFiles){
 function checks(o:Choice,files:DraftFiles){
   // A caller naming whole groups without details wants all rows of those groups.
   const available=allFields(o.layoutOnly)
+  const writing=o.translation??translationDefaultsFor(o.template)
   const defaults={...defaultOptions(o.layoutOnly),fields:available}
+  defaults.modes.marks=writing.marks
   const options=o.options?{...o.options,fields:{...o.options.fields}}:
-    o.layoutOnly?defaults:withTranslation(defaults,o.translation??translationDefaults)
+    o.layoutOnly?defaults:withTranslation(defaults,writing)
   if(o.layoutOnly)for(const id of checkIds)options.fields[id]=available[id].filter(k=>options.fields[id]?.includes(k))
   const selected=checkGroups(!!o.layoutOnly).filter(k=>o.checks.includes(k)&&options.fields[k]?.length)
   if(!selected.length)throw Error('请选择至少一项检查。')
   const spacing=checkSpacing(options,selected,o.layoutOnly)
   const scope=o.layoutOnly?'以选定底稿或原件核对排版，不翻译、不改写，不套用翻译模组。':'需要判断译意或调整行文的内容留给润色校对。'
   const steps=['只做核查，不改书。只查以下细项，自行编写并运行只读检查脚本，按原页和可定位的标记复核。'+scope,
-    ...selected.map(id=>checkText(id,options,!!o.layoutOnly,o.translation?.marks,spacing))]
+    ...selected.map(id=>checkText(id,options,!!o.layoutOnly,writing.marks,spacing))]
   if(selected.includes('punctuation')&&usesGlossary(o)&&(files.glossary||files.lexicon)){
     const rules=options.fields.punctuation.flatMap(k=>k==='marks'?['标点和横线']:k==='spacing'?['空格']:[])
     if(rules.length)steps.push('同样核查所列词表中译名、说明与术语组合的'+rules.join('、')+'。源文识别字段保留实际原文，不作排印替换。')
@@ -394,7 +399,7 @@ export function composeBookPrompt(o:Choice,files:DraftFiles){
   if(output){item('输出模板',files.template);item('指定封面',files.cover);if(needsTitleLogos(o.titlePage))item('模型标志',files.logos)}
   if(stage==='review'&&o.review!=='account'&&o.review!=='assets'&&o.review!=='terminology')item('审校材料',files.attachment)
   const steps:string[]=[]
-  if(['quick','trial','terms','resume','polish'].includes(stage))steps.push(translationText(o.translation??translationDefaults))
+  if(['quick','trial','terms','resume','polish'].includes(stage))steps.push(translationText(o.translation??translationDefaultsFor(o.template)))
   if(o.scan&&/\.pdf$/i.test(files.input)&&['quick','resume','trial','terms','layout'].includes(stage)){
     const {mode,engine}=o.scan
     if(mode==='text')steps.push('仅使用已有文字层。遇到缺字或扫描页列出对应页码，等我决定是否重扫。')

@@ -1,7 +1,7 @@
 import React,{useRef} from 'react'
 import {personScope,nameDecision,nameSystems,nameFallback,namedTerms,markScope,markRule,markDashes,texDashes,followQuotes,mixedSpacing,mathPunctuation} from '../../contracts/check-guidance.ts'
 import {active,raisedMarker,markerGuide,checkIds,checkFields,checkGroups,checkTip,checkSpacing,checklist,details,policies,allFields,restoreTranslation,
-  translationDefaults,translationFields,translationPolicies,withTranslation,writingStyle,type TranslationSpecs,type RulePolicy,type Options,type Check,type PublicationSpecs} from '../../contracts/check-options.ts'
+  translationFields,translationPolicies,withTranslation,writingStyle,type TranslationSpecs,type RulePolicy,type Options,type Check,type PublicationSpecs} from '../../contracts/check-options.ts'
 
 const modeLabels:Record<keyof TranslationSpecs,string>={
   person:'人名翻译模式',marks:'标点模式',quotes:'引号样式',spacing:'自动添加空格',
@@ -50,16 +50,19 @@ function InlineNotes(){
   return <small>30 字以内用〔译者注：……〕，超过 30 字放到章末。原注保留原署名。</small>
 }
 
-export function TranslationSettings({value,change,persistent}:{value:TranslationSpecs,change:(value:TranslationSpecs)=>void,persistent:boolean}){
+export function TranslationSettings({value,change,persistent,manualMarks,defaults}:{
+  value:TranslationSpecs,change:(value:TranslationSpecs,manualMarks:boolean)=>void,persistent:boolean,
+  manualMarks:boolean,defaults:TranslationSpecs
+}){
   const {person}=value
-  const changed=translationFields.some(key=>value[key]!==translationDefaults[key])
+  const changed=manualMarks||translationFields.some(key=>value[key]!==defaults[key])
   return <details className="q-fold q-translation-specs">
     <summary>规格设定</summary>
     <div className="q-rule-inner">
       <div className="q-writing-fields">
         {translationFields.map(key=><label key={key}>{modeLabels[key]}
           <ModeSelect choices={translationPolicies[key]} label={modeLabels[key]} value={value[key]}
-            change={mode=>change(restoreTranslation({...value,[key]:mode}))}/>
+            change={mode=>change(restoreTranslation({...value,[key]:mode}),manualMarks||key==='marks')}/>
         </label>)}
       </div>
       <div className="q-writing-sample" aria-live="polite">
@@ -69,7 +72,7 @@ export function TranslationSettings({value,change,persistent}:{value:Translation
       </div>
       {(!persistent||changed)&&<div className="row spread wrapRow">
         {!persistent&&<small role="status">浏览器未能保存规格，仅本次有效。</small>}
-        {changed&&<button type="button" className="quiet" onClick={()=>change(translationDefaults)}>恢复默认规格</button>}
+        {changed&&<button type="button" className="quiet" onClick={()=>change(defaults,false)}>恢复默认规格</button>}
       </div>}
     </div>
   </details>

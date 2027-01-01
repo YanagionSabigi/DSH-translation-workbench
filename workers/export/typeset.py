@@ -55,7 +55,7 @@ def preamble(design, layout, width, height):
         '    '+{
             'rule': r'colback=Paper,frame hidden,borderline west={1.5pt}{0pt}{Spot}}',
             'frame': r'colback=Paper,colframe=Spot,boxrule=.6pt,arc=1mm}',
-            'tint': r'colback=Wash,frame hidden,borderline west={1.5pt}{0pt}{Spot}}',
+            'tint': r'colback=Wash,frame hidden,boxrule=0pt,boxsep=1.5mm,borderline west={1.5pt}{0pt}{Spot}}',
             'plain': r'colback=Paper,frame hidden,boxrule=0pt,left=5mm,right=5mm}',
         }[layout['quote']],
         r'\raggedbottom',

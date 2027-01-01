@@ -1,5 +1,7 @@
 # 标准 EPUB · 使用说明
 
+`chapter.xhtml` 是与其他三款 EPUB 预设对照的《海潮之前》。和 `book.css` 一起打开可查看本章样式。
+
 `book.css` 和 `reference-book/reference.epub` 来自原始排版参考。用 `reference-book/source.json` 对照章节、表格、插图、引文和注释的结构。将样书内容、书目与封面替换成本书资料，保留原稿和可再次排版的源文件。
 
 ## 先选版式，再选阅读规格

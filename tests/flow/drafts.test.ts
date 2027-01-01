@@ -130,6 +130,28 @@ test('note shapes and superscripting round-trip independently through layout, ch
   assert.deepEqual(selectedSpecs(restoreSpecs({noteMarker:'bracket',noteSuperscript:'false'})),selectedSpecs(restoreSpecs({noteMarker:'bracket'})))
 })
 
+test('Mathemagic defaults to half-width marks for both print formats, including checks and reflow',()=>{
+  for(const format of ['pdf','tex'] as const){
+    const book={...defaults,template:'mathemagic' as const,format}
+    for(const stage of ['quick','terms','polish'] as const)
+      assert.match(composeBookPrompt({...book,stage},paths),/标点模式为半角/)
+    for(const layoutOnly of [false,true]){
+      const check=composeBookPrompt({...book,layoutOnly,stage:'checks',checks:['punctuation']},paths)
+      assert.match(check,/使用半角标点和半角圆括号/)
+      assert.doesNotMatch(check,/使用全角标点/)
+      assert.match(composeBookPrompt({...book,layoutOnly,stage:'layout'},paths),/标点模式为半角/)
+    }
+    const translation={marks:'full',person:'D',spacing:'mixed',quotes:'follow'} as const
+    for(const stage of ['quick','layout'] as const){
+      const text=composeBookPrompt({...book,stage,translation},paths)
+      assert.match(text,/标点模式为全角/)
+      assert.doesNotMatch(text,/标点模式为半角/)
+    }
+    for(const template of ['rosepine','mathtranslations','academic'] as const)
+      assert.match(composeBookPrompt({...book,template},paths),/标点模式为全角/)
+  }
+})
+
 test('native presets keep the reference typography, direct and custom outputs select different instructions',()=>{
   const style={...pageDefaults('epub'),localFont:'Legacy',quoteFont:'kai' as const,quoteSize:11.5,quoteColor:'#614698'}
   const custom=composeBookPrompt({...defaults,style},paths)

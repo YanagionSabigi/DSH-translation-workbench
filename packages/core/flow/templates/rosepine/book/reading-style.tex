@@ -1,9 +1,9 @@
 % Dawn screen default. Define \WhitePaper before main.tex for white paper.
-% Dawn Overlay is warmer and darker than the page, avoiding a white patch.
-\definecolor{rpsurface}{HTML}{f2e9e1}
+% Use a blush tint on the warm page and a lighter rose tint on white.
+\definecolor{rpsurface}{HTML}{f4e5e2}
 \ifdefined\WhitePaper
     \colorlet{rppage}{white}
-    \colorlet{rpsurface}{proofcolor!3!white}
+    \colorlet{rpsurface}{accent!4!white}
 \else
     \colorlet{rppage}{rpbase}
 \fi

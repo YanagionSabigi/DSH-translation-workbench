@@ -16,6 +16,6 @@ python -E -P -B -X utf8 tools/template-previews/render.py
 | `mathemagic` | Mathemagic 紫色题签默认白底，暖色使用 `warm.tex` | 书籍第 3 页，文章第 2 页 |
 | `mathtranslations` | 数译书籍与文章 | 书籍第 5、6 页，文章第 3、4 页 |
 | `classic` | 中文书稿、文学随笔和学术读本 | 各取第 2 页《海潮之前》 |
-| `epub` | 标准 EPUB 和三款经典样式 | 标准 EPUB 第二章《表格与注释》，三款样式各取自带的《海潮之前》 |
+| `epub` | 标准 EPUB 和三款经典样式 | 四款样式各取《海潮之前》，使用同一阅读窗口。标准 EPUB 另附完整参考书 |
 
 默认生成全部 23 张图。生成前先确认来源和许可。核对文字、图表、编号、页脚和框线后，带 `--write` 重跑选定组即可更新 [模板样页](../../packages/core/flow/templates/preview/)。同一模板的第二张样页文件名以 `.2.webp` 结尾。检查差异，按最终文件的原始字节同步资源清单中 `preview` 的 SHA-256，并运行 `npm run test:templates`。

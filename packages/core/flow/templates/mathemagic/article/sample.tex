@@ -7,18 +7,18 @@
 \mmSampleHeading{正交投影与柯西不等式}
 {\color{Muted}\itshape Orthogonal projection and the Cauchy--Schwarz inequality\par}
 
-在实内积空间 \(V\) 中，给定非零向量 \(u\) 和任意向量 \(v\)。
-沿着 \(u\) 所在的直线移动，在哪一点停下才能离 \(v\) 最近？
-我们先找出垂足，再用投影的长度估计内积。
+在实内积空间 \(V\) 中, 给定非零向量 \(u\) 和任意向量 \(v\).
+沿着 \(u\) 所在的直线移动, 在哪一点停下才能离 \(v\) 最近?
+我们先找出垂足, 再用投影的长度估计内积.
 
 \begin{definition}[直线上的正交投影]\label{def:projection}
-    记 \(L=\{tu:t\in\mathbb{R}\}\)。若 \(p\in L\) 且 \(v-p\) 与 \(u\) 正交，
-    就称 \(p\) 为 \(v\) 在 \(L\) 上的正交投影，称 \(r=v-p\) 为残差。
+    记 \(L=\{tu:t\in\mathbb{R}\}\). 若 \(p\in L\) 且 \(v-p\) 与 \(u\) 正交,
+    就称 \(p\) 为 \(v\) 在 \(L\) 上的正交投影, 称 \(r=v-p\) 为残差.
 \end{definition}
 
 \begin{lemma}[距离的平方分解]\label{lem:distance}
-    令 \(a=\langle v,u\rangle/\lVert u\rVert^2\)，则 \(p=au\) 是 \(v\)
-    在 \(L\) 上唯一的正交投影。对直线上任意一点 \(tu\)，它到 \(v\) 的距离满足
+    令 \(a=\langle v,u\rangle/\lVert u\rVert^2\), 则 \(p=au\) 是 \(v\)
+    在 \(L\) 上唯一的正交投影. 对直线上任意一点 \(tu\), 它到 \(v\) 的距离满足
     \begin{equation}\label{eq:distance}
         \lVert v-tu\rVert^2
         =\lVert v-au\rVert^2+(t-a)^2\lVert u\rVert^2.
@@ -26,52 +26,52 @@
 \end{lemma}
 
 \begin{proof}[验证]
-    条件 \(\langle v-tu,u\rangle=0\) 等价于 \(t\lVert u\rVert^2=\langle v,u\rangle\)，
-    故 \(t=a\) 是唯一解。将 \(v-tu\) 写成 \((v-au)+(a-t)u\)，
-    两项正交，勾股定理即给出式~\eqref{eq:distance}。
+    条件 \(\langle v-tu,u\rangle=0\) 等价于 \(t\lVert u\rVert^2=\langle v,u\rangle\),
+    故 \(t=a\) 是唯一解. 将 \(v-tu\) 写成 \((v-au)+(a-t)u\),
+    两项正交, 勾股定理即给出式~\eqref{eq:distance}.
 \end{proof}
 
-式~\eqref{eq:distance} 右边只有第二项随 \(t\) 改变。
-它在 \(t=a\) 时为零，在其他各点都严格为正。
-可见，垂足 \(au\) 恰是直线上离 \(v\) 最近的点。
-若取原点作比较，就能得到下面的不等式。
+式~\eqref{eq:distance} 右边只有第二项随 \(t\) 改变.
+它在 \(t=a\) 时为零, 在其他各点都严格为正.
+可见, 垂足 \(au\) 恰是直线上离 \(v\) 最近的点.
+若取原点作比较, 就能得到下面的不等式.
 
 \begin{theorem}[柯西不等式]\label{thm:cauchy}
-    对任意 \(u,v\in V\)，有
+    对任意 \(u,v\in V\), 有
     \begin{equation}\label{eq:cauchy}
         \bigl\lvert\langle v,u\rangle\bigr\rvert
         \leqslant \lVert v\rVert\,\lVert u\rVert.
     \end{equation}
-    等号成立当且仅当 \(u\) 与 \(v\) 线性相关。
+    等号成立当且仅当 \(u\) 与 \(v\) 线性相关.
 \end{theorem}
 
 \begin{proof}
-    若 \(u=0\)，两边同时为零，且这两个向量线性相关。
-    以下设 \(u\ne0\)，取引理~\ref{lem:distance} 中的 \(a\)。
-    在式~\eqref{eq:distance} 中令 \(t=0\)，便得到
+    若 \(u=0\), 两边同时为零, 且这两个向量线性相关.
+    以下设 \(u\ne0\), 取引理~\ref{lem:distance} 中的 \(a\).
+    在式~\eqref{eq:distance} 中令 \(t=0\), 便得到
     \begin{equation}\label{eq:pythagoras}
         \lVert v\rVert^2
         =\lVert v-au\rVert^2+a^2\lVert u\rVert^2
         =\lVert v-au\rVert^2+\frac{\langle v,u\rangle^2}{\lVert u\rVert^2}.
     \end{equation}
-    在式~\eqref{eq:pythagoras} 两边乘以 \(\lVert u\rVert^2\)，
-    再把含内积的项移到左边，得
+    在式~\eqref{eq:pythagoras} 两边乘以 \(\lVert u\rVert^2\),
+    再把含内积的项移到左边, 得
     \begin{equation}\label{eq:gap}
         \lVert v\rVert^2\lVert u\rVert^2-\langle v,u\rangle^2
         =\lVert u\rVert^2\lVert v-au\rVert^2.
     \end{equation}
-    右边非负，故 \(\langle v,u\rangle^2\leqslant\lVert v\rVert^2\lVert u\rVert^2\)。
-    两边开平方即得式~\eqref{eq:cauchy}。又因 \(\lVert u\rVert>0\)，
-    等号成立恰好意味着 \(v=au\)，也就是 \(u\) 与 \(v\) 线性相关。
+    右边非负, 故 \(\langle v,u\rangle^2\leqslant\lVert v\rVert^2\lVert u\rVert^2\).
+    两边开平方即得式~\eqref{eq:cauchy}. 又因 \(\lVert u\rVert>0\),
+    等号成立恰好意味着 \(v=au\), 也就是 \(u\) 与 \(v\) 线性相关.
 \end{proof}
 
 \subsection*{过原点的最小二乘直线}
-式~\eqref{eq:gap} 还说明，即使等号不成立，也可以从不等式两端的平方差读出残差的大小。
-下面把三个观测值排成一个向量，求出使残差长度最小的斜率。
+式~\eqref{eq:gap} 还说明, 即使等号不成立, 也可以从不等式两端的平方差读出残差的大小.
+下面把三个观测值排成一个向量, 求出使残差长度最小的斜率.
 
 \begin{example}[三个观测点的拟合]\label{ex:fit}
-    设三个观测点为 \((1,2)\)、\((2,2)\) 和 \((3,4)\)。
-    在所有形如 \(y=tx\) 的直线中，求使纵向偏差的平方和最小的那一条。
+    设三个观测点为 \((1,2)\)、\((2,2)\) 和 \((3,4)\).
+    在所有形如 \(y=tx\) 的直线中, 求使纵向偏差的平方和最小的那一条.
 \end{example}
 
 \vspace{5pt}
@@ -101,64 +101,64 @@
     \end{tikzpicture}
 \end{minipage}\hfill
 \begin{minipage}[c]{.515\linewidth}
-    令 \(u=(1,2,3)\)，\(v=(2,2,4)\)。斜率为 \(t\) 时，
-    三个拟合值恰好组成向量 \(tu\)。由引理~\ref{lem:distance}，
+    令 \(u=(1,2,3)\), \(v=(2,2,4)\). 斜率为 \(t\) 时,
+    三个拟合值恰好组成向量 \(tu\). 由引理~\ref{lem:distance},
     使 \(\lVert v-tu\rVert^2\) 最小的斜率为
     \[
         a=\frac{2+4+12}{1+4+9}=\frac{9}{7}.
     \]
-    实心点表示观测值，空心点表示拟合值。竖直虚线的长度等于偏差的绝对值。
+    实心点表示观测值, 空心点表示拟合值. 竖直虚线的长度等于偏差的绝对值.
 \end{minipage}
 
 \begin{proof}[验证]
     残差 \(r=v-\tfrac97u=\tfrac17(5,-4,1)\) 满足
-    \(\langle r,u\rangle=(5-8+3)/7=0\)。
+    \(\langle r,u\rangle=(5-8+3)/7=0\).
     由 \(\lVert r\rVert^2=(25+16+1)/49=6/7\) 和式~\eqref{eq:distance} 可得
     \begin{equation}\label{eq:error}
         \lVert v-tu\rVert^2=\frac67+14\left(t-\frac97\right)^{\!2}.
     \end{equation}
-    因此最小平方和为 \(6/7\)，且只有斜率 \(t=9/7\) 能达到这个值。
+    因此最小平方和为 \(6/7\), 且只有斜率 \(t=9/7\) 能达到这个值.
 \end{proof}
 
 \begin{exercise}[改变一个观测值]
-    将例~\ref{ex:fit} 中的第三个观测点改为 \((3,5)\)，其余两点不变。
-    求新的最小二乘直线，并验证残差与向量 \((1,2,3)\) 正交。
+    将例~\ref{ex:fit} 中的第三个观测点改为 \((3,5)\), 其余两点不变.
+    求新的最小二乘直线, 并验证残差与向量 \((1,2,3)\) 正交.
 \end{exercise}
 
 \mmSampleHeading{从长度还原内积}
-我们从投影出发估计了内积。反过来，如果只知道各个向量的长度，
-能否求出任意两个向量的内积？
+我们从投影出发估计了内积. 反过来, 如果只知道各个向量的长度,
+能否求出任意两个向量的内积?
 
 \begin{axiom}[实内积的对称性]\label{ax:symmetry}
-    对任意 \(u,v\in V\)，有 \(\langle u,v\rangle=\langle v,u\rangle\)。
+    对任意 \(u,v\in V\), 有 \(\langle u,v\rangle=\langle v,u\rangle\).
 \end{axiom}
 
 \begin{proposition}[极化恒等式]\label{prop:polarization}
-    实内积由它诱导的范数唯一确定。具体地说，
+    实内积由它诱导的范数唯一确定. 具体地说,
     \begin{equation}\label{eq:polarization}
         \langle u,v\rangle=\tfrac14\bigl(\lVert u+v\rVert^2-\lVert u-v\rVert^2\bigr).
     \end{equation}
 \end{proposition}
 
 \begin{proof}
-    由双线性和公理~\ref{ax:symmetry}，展开这两个平方可得
+    由双线性和公理~\ref{ax:symmetry}, 展开这两个平方可得
     \begin{align*}
         \lVert u+v\rVert^2 &=\lVert u\rVert^2+2\langle u,v\rangle+\lVert v\rVert^2,\\
         \lVert u-v\rVert^2 &=\lVert u\rVert^2-2\langle u,v\rangle+\lVert v\rVert^2.
     \end{align*}
-    第一式减去第二式，消去两个范数项，再除以 \(4\)，即得式~\eqref{eq:polarization}。
+    第一式减去第二式, 消去两个范数项, 再除以 \(4\), 即得式~\eqref{eq:polarization}.
 \end{proof}
 
 \begin{corollary}\label{cor:orthogonal}
-    向量 \(u,v\) 正交当且仅当 \(\lVert u+v\rVert=\lVert u-v\rVert\)。
+    向量 \(u,v\) 正交当且仅当 \(\lVert u+v\rVert=\lVert u-v\rVert\).
 \end{corollary}
 
 \begin{claim}[正交投影的另一种判别法]
-    沿用定义~\ref{def:projection} 的记号。给定 \(p\in L\)，记 \(r=v-p\)。
-    若 \(\lVert r+u\rVert=\lVert r-u\rVert\)，则 \(p\) 是正交投影。
+    沿用定义~\ref{def:projection} 的记号. 给定 \(p\in L\), 记 \(r=v-p\).
+    若 \(\lVert r+u\rVert=\lVert r-u\rVert\), 则 \(p\) 是正交投影.
 \end{claim}
 
 \begin{proof}[验证]
-    根据推论~\ref{cor:orthogonal}，残差 \(r\) 与 \(u\) 正交。
-    由引理~\ref{lem:distance}，这样的 \(p\) 只有一个。
+    根据推论~\ref{cor:orthogonal}, 残差 \(r\) 与 \(u\) 正交.
+    由引理~\ref{lem:distance}, 这样的 \(p\) 只有一个.
 \end{proof}

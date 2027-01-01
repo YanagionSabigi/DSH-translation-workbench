@@ -1,3 +1,4 @@
+import type {Template} from './book-draft.ts'
 import {personCheck,personModes,markModes,markScope,markRule,markDashes,texDashes,followQuotes,mixedSpacing,mathPunctuation} from './check-guidance.ts'
 
 // Each checked row contributes exactly its own instructions. The group heading
@@ -133,6 +134,10 @@ export const translationPolicies={
   spacing:{mixed:['是','按「标点符号与空格」自动添加空格（U+0020）。'],off:['否','']},
 } as const
 export const translationDefaults={person:'D',marks:'full',quotes:'follow',spacing:'mixed'} as const
+const mathemagicDefaults={...translationDefaults,marks:'half'} as const
+export function translationDefaultsFor(template:Template):TranslationSpecs{
+  return template==='mathemagic'?mathemagicDefaults:translationDefaults
+}
 type TranslationField=keyof typeof translationPolicies
 export type TranslationSpecs={[K in TranslationField]:keyof (typeof translationPolicies)[K] & string}
 export const translationFields=Object.keys(translationPolicies) as TranslationField[]
@@ -177,12 +182,15 @@ export function writingStyle({person,marks,quotes,spacing}:TranslationSpecs){
   const quote=corner?'直角引号'+policies.quotes.corner[1]:'引号跟随标点模式'+(half?'。'+followQuotes.half:'（外“…”内‘…’）。')
   return {example:phrases.join(''),phrases,guidance:quote+translationPolicies.spacing[spacing][1]}
 }
+export function punctuationText(specs:TranslationSpecs){
+  return '标点模式为'+policies.marks[specs.marks][0]+'，'+writingStyle(specs).guidance
+}
 export function translationText(specs:TranslationSpecs){
   if(translationFields.some(k=>!validTranslation(k,specs[k])))throw Error('请重新选择翻译规格。')
-  const {person,marks}=specs
+  const {person}=specs
   const name=policies.person[person][0]+(person==='D'?'（按已核实的姓名体系）':'')
   return '规格设定优先于模组默认，保留人工决定。人名翻译模式 '+name+'。'+
-    '标点模式为'+policies.marks[marks][0]+'，'+writingStyle(specs).guidance
+    punctuationText(specs)
 }
 export type Options={
   fields:Record<Check,string[]>

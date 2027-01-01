@@ -64,7 +64,9 @@ def studio_epub(folder):
     # References for a reflowable book, not ready-made archives.
     chapter = ET.parse(folder / "chapter.xhtml")
     assert chapter.find(".//{*}link").get("href") == "book.css"
-    assert chapter.find(".//{*}blockquote") is not None
+    assert chapter.findtext(".//{*}h1") == "海潮之前"
+    assert chapter.findtext(".//{*}h2") == "潮线的刻度"
+    assert "两朵浪花之间" in chapter.findtext(".//{*}blockquote", "")
     assert not chapter.findall(".//{*}script")
     css = (folder / "book.css").read_text(encoding="utf-8")
     assert "url(" not in css and "@import" not in css and "font-size: 1.9em" in css
@@ -73,6 +75,8 @@ def studio_epub(folder):
 
 
 def mathemagic_layout(pdf, kind):
+    text = "".join(page.get_text() for page in pdf)
+    assert "给定非零向量" in text and not set("，。？").intersection(text)
     # Measure the rendered paths. Checking the source alone misses a skewed rail or a broken frame.
     def matches(color, rgb):
         return color is not None and len(color) == 3 and all(abs(x - y) < .005 for x, y in zip(color, rgb))
@@ -105,6 +109,37 @@ def mathemagic_layout(pdf, kind):
     assert len(toc) == 2
     delta = abs(toc[0]["from"].x0 - toc[1]["from"].x0)
     assert delta > 100 if kind == "book" else delta < 2
+
+
+def essay_quotes(pdf):
+    def rgb(color):
+        return tuple(round(c * 255) for c in color or ())
+
+    count = 0
+    for page in pdf:
+        shapes = page.get_drawings()
+        washes = [s["rect"] for s in shapes if rgb(s["fill"]) == (247, 237, 226)]
+        rails = [s for s in shapes if rgb(s["color"]) == (164, 63, 43) and s["rect"].width < .01]
+        assert len(washes) == len(rails)
+        for bg, rail in zip(washes, rails):
+            line = rail["rect"]
+            assert not any(rail["lineCap"])
+            assert abs(line.x0 - rail["width"] / 2 - bg.x0) < .01
+            assert max(abs(line.y0 - bg.y0), abs(line.y1 - bg.y1)) < .01
+            count += 1
+    assert count == 2
+
+
+def rosepine_colors(pdf, kind, white):
+    book = kind == "book"
+    spans = [(s["text"].strip(), s["color"]) for b in pdf[4 if book else 2].get_text("dict")["blocks"]
+             for line in b.get("lines", []) for s in line["spans"]]
+    heading = 0x8E3B52 if book else (0x464261 if white else 0x91374A)
+    for text in ("层级与环境", "数学环境", "定义", "定理"):
+        assert (text, heading) in spans, (kind, white, text)
+    assert ("证明", 0x286983 if book or white else 0x325966) in spans
+    if book:
+        assert ("例", 0xA34658) in spans and ("习题", 0x79405B) in spans
 
 
 def compile_twice(folder, name):
@@ -163,6 +198,10 @@ def tex(base, out, group, file):
         if group == "mathemagic":
             assert "Overfull" not in log and "LaTeX Warning:" not in log, folder
             mathemagic_layout(pdf, kind)
+        if group == "essays":
+            essay_quotes(pdf)
+        if group == "rosepine":
+            rosepine_colors(pdf, kind, name == "white.tex")
         if group == "mathtranslations":
             with pymupdf.open(folder / "logo.pdf") as logo:
                 bounds = tuple(logo[0].rect)
@@ -243,6 +282,8 @@ def main():
         assert "README.md" in FILES[group], group
     assert [name for name in FILES["epub"] if name.endswith(".epub")] == ["reference-book/reference.epub"]
     assert FILES["mathtranslations"]["article/logo.pdf"] == FILES["mathtranslations"]["book/logo.pdf"]
+    assert FILES["epub"]["chapter.xhtml"] == FILES["manuscript"]["epub/chapter.xhtml"]
+    studio_epub(base / "epub")
     for group in ("manuscript", "essays", "academic"):
         studio_epub(base / group / "epub")
     for file in FILES["epub"]:

@@ -1,6 +1,6 @@
 # Mathemagic · 使用说明
 
-在「排版」选择 PDF 或 LaTeX，再选「Mathemagic」与文档类型。书籍目录分双栏，文章目录为单栏，正文均为单栏。
+在「排版」选择 PDF 或 LaTeX，再选「Mathemagic」与文档类型。书籍目录分双栏，文章目录为单栏，正文均为单栏。Mathemagic 默认使用半角标点，明确选过标点模式的项目沿用所选模式。仅调整普通文本的标点，保留公式、TeX 命令和引用键。
 
 | 文档类型 | 白底 | 暖色 |
 | --- | --- | --- |
@@ -15,13 +15,13 @@
 
 ```tex
 \begin{theorem}[平方的非负性]\label{thm:square}
-    对每个实数 \(x\)，都有 \(x^2\geqslant 0\)。
+    对每个实数 \(x\), 都有 \(x^2\geqslant 0\).
 \end{theorem}
 \begin{proof}
-    因为 \(x^2=|x|^2\)，结论成立。
+    因为 \(x^2=|x|^2\), 结论成立.
 \end{proof}
 \begin{proof}[验证]
-    在定理~\ref{thm:square} 中取 \(x=-2\)，得到 \(4\geqslant 0\)。
+    在定理~\ref{thm:square} 中取 \(x=-2\), 得到 \(4\geqslant 0\).
 \end{proof}
 ```
 

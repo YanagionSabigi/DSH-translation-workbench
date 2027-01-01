@@ -3,7 +3,7 @@ import type {Material} from '../../contracts/book-material.ts'
 import {hasPaperChoices,type Template} from '../../contracts/book-draft.ts'
 import {fontList,headers,folios,pages,quoteKinds} from '../../contracts/studio.ts'
 import {localFontFamily,pageDefaults,studioDesign,quoteSettings,type Typography} from '../../contracts/typography.ts'
-import type {PublicationSpecs} from '../../contracts/check-options.ts'
+import type {PublicationSpecs,TranslationSpecs} from '../../contracts/check-options.ts'
 import {NoteSample} from './CheckOptions.tsx'
 import {PresetReference,PaperVersion} from './PresetReference.tsx'
 import type {SessionAccess} from '../../contracts/session.ts'
@@ -11,17 +11,19 @@ import {LocalFont} from './LocalFont.tsx'
 import {AddFile,Pager,Refresh,Thumbnail} from './Materials.tsx'
 import {fileDate,type Library} from './library.ts'
 
-type Style={value:Typography,template:Template,epub:boolean,white:boolean,article:boolean,notes:PublicationSpecs}
+type Style={value:Typography,template:Template,epub:boolean,white:boolean,article:boolean,notes:PublicationSpecs,marks:TranslationSpecs['marks']}
 const tide=['潮汐与星图','海岸的刻度','清晨，观察员走到栈桥尽头，在木板上记下潮水的高度。','大海没有钟面，月亮却在岩壁上留下了时刻。','今天的高潮比昨天来得稍晚。']
 const math=['几何札记','曲线与距离','设平面上有两个定点，动点到它们的距离之和保持不变。这样的轨迹是一条椭圆。','定义　两个定点称为椭圆的焦点。','固定绳子的两端，用笔尖将它拉紧，沿着绳的内侧缓缓移动。']
 
-function Sheet({value:v,template,epub,white,article,notes}:Style){
+function Sheet({value:v,template,epub,white,article,notes,marks}:Style){
   const design=studioDesign(template),palette=design?.palette
   const rose=template==='rosepine',magic=template==='mathemagic',warm=hasPaperChoices(template)&&!white
   const mathematical=magic||template==='mathtranslations'
   const top=!epub&&v.folio==='top'
   const number=design?.number==='total'?'17 / 128':design?.number==='dash'?'– 17 –':'17'
-  const [title,chapter,paragraph,quote,tail]=mathematical?math:tide
+  // Only format the built-in example. User text and formula syntax are never rewritten here.
+  const sample=(text:string)=>magic&&marks==='half'?text.replaceAll('，',', ').replaceAll('。','. ').trimEnd():text
+  const [title,chapter,paragraph,quote,tail]=(mathematical?math:tide).map(sample)
   const showNote=notes.notePosition||notes.noteMarker
   const hybrid=notes.notePosition==='hybrid'
   const short=mathematical?'此处讨论平面上的椭圆。':'潮时依地点而异。'
@@ -32,13 +34,18 @@ function Sheet({value:v,template,epub,white,article,notes}:Style){
   const footnote=showNote&&<div className="q-footnote">
     {(hybrid||notes.notePosition==='chapter')&&<strong>本章注释　</strong>}
     {notes.notePosition==='book'&&<strong>全书注释　</strong>}
-    <NoteSample marker={notes.noteMarker} raised={false}/>　{hybrid?long:short} ↩
+    <NoteSample marker={notes.noteMarker} raised={false}/>　{sample(hybrid?long:short)} ↩
   </div>
   const paper=epub?pages.reader:pages[v.paper]
-  const spot=palette?.accent??(magic?'#800080':rose?'#286983':epub?'#426b58':'#252635')
-  const style={'--spot':spot,'--quote':palette?.ink??(rose?'#907aa9':epub?'#79a88a':spot),
-    '--tint':palette?.wash??(magic?'#f9f2f9':warm?'#f2e9e1':'#f3f4f6'),
-    width:'100%',background:palette?.paper??(warm?'#faf4ed':'#fff'),color:palette?.ink??(rose?'#464261':'#202325'),
+  const rosePalette=rose?(article
+    ?warm?{accent:'#91374a',ink:'#302c32',quote:'#735765',wash:'#f4ede8',paper:'#fcf7f0'}
+      :{accent:'#286983',ink:'#464261',quote:'#907aa9',wash:'#f3f4f6',paper:'#fff'}
+    :{accent:'#8e3b52',ink:'#464261',quote:'#79638d',wash:warm?'#f4e5e2':'#faf7f8',paper:warm?'#faf4ed':'#fff'}):undefined
+  const colors=rosePalette??palette
+  const spot=colors?.accent??(magic?'#800080':epub?'#426b58':'#252635')
+  const style={'--spot':spot,'--quote':rosePalette?.quote??palette?.ink??(epub?'#79a88a':spot),
+    '--tint':colors?.wash??(magic?'#f9f2f9':'#f3f4f6'),
+    width:'100%',background:colors?.paper??(warm?'#faf4ed':'#fff'),color:colors?.ink??'#202325',
     aspectRatio:paper.width+'/'+paper.height,fontFamily:fontList[v.font].css,
     fontSize:v.size+'px',lineHeight:v.leading,'--indent':v.indent?(epub&&!design?'1.5em':'2em'):'0',
     '--inset':epub?'6%':(rose?20:25)*100/paper.width+'%'} as React.CSSProperties
@@ -54,7 +61,7 @@ function Sheet({value:v,template,epub,white,article,notes}:Style){
         {(!epub||!design)&&<div className="q-section-name">{!epub&&article?'一　·　引言':'第一章'}</div>}
         <div className="q-leaf-title" style={{fontSize:v.heading,color:!epub?palette?.ink:undefined,
           borderBottom:epub&&design?'1px solid':undefined,paddingBottom:epub&&design?'.6em':undefined}}>{chapter}</div>
-        <p>{paragraph}{hybrid&&<>〔译者注：{short}〕</>}</p>
+        <p>{paragraph}{hybrid&&<>〔译者注{magic&&marks==='half'?': ':'：'}{sample(short)}〕</>}</p>
         <blockquote className={'q-quote-'+v.quote} style={{
           ...(design?{fontFamily:'inherit',borderColor:spot,borderLeft:v.quote==='tint'?'2px solid '+spot:undefined,
             background:v.quote==='frame'?'transparent':undefined}:{}),

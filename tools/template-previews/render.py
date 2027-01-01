@@ -7,7 +7,6 @@ import subprocess
 import sys
 from pathlib import Path
 from tempfile import mkdtemp
-from zipfile import ZipFile
 
 import pymupdf
 from PIL import Image
@@ -71,16 +70,13 @@ def print_pages(out, key, source, pages):
 
 
 def epub_pages(out):
-    # The standard EPUB includes a whole book. Use chapter two for the table,
-    # block quote and endnote. The other three presets ship one XHTML chapter.
-    standard = TEMPLATES / "epub"
-    with ZipFile(standard / "reference-book/reference.epub") as archive:
-        chapter = archive.read("EPUB/chapter-two.xhtml").decode("utf-8")
-    pages = {"epub": [chapter, (standard / "book.css").read_text(encoding="utf-8")]}
-    for name in CLASSICS:
-        base = TEMPLATES / name / "epub"
-        pages["epub." + name] = [(base / file).read_text(encoding="utf-8")
-                                  for file in ("chapter.xhtml", "book.css")]
+    pages = {}
+    for name in ("epub", *CLASSICS):
+        base = TEMPLATES / name
+        if name != "epub":
+            base = base / "epub"
+        key = "epub" if name == "epub" else "epub." + name
+        pages[key] = [(base / file).read_text(encoding="utf-8") for file in ("chapter.xhtml", "book.css")]
     subprocess.run(["node", Path(__file__).with_name("epub.mjs")], cwd=out,
                    input=json.dumps(pages).encode("utf-8"), check=True, timeout=90)
     for key in pages:

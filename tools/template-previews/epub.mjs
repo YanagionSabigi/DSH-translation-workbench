@@ -9,7 +9,7 @@ try{
   console.log('Chromium',browser.version())
   for(const [name,[xhtml,css]] of Object.entries(pages)){
     if(!/^epub(?:\.(?:manuscript|essays|academic))?$/.test(name))throw Error('Unexpected EPUB preset')
-    const width=name==='epub'?580:470
+    const width=470
     const viewport={width,height:Math.round(width*Math.SQRT2)}
     const page=await browser.newPage({viewport,deviceScaleFactor:2,locale:'zh-CN',
       offline:true,javaScriptEnabled:false,serviceWorkers:'block'})
@@ -22,7 +22,8 @@ try{
     await page.goto(origin+'chapter.xhtml')
     const valid=await page.evaluate(async()=>{
       await document.fonts.ready
-      return document.styleSheets.length===1&&document.querySelector('h1')&&document.querySelector('blockquote')&&
+      return document.styleSheets.length===1&&document.querySelector('h1')?.textContent==='海潮之前'&&
+        document.querySelector('h2')?.textContent==='潮线的刻度'&&document.querySelector('blockquote')&&
         document.documentElement.scrollWidth<=innerWidth&&document.documentElement.scrollHeight<=innerHeight
     })
     if(!valid)throw Error('Missing or clipped EPUB content in '+name)

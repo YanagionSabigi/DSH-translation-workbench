@@ -156,6 +156,8 @@ class Press(unittest.TestCase):
         self.assertNotIn(r'\input{x}', s)
         self.assertIn('1.65', stylesheet(design, False))
         self.assertIn('border:', stylesheet(design, False))
+        design['settings']['layout']['quote'] = 'tint'
+        self.assertIn('colback=Wash,frame hidden,boxrule=0pt,boxsep=1.5mm,borderline west={1.5pt}{0pt}{Spot}', typeset(book, design))
         design['settings']['layout']['size'] = r'12}\input{evil}'
         with self.assertRaises(ValueError):
             typeset(book, design)

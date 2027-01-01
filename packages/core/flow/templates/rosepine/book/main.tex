@@ -1,7 +1,7 @@
 \documentclass[UTF8,12pt,oneside,fontset=fandol]{ctexbook}
 \usepackage[a4paper,margin=2cm,headheight=22pt]{geometry}
 \usepackage{xcolor}
-\definecolor{accent}{HTML}{286983}
+\definecolor{accent}{HTML}{8e3b52}
 \definecolor{rose}{HTML}{d7827e}
 \usepackage{fancyhdr}
 \ctexset{chapter={
@@ -9,6 +9,11 @@
     beforeskip=16pt,afterskip=10pt,
     aftertitle={\par\nobreak\vspace{4pt}\noindent
         \textcolor{rose}{\rule{\textwidth}{0.4pt}}}}}
+\ctexset{
+    part/format+={\color{accent}},
+    section/format+={\color{accent}},
+    subsection/format+={\color{accent}},
+    subsubsection/format+={\color{accent}}}
 \pagestyle{fancy}
 \fancyhf{}
 \fancyhead[L]{\small\color{accent}\nouppercase{\leftmark}}
@@ -20,13 +25,13 @@
 \usepackage[version=4]{mhchem}
 \usepackage{tcolorbox}
 
-% Official Rosé Pine Dawn: https://rosepinetheme.com/palette/
+% Adapted from Rosé Pine Dawn: https://rosepinetheme.com/palette/
 \definecolor{rpbase}{HTML}{faf4ed}
 \definecolor{rptext}{HTML}{464261}
 \definecolor{proofcolor}{HTML}{286983}
-\definecolor{quotecolor}{HTML}{907aa9}
-\definecolor{examplecolor}{HTML}{56949f}
-\definecolor{exercisecolor}{HTML}{b4637a}
+\definecolor{quotecolor}{HTML}{79638d}
+\definecolor{examplecolor}{HTML}{a34658}
+\definecolor{exercisecolor}{HTML}{79405b}
 \color{rptext}
 
 \usepackage{hyperref}
@@ -52,7 +57,7 @@
 \input{reading-style.tex}
 
 \begin{document}
-\title{数学排版模板示例}
+\title{\textcolor{accent}{数学排版模板示例}}
 \author{模板示例}
 \date{}
 \maketitle
