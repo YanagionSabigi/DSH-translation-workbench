@@ -119,7 +119,9 @@ def essay_quotes(pdf):
     for page in pdf:
         shapes = page.get_drawings()
         washes = [s["rect"] for s in shapes if rgb(s["fill"]) == (247, 237, 226)]
-        rails = [s for s in shapes if rgb(s["color"]) == (164, 63, 43) and s["rect"].width < .01]
+        # The cover has a 0.35 pt decorative rule in the same color.
+        rails = [s for s in shapes if rgb(s["color"]) == (164, 63, 43) and s["rect"].width < .01
+                 and abs((s["width"] or 0) - 1.5 * 72 / 72.27) < .01]
         assert len(washes) == len(rails)
         for bg, rail in zip(washes, rails):
             line = rail["rect"]
