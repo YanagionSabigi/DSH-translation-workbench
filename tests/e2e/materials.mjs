@@ -510,7 +510,7 @@ await withWeb({testId,port:17416},async page=>{
       for(const table of ['design_jobs','flow_projects'])assert.equal(db.prepare('SELECT count(*) AS n FROM '+table).get().n,0)
     }finally{db.close()}
     assert.deepEqual(errors,[])
-    console.log('PASS actual editor, 2 home actions, '+chapters.length+' guide panels, rules, evidence, review PDF, WeRead export, cover gallery, print samples, history, glossary, stale version, no task sent')
+    console.log('PASS actual editor, 3 home actions, '+chapters.length+' guide panels, rules, evidence, review PDF, WeRead export, cover gallery, print samples, history, glossary, stale version, no task sent')
   }catch(e){
     await shot('error').catch(()=>{})
     console.error((await app.innerText()).slice(0,780),errors)

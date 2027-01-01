@@ -151,11 +151,17 @@ await withWeb({port:17378,testId},async page=>{
     await save('下载 PDF','final.pdf')
     await save('下载 TeX 源码','final.zip')
     await shot('publish')
-    await click('返回主页')
+    // The picker renders its buttons before session mode and projects arrive.
+    // Check sharing only once the list is populated and demo mode is known.
+    const returnHome=async()=>{
+      await click('返回主页')
+      await app.locator('.q-projects .flow-recent').first().waitFor()
+    }
+    await returnHome()
     assert.equal(await app.getByRole('link',{name:'做得满意？分享给更多人！',exact:true}).count(),0,'the built-in professional sample remains ineligible')
     await app.locator('.flow-recents button').first().click()
     await button('下载 PDF').waitFor()
-    await click('返回主页')
+    await returnHome()
     await click('排版')
     const volumes=join(root,'.local','e2e',testId,'publication','demo','flows')
     const workspace=join(volumes,readdirSync(volumes).find(s=>/^[a-f0-9-]{36}$/.test(s)))
@@ -173,7 +179,7 @@ await withWeb({port:17378,testId},async page=>{
     assert.match(await draft.innerText(),/book\.css/)
     assert.equal(await button('下载 EPUB').count(),0)
     assert.deepEqual(readFileSync(join(workspace,'cache.json')),original)
-    await click('返回主页')
+    await returnHome()
     assert.equal(await app.getByRole('link',{name:'做得满意？分享给更多人！',exact:true}).count(),0,'preparing a reflow draft alone is not a finished publication')
     await click('翻译')
     await click(/载入样书/)
