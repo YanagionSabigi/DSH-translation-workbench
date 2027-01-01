@@ -214,6 +214,20 @@ test('title page · each role can mix ordered models and people with one logo pe
   }
 })
 
+test('title page · quoted names stay one entry even when they resemble adjacent labels',()=>{
+  const titlePage:TitlePageChoice={enabled:true,initial:'',polish:'',layout:'',cover:'',companies:{initial:'human'},
+    people:{initial:'甲」，初翻署名「乙'},additional:{initial:[{company:'human',person:'丙'}]}}
+  const prompt=(page:TitlePageChoice)=>composeBookPrompt({...defaults,stage:'layout',titlePage:page},paths)
+  const separate:TitlePageChoice={...titlePage,people:{initial:'甲'},additional:{initial:[{company:'human',person:'乙'},{company:'human',person:'丙'}]}}
+  assert.notEqual(prompt(titlePage),prompt(separate))
+  const special='「甲」"乙"\\丙\x60<丁>'
+  const mixed=prompt({...titlePage,additional:{initial:[{company:'other',model:special},{company:'human',person:'丙'}]}})
+  assert.match(mixed,/JSON 字符串.*一条/)
+  assert.deepEqual([...mixed.matchAll(/初翻(?:署名|模型)\x60([^\x60]*)\x60/g)].map(m=>JSON.parse(m[1])),['甲」，初翻署名「乙',special])
+  assert.match(mixed,/初翻署名「丙」/)
+  assert.doesNotMatch(prompt(separate),/声明中的 JSON 字符串/)
+})
+
 test('title page · blank primary, extra-only logos, disabled declarations and malformed or unsafe entries',()=>{
   const empty:TitlePageChoice={enabled:true,initial:'',polish:'',layout:'',cover:''}
   const prompt=(titlePage:TitlePageChoice)=>composeBookPrompt({...defaults,stage:'layout',titlePage},{...paths,logos:'logos'})
