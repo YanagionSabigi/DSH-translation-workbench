@@ -52,6 +52,16 @@ test('standalone layout excludes translation settings even with legacy or stale 
   assert.match(composeBookPrompt({...selection,layoutOnly:false},paths),/人名翻译模式.*不推断人物身份/s)
 })
 
+test('review of missing notes follows the same placement as the book and recognizes short inline notes',()=>{
+  for(const review of ['assets','account'] as const){
+    const choice:Choice={...defaults,stage:'review',review}
+    const standard=composeBookPrompt(choice,paths)
+    assert.doesNotMatch(standard,/短注随文/)
+    const custom=composeBookPrompt({...choice,options:restoreSpecs({notePosition:'hybrid'})},paths)
+    assert.match(custom,/短注随文，长注章末.*30 字以内.*〔译者注：.*超过 30 字.*章末.*随文短注不另加注号/)
+  }
+})
+
 test('direct output keeps captions with their images and puts notes at chapter end unless explicitly changed',()=>{
   for(const stage of ['quick','resume','trial','layout','repair'] as const)for(const format of ['epub','pdf','tex'] as const){
     const task:Choice={...defaults,stage,format,template:format==='epub'?'epub':'rosepine',pages:{first:1,last:2}}

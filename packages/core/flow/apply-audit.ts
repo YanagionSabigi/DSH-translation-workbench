@@ -203,8 +203,16 @@ type CacheUnit={
   unitId:string
   label:string
   sourceText?:string
+  position?:{rows:unknown[],index:number}
   getText:()=>string
   setText:(val:string)=>void
+}
+
+function sourceOf(row:unknown){
+  if(!row||typeof row!=='object'||Array.isArray(row))return
+  const rec=row as Record<string,unknown>
+  const key=SOURCE_FIELDS.find(f=>typeof rec[f]==='string')
+  if(key)return String(rec[key])
 }
 
 function extractCacheUnits(root:unknown,native=false){
@@ -216,7 +224,7 @@ function extractCacheUnits(root:unknown,native=false){
     seen.add(id)
     return !reason
   }
-  const visitRow=(row:unknown,fallbackId:string)=>{
+  const visitRow=(row:unknown,fallbackId:string,position?:CacheUnit['position'])=>{
     if(!row||typeof row!=='object'||Array.isArray(row))return
     const rec=row as Record<string,unknown>
     const rawId=native?rec.id??fallbackId:rec.segment_id??rec.id??rec.key??rec.unit_id??fallbackId
@@ -226,17 +234,15 @@ function extractCacheUnits(root:unknown,native=false){
     if(!unique(unitId,label))return
     const field=TARGET_FIELDS.find(f=>typeof rec[f]==='string')
     if(!field)return
-    const source=SOURCE_FIELDS.find(f=>typeof rec[f]==='string')
-    const sourceText=source?String(rec[source]):undefined
-    units.push({unitId,label,sourceText,getText:()=>String(rec[field]),setText:val=>{rec[field]=val}})
+    units.push({unitId,label,position,sourceText:sourceOf(row),getText:()=>String(rec[field]),setText:val=>{rec[field]=val}})
   }
   const visitLists=(obj:Record<string,unknown>,prefix='')=>{
     for(const k of CONTAINER_KEYS){
       const rows=obj[k]
-      if(Array.isArray(rows))rows.forEach((row,i)=>visitRow(row,prefix+(i+1)))
+      if(Array.isArray(rows))rows.forEach((row,i)=>visitRow(row,prefix+(i+1),{rows,index:i}))
     }
   }
-  if(Array.isArray(root))root.forEach((row,i)=>visitRow(row,String(i+1)))
+  if(Array.isArray(root))root.forEach((row,i)=>visitRow(row,String(i+1),{rows:root,index:i}))
   else if(root&&typeof root==='object'){
     const obj=root as Record<string,unknown>
     if(Array.isArray(obj.chapters))obj.chapters.forEach((ch,i)=>{
@@ -312,18 +318,22 @@ type Cache=Extract<ReturnType<typeof readCache>,{units:CacheUnit[]}>
 export function sourcePassages(json:string,rows:ReviewRow[]){
   const cache=readCache(json)
   if(!cache.units)return
-  const positions=new Map(cache.units.map((unit,i)=>[unit.unitId,i]))
-  const source=(i:number)=>{
-    const text=cache.units[i]?.sourceText
+  const source=(text?:string)=>{
     return text?.trim()&&text.length<=4000&&!text.includes('\0')?text:undefined
   }
   const found:Record<string,SourcePassage>={}
   for(const row of rows){
     if(row.passage)continue
-    const at=positions.get(row.target_id)
-    if(at===undefined||normalizeLf(cache.units[at].getText())!==normalizeLf(row.baseline))continue
-    const text=source(at)
-    if(text)found[row.id]={text,before:source(at-1),after:source(at+1)}
+    const unit=cache.byId.get(row.target_id)
+    if(!unit||normalizeLf(unit.getText())!==normalizeLf(row.baseline))continue
+    const text=source(unit.sourceText)
+    if(!text)continue
+    // Use the original array, never the filtered set of editable translations.
+    // A dictionary or a different chapter does not establish adjacency.
+    const at=unit.position
+    const before=at&&source(sourceOf(at.rows[at.index-1]))
+    const after=at&&source(sourceOf(at.rows[at.index+1]))
+    found[row.id]={text,before,after}
   }
   return Object.keys(found).length?found:undefined
 }

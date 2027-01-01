@@ -1,5 +1,6 @@
 import React,{useEffect,useMemo,useState} from 'react'
 import type {Material} from '../../contracts/book-material.ts'
+import type {NotePosition} from '../../contracts/check-options.ts'
 import {readSheet,type Sheet} from '../../contracts/round-sheet.ts'
 import {actionLabels} from '../../contracts/review-actions.ts'
 import {ReviewProgress,ReviewSnippet} from './ReviewMarkup.tsx'
@@ -102,8 +103,8 @@ function RevisionAuditPanel({ctx:c,useBasis}:{ctx:Round,useBasis?:(file:Material
   </section>
 }
 
-function Rows({library:l,file,sheet,open,state,useBasis}:{
-  library:Library,file:Material,sheet:Sheet,open:(item:Material)=>void,state:RoundState,useBasis?:(file:Material)=>void
+function Rows({library:l,file,sheet,open,state,useBasis,notePosition}:{
+  library:Library,file:Material,sheet:Sheet,open:(item:Material)=>void,state:RoundState,notePosition?:NotePosition,useBasis?:(file:Material)=>void
 }){
   const ctx=useRound(l,file,sheet,open,state)
   const [q,search]=useState(''),[picked,choose]=useState(''),[page,go]=useState(0)
@@ -134,8 +135,9 @@ function Rows({library:l,file,sheet,open,state,useBasis}:{
       ctx.setTailNote('已到本轮当前筛选末尾')
     }
   }:undefined
+  if(ctx.checkingProofs)return ctx.error?<small role="alert">{ctx.error}</small>:<small>正在核对证据图…</small>
   return <>
-    <RoundBar ctx={ctx} reset={reset}/>
+    <RoundBar ctx={ctx} reset={reset} notePosition={notePosition}/>
     {state.legacyText&&<small role="status">已恢复旧版文字审校。此前未支持的附加字段不参与决定。</small>}
     {ctx.state?.changedProofs?.length&&<small role="alert">有 {ctx.state.changedProofs.length} 项证据图已变化，请重新核对后逐项决定。</small>}
     {!ctx.distilling&&<>
@@ -178,7 +180,7 @@ function Rows({library:l,file,sheet,open,state,useBasis}:{
   </>
 }
 
-export function ReviewReader({library:l,initial,useBasis}:{library:Library,initial?:Material,useBasis?:(file:Material)=>void}){
+export function ReviewReader({library:l,initial,useBasis,notePosition}:{library:Library,initial?:Material,notePosition?:NotePosition,useBasis?:(file:Material)=>void}){
   const files=l.items.filter(v=>v.group==='review')
   const [key,choose]=useState(initial?.key??''),[receipt,show]=useState<Receipt>()
   const [loaded,set]=useState<{key:string,sheet?:Sheet,state?:RoundState,error?:string}>()
@@ -226,7 +228,7 @@ export function ReviewReader({library:l,initial,useBasis}:{library:Library,initi
     </>}
     {file&&!loaded&&<small>正在读取建议…</small>}
     {!l.loading&&file&&sheet&&loaded?.state&&(sheet.rows.length?
-      <Rows key={file.key} library={l} file={file} sheet={sheet} state={loaded.state} open={item=>choose(item.key)} useBasis={useBasis}/>:
+      <Rows key={file.key} library={l} file={file} sheet={sheet} state={loaded.state} notePosition={notePosition} open={item=>choose(item.key)} useBasis={useBasis}/>:
       <small>这轮没有需要选择的建议。</small>)}
   </div>
 }

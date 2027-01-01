@@ -328,6 +328,16 @@
                     },
                     "renew": {
                       "$ref": "#/$defs/__schema1"
+                    },
+                    "notePosition": {
+                      "type": "string",
+                      "enum": [
+                        "foot",
+                        "chapter",
+                        "book",
+                        "hybrid",
+                        "source"
+                      ]
                     }
                   },
                   "required": [

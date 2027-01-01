@@ -410,7 +410,7 @@ export function BookComposer({source,mode,onRescan,scan,session,initial,disabled
     <FileState library={library}/>
     {page==='visuals'?<VisualReview library={library} initial={visualFile} basis={basis} storageKey={key+':visual'} version={visualVersion}
       select={inspectVisual} prepare={checkVisuals} useBasis={item=>{setRef('basis',item);task('layout')}}/>:
-      page==='readReview'?<ReviewReader library={library} initial={report} useBasis={item=>{setRef('basis',item);task('layout')}}/>:page==='versions'?<Versions {...{library,archive,select,layoutOnly}}/>:<Lexicon library={library} initial={termsFile} domain={prefs.domain}
+      page==='readReview'?<ReviewReader library={library} initial={report} notePosition={selectedSpecs(checksForBook).notePosition} useBasis={item=>{setRef('basis',item);task('layout')}}/>:page==='versions'?<Versions {...{library,archive,select,layoutOnly}}/>:<Lexicon library={library} initial={termsFile} domain={prefs.domain}
       archive={termArchive} continueWith={file=>{setRef('lexicon',file);task('resume')}}
       extract={(file,domain)=>{
         if(file)setRef('lexicon',file)

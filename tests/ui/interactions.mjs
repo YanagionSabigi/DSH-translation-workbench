@@ -31,11 +31,15 @@ async function inspect(u,terms){
 test('review distillation, memory selection, home multi-source builder, module adoption and full-book scans',async t=>{
   const u=await start(t,{width:437})
   const {page,b,click,button,label,chat,openBook}=u
+  await click('排版')
+  await page.locator('summary').filter({hasText:'规格设置'}).click()
+  await label('注释位置').selectOption('hybrid')
   await click('审校')
   await label('审校来源').selectOption('assets')
   await click('生成审校提示词')
   await page.waitForFunction(()=>document.getElementById('chat').value.includes('全书素材与引用'))
   assert.match(await chat.inputValue(),/actions/)
+  assert.match(await chat.inputValue(),/短注随文，长注章末.*随文短注不另加注号/)
   await chat.fill('')
   await label('审校来源').selectOption('terminology')
   await label('复审词表').selectOption(b.term.key)
@@ -120,6 +124,37 @@ test('review list renders math and differences preserve each expression and each
   await label('修改说明 1').fill('按原页修订结构。')
   await click('保存修改')
   await page.locator('.q-choice-note').getByText('按原页修订结构。').waitFor()
+})
+
+test('review reloads changed evidence on focus without losing the open row or an unsaved edit',async t=>{
+  let picture
+  const u=await start(t,{width:570},b=>{
+    const file=join(b.cwd,b.review.path),source=JSON.parse(readFileSync(file,'utf8'))
+    mkdirSync(join(file,'..','证据'),{recursive:true})
+    picture=join(file,'..','证据','源图.png')
+    writeFileSync(picture,readFileSync('packages/core/flow/templates/aiLogos/deepseek.png'))
+    source.items[0].proofs={before:'证据/源图.png'}
+    writeFileSync(file,JSON.stringify(source))
+  })
+  const {page,click,label}=u
+  await inspect(u,false)
+  const detail=page.locator('.q-review-detail')
+  await click('接受')
+  await detail.getByText(/接受.*已保存/).waitFor()
+  await click('手动改译文')
+  const input=label('我的译文')
+  await input.fill('尚未保存的文字。')
+  writeFileSync(picture,readFileSync('packages/core/flow/templates/aiLogos/gemini.png'))
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')))
+  await page.waitForTimeout(1100)
+  assert.equal(await input.inputValue(),'尚未保存的文字。')
+  await click('取消编辑')
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')))
+  await detail.getByText(/证据图已变化/).waitFor({timeout:5000})
+  assert.equal(await detail.getByRole('progressbar').getAttribute('aria-valuenow'),'0')
+  await detail.locator('.q-thumb img').waitFor()
+  await click('接受')
+  await detail.getByText(/接受.*已保存/).waitFor()
 })
 
 test('review renders scoped evidence and math, counts whole-sheet progress and lets the reader edit structure',async t=>{

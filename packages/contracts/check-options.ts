@@ -103,6 +103,12 @@ export const policies={
 } as const
 export type RulePolicy=keyof typeof policies
 type SpecModes={[K in RulePolicy]:keyof (typeof policies)[K] & string}
+export type NotePosition=SpecModes['notePosition']
+export function reviewNotes(position?:NotePosition){
+  if(!position)return '如需处理注释，先确认本书的注释位置。随文短注不另加注号和回链。'
+  const [name,rule]=policies.notePosition[position]
+  return '涉及注释时，注释位置采用「'+name+'」。'+rule
+}
 // Checking an existing layout can preserve source typography. A new
 // translation only offers the two punctuation systems in the writing guide.
 export const translationPolicies={

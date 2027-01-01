@@ -2,7 +2,7 @@
 import {domains,templates,roseLabel,isClassic,taskNames,type Stage,type Domain,type Template,type DraftFiles} from './book-draft.ts'
 import type {TrialPages,FlowView} from './flow.ts'
 import type {Material,MaterialGroup} from './book-material.ts'
-import {checkText,checkSpacing,checkGroups,checkIds,allFields,defaultOptions,publicationSpecs,translationDefaults,translationText,withTranslation,
+import {checkText,checkSpacing,checkGroups,checkIds,allFields,defaultOptions,publicationSpecs,selectedSpecs,reviewNotes,translationDefaults,translationText,withTranslation,
   type TranslationSpecs,type Options,type Check} from './check-options.ts'
 import {describePage,type Typography} from './typography.ts'
 import {code,shortContext} from './round-instructions.ts'
@@ -191,7 +191,7 @@ function layout(o:Choice,files:DraftFiles){
 
 function review(o:Choice,files:DraftFiles){
   if(o.review==='assets')return [
-    '全书素材与引用复审。按原书物理页及稳定段号逐页比对底稿与成品。检查引文误作正文、图注脱离、注释掉入正文、注号和回链缺失、漏图漏式、图片误当公式或公式误当图片。核实图内文字、图表、编号与排版位置。',
+    '全书素材与引用复审。按原书物理页及稳定段号逐页比对底稿与成品。检查引文误作正文、图注脱离、独立注释误入正文、应有的注号和回链缺失、漏图漏式、图片误当公式或公式误当图片。核实图内文字、图表、编号与排版位置。',
     '逐一核实「见第几页、章、图、公式」的书内引用，建立印刷页到物理页和实际章节的对应关系，提出可点击的内部跳转。报告已查范围与缺件，逐处生成可选择的结构修改，不直接改稿。']
   if(o.review==='terminology'){
     if(!files.lexicon)throw Error('请选择本次复审使用的术语表。')
@@ -404,7 +404,7 @@ export function composeBookPrompt(o:Choice,files:DraftFiles){
     }
     if(output)steps.push(...layout(o,files))
   }
-  if(stage==='review'||stage==='polish')steps.push(shortContext+
+  if(stage==='review'||stage==='polish')steps.push(reviewNotes(selectedSpecs(o.options??defaultOptions()).notePosition),shortContext+
     ' 用既有 before/proposal/rationale/baseline 逐项列出相对上一版的变化，不另造重复 diff 数据层。'+
     ' 引文、图注、图片、公式、注释和页码或图式跳转等需求按任务指南写入 actions。只改结构时填 proposal 为 null 并列出 actions，不得只在理由中解释。'+
     ' 按任务指南另存 `审校建议.json`。保留我的原始意见、AI 答复、修改理由和原文证据。回读检查可解析及条目完整性，等待我逐项选择。')

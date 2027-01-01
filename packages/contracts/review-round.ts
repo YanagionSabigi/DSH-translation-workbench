@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import {policies,type NotePosition} from './check-options.ts'
 import {actions,proofs,localProofs,type ReviewProofs,type EditorialAction} from './review-actions.ts'
 import {memoryInput,type Distilled} from './workshop.ts'
 import {sha} from './index.ts'
@@ -22,7 +23,8 @@ const operation=z.discriminatedUnion('kind',[
   z.strictObject({kind:z.literal('rest'),token:sha}),
   z.strictObject({kind:z.literal('request'),token:sha,renew:sha.optional()}),
   z.strictObject({kind:z.literal('receive'),token:sha,answer:sha}),
-  z.strictObject({kind:z.literal('publish'),token:sha,renew:sha.optional()}),
+  z.strictObject({kind:z.literal('publish'),token:sha,renew:sha.optional(),
+    notePosition:z.enum(Object.keys(policies.notePosition) as NotePosition[]).optional()}),
   z.strictObject({kind:z.literal('audit'),token:sha,candidate:sha}),
   z.strictObject({kind:z.literal('apply_local'),token:sha}),
   z.strictObject({kind:z.literal('distill'),token:sha,memory:memoryInput.optional(),

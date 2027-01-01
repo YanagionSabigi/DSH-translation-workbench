@@ -1,6 +1,7 @@
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import type {Material} from '../../contracts/book-material.ts'
-import {actionLimit,type EditorialAction} from '../../contracts/review-actions.ts'
+import type {NotePosition} from '../../contracts/check-options.ts'
+import {actionLimit,proofPath,type EditorialAction} from '../../contracts/review-actions.ts'
 import {Distill} from './Distill.tsx'
 import {ActionList,StructuralEdits} from './StructuralEdits.tsx'
 import {ReviewText,Speech,reviewChanges} from './ReviewMarkup.tsx'
@@ -73,6 +74,29 @@ export function useRound(l:Library,file:Material|undefined,sheet:Sheet,open:(ite
     if(file&&!initial)l.round(file,{kind:'open'}).then(v=>{if(!stopped)set(v)}).catch(e=>{if(!stopped)warn(message(e))})
     return ()=>{live.current=false;stopped=true}
   },[file?.key,l.round,initial])
+
+  // Silent material refreshes can change a picture without changing the JSON.
+  // Reopen just this round, keeping the selected row and all local controls.
+  const proofKeys=useMemo(()=>{
+    if(!file||sheet.profile!=='review')return ''
+    const refs=new Set<string>()
+    for(const {proofs} of sheet.rows)if(proofs){
+      for(const path of Object.values(proofs))if(path)refs.add(proofPath(file.path,path)!)
+    }
+    return refs.size?JSON.stringify(l.items.filter(m=>m.group==='proof'&&refs.has(m.path)).map(m=>m.key).sort()):''
+  },[file?.path,sheet,l.items])
+  const [seenProofs,pinProofs]=useState(proofKeys)
+  const checkingProofs=seenProofs!==proofKeys&&!locked
+  useEffect(()=>{
+    if(!file||!checkingProofs)return
+    let stopped=false
+    warn('')
+    l.round(file,{kind:'open'}).then(fresh=>{
+      if(stopped||sending.current)return
+      set(fresh);ack(undefined);pinProofs(proofKeys)
+    }).catch(e=>{if(!stopped)warn(message(e)+' 请刷新后重新核对证据图。')})
+    return ()=>{stopped=true}
+  },[file?.key,l.round,checkingProofs,proofKeys])
 
   const waiting=state?.waiting,ticket=waiting?.ticket,version=state?.token
   // The default view follows the newest file. Once someone edits or asks,
@@ -259,14 +283,14 @@ export function useRound(l:Library,file:Material|undefined,sheet:Sheet,open:(ite
     else ack({outcome:'blocked',text,replyTicket})
   }
   return {
-    region,session:l.session,library:l,file,sheet,error,state,receipt,showDraft,busy,send,selectVerified,choices,asked,decided,remaining,structured,
+    region,session:l.session,library:l,file,sheet,error,checkingProofs,state,receipt,showDraft,busy,send,selectVerified,choices,asked,decided,remaining,structured,
     distilling,setDistilling,match,filter,filterBy,choose,buffers,input,discard,guard,pendingGuard,draftDecisionFor,
     saveDirtyAndContinue,discardDirtyAndContinue,open,dirty,locked,autoNext,setAutoNext,tailNote,setTailNote,
   }
 }
 export type Round=ReturnType<typeof useRound>
 
-export function RoundBar({ctx:c,reset,useFile}:{ctx:Round,reset:()=>void,useFile?:(file:Material)=>void}){
+export function RoundBar({ctx:c,reset,useFile,notePosition}:{ctx:Round,reset:()=>void,notePosition?:NotePosition,useFile?:(file:Material)=>void}){
   const {sheet,state,asked,remaining,decided,busy}=c
   const [confirm,ask]=useState(false)
   const terms=sheet.profile==='terms'
@@ -311,7 +335,7 @@ export function RoundBar({ctx:c,reset,useFile}:{ctx:Round,reset:()=>void,useFile
         {!!remaining&&!confirm&&<button type="button" className="q-pill-secondary" onClick={()=>ask(true)}>
           {terms?'采取余下全部条目（'+remaining+' 项）':'接受其余 '+remaining+' 项'}</button>}
         {!!decided&&(!terms||!state.published)&&<button type="button" className={asked?'':'primary'}
-          onClick={()=>void c.send({kind:'publish',token,...(state.expiredDecision?{renew:state.expiredDecision}:{})})}>
+          onClick={()=>void c.send({kind:'publish',token,...(notePosition?{notePosition}:{}),...(state.expiredDecision?{renew:state.expiredDecision}:{})})}>
           {terms?'另存修订词表':state.expiredDecision?'重新另存决定':state.published?'再填入应用提示词':'保存决定并生成应用提示词'}</button>}
         {!terms&&!c.structured&&!state.expiredDecision&&!!decided&&!!sheet.basis&&!!sheet.basis_sha256&&/\.(?:md|txt|tex|json)$/i.test(sheet.basis)&&
           <button type="button" onClick={()=>void c.send({kind:'apply_local',token})}>

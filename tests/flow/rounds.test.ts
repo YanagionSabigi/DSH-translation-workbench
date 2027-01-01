@@ -269,7 +269,13 @@ test('manual structural corrections work on legacy null rows, can be questioned 
   const {open,mark,request,run,read}=await scenario(t,true)
   const actions=[{kind:'translator_note' as const,instruction:'译者注说明计时方式。'}]
   let state=mark(open(),'r2',{mode:'edit',text:'天空暗了。',actions})
-  const manual=run({kind:'publish',token:state.token})
+  const manual=run({kind:'publish',token:state.token,notePosition:'hybrid'})
+  assert.match(manual.prompt!,/短注随文，长注章末.*30 字以内.*〔译者注：.*超过 30 字.*章末.*随文短注不另加注号/)
+  assert.doesNotMatch(manual.prompt!,/注释、译者注绑定注号/)
+  const chapter=run({kind:'publish',token:state.token,notePosition:'chapter'})
+  assert.equal(chapter.published?.key,manual.published?.key)
+  assert.match(chapter.prompt!,/章节尾注/)
+  assert.doesNotMatch(chapter.prompt!,/短注随文/)
   assert.deepEqual(JSON.parse(read(manual.published!)).items[0].actions,actions)
   state=mark(state,'r2',{mode:'ask',comment:'再核对原页并改注。'})
   const q=request(state)
@@ -832,6 +838,15 @@ test('a review opens the original and its neighbors only from the matching bilin
   const get=(data:unknown)=>run({kind:'open',passages:true},put(data))
   const passage={before:'The wind dropped.',text:'The tide rose.',after:'A bell rang.'}
   assert.deepEqual(get(page).passages,{r1:passage})
+  // Untranslated neighbors are still the actual adjacent source paragraphs.
+  const cache=JSON.stringify({items:[
+    {id:'s6',src:'A distant lighthouse.',dst:'远处的灯塔。'},
+    {id:'s7',src:passage.before},{id:'s8',src:passage.text,dst:pdfNote.before},{id:'s9',src:passage.after},
+    {id:'s10',src:'Evening fell.',dst:'入夜了。'},
+  ]})
+  writeFileSync(join(project,basis),cache)
+  assert.deepEqual(get({...page,basis_sha256:createHash('sha256').update(cache).digest('hex')}).passages,{r1:passage})
+  writeFileSync(join(project,basis),text)
   assert.equal(get({...page,basis_sha256:'d'.repeat(64)}).passages,undefined)
   assert.equal(get({...page,basis_sha256:undefined}).passages,undefined)
   const source=put({...page,items:[{...pdfNote,passage}]})
@@ -866,6 +881,27 @@ test('replaced pictures invalidate only the affected choices and cannot inherit 
   q.write([{id:'r1',proposal:'新建议。',rationale:'证据更新。',proofs:{before:'证据/替换图.png'}}])
   const next=q.receive().next!
   assert.ok(JSON.parse(read(next)).items[0].proofs.before.endsWith('初次审校/证据/原图.png'))
+})
+
+test('a follow-up for a different row keeps the replaced picture out of bulk acceptance',async t=>{
+  const {path,mark,run,open,request,resume}=await scenario(t,true,{...sourceJSON,items:[
+    {...pdfNote,proofs:{before:'证据/原图.png'}},sourceJSON.items[1]]})
+  const dir=join(dirname(path),'证据')
+  mkdirSync(dir)
+  const picture=join(dir,'原图.png')
+  writeFileSync(picture,'original')
+  mark(open(),'r1',{mode:'keep'})
+  writeFileSync(picture,'replacement')
+  const q=request(mark(open(),'r2',{mode:'ask',comment:'这句要不要改？'}))
+  q.write([{id:'r2',proposal:'天黑了。',rationale:'黄昏。'}])
+  const next=q.receive().next!
+  await resume()
+  const fresh=open(next)
+  assert.deepEqual(fresh.changedProofs,['r1'])
+  const bulk=run({kind:'rest',token:fresh.token},next)
+  assert.deepEqual(bulk.choices,{r2:{mode:'accept'}})
+  assert.deepEqual(open(next).changedProofs,['r1'])
+  assert.equal(mark(bulk,'r1',{mode:'accept'},next).changedProofs,undefined)
 })
 
 test('only the exact saved legacy review can reopen unsupported empty extension fields as text',async t=>{

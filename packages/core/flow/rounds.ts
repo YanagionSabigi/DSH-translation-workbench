@@ -282,8 +282,8 @@ export class Rounds{
     const saveEdition=(created:Artifact,carry:Decisions)=>this.commit(()=>{
       if(created.item.group==='review')this.db.prepare('INSERT INTO round_editions VALUES (?,?)')
         .run(created.item.key,created.sha)
-      if(Object.keys(carry).length)this.db.prepare('INSERT INTO round_drafts VALUES (?,?,?,?)')
-        .run(keyOf(home,created.item),created.sha,0,evidence.encode(carry,true))
+      if(Object.keys(carry).length||created.item.group==='review'&&stale.size)this.db.prepare('INSERT INTO round_drafts VALUES (?,?,?,?)')
+        .run(keyOf(home,created.item),created.sha,0,evidence.encode(carry))
       store()
     })
     if(op.kind==='open'){
@@ -515,7 +515,7 @@ export class Rounds{
     const output=published.path.slice(0,published.path.lastIndexOf('/'))+'/修订稿/'
     const updated=out.request?this.run(home,key,{kind:'open'}):state
     return {...updated,published,applied:safeCurrent(out.applied),...restoreAudit(),prompt:sheet.profile==='review'?
-      applyPrompt(published.path,output,out.published.sha,!!sheet.basis&&!!sheet.basis_sha256,hasStructure(sheet.rows,choices)):undefined}
+      applyPrompt(published.path,output,out.published.sha,!!sheet.basis&&!!sheet.basis_sha256,hasStructure(sheet.rows,choices),op.notePosition):undefined}
   }
 }
 
